@@ -27,7 +27,8 @@ import { API_END_POINTS, APICallStatusEnum, RTLActions, UI_MESSAGES } from '../s
 
 import { RTLEffects } from './rtl.effects';
 import { RTLState } from './rtl.state';
-import { updateRootAPICallStatus, openSpinner, closeSpinner, openAlert, resetRootStore, fetchRTLConfig, openSnackBar, fetchFile } from './rtl.actions';
+import { updateRootAPICallStatus, openSpinner, closeSpinner, openAlert, resetRootStore, fetchRTLConfig, openSnackBar, fetchFile, login } from './rtl.actions';
+import { rootAppConfig } from './rtl.selector';
 import { resetLNDStore, fetchInfoLND, fetchPageSettings as fetchPageSettingsLND } from '../lnd/store/lnd.actions';
 import { resetCLNStore } from '../cln/store/cln.actions';
 import { resetECLStore } from '../eclair/store/ecl.actions';
@@ -359,6 +360,44 @@ describe('RTL Root Effects', () => {
     expect(setItemSpy).toHaveBeenCalledWith('defaultPassword', true);
     expect(storeDispatchSpy).toHaveBeenCalledWith(openSnackBar({ payload: 'Reset your password.' }));
     expect(routerNavigateSpy).toHaveBeenCalledWith(['/settings/auth']);
+  });
+
+  describe('a single sign-on login that is refused', () => {
+    const ssoConfig = { ...mockRTLStoreState.root.appConfig, SSO: { rtlSSO: 1, logoutRedirectLink: '/services' } };
+    const refuseLogin = () => {
+      const req = httpTestingController.expectOne(API_END_POINTS.AUTHENTICATE_API);
+      req.flush({ message: 'SSO Authentication Error', error: 'SSO Authentication Failed! Access key too short or does not match.' }, { status: 406, statusText: 'Not Acceptable' });
+    };
+    let storeDispatchSpy: jasmine.Spy;
+    let routerNavigateSpy: jasmine.Spy;
+
+    beforeEach(() => {
+      (mockStore as any).overrideSelector(rootAppConfig, ssoConfig);
+      storeDispatchSpy = spyOn(mockStore, 'dispatch').and.callThrough();
+      routerNavigateSpy = spyOn(router, 'navigate').and.stub();
+      actions = new ReplaySubject(1);
+      actions.next(login({ payload: { password: 'hash-of-an-access-key', defaultPassword: false } }));
+    });
+
+    it('should keep the session of a tab that was logged in already, and set its node up again', () => {
+      // mockSessionService holds a token: the tab was logged in before this login.
+      const sub = effects.authLogin.subscribe();
+      refuseLogin();
+
+      expect(routerNavigateSpy).not.toHaveBeenCalled();
+      expect(storeDispatchSpy.calls.mostRecent().args[0]).toEqual(fetchRTLConfig());
+      sub.unsubscribe();
+    });
+
+    it('should show the error page in a tab that has no session', () => {
+      spyOn(TestBed.inject(SessionService), 'getItem').and.returnValue(undefined);
+      const sub = effects.authLogin.subscribe();
+      refuseLogin();
+
+      expect(routerNavigateSpy).toHaveBeenCalledWith(['/error'], { state: { errorCode: '406', errorMessage: 'SSO Authentication Failed! Access key too short or does not match.' } });
+      expect(storeDispatchSpy).not.toHaveBeenCalledWith(fetchRTLConfig());
+      sub.unsubscribe();
+    });
   });
 
   it('should not ask for a password change after a login reply without one', () => {

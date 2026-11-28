@@ -59,13 +59,19 @@ code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/rtl/")
 
 echo
 echo "2. the entry URL falls through to the catch-all, which mints the CSRF token"
-body=$(curl -s -c "$JAR" "$BASE/rtl/api/authenticate/cookie?access-key=$cookie")
+headers="$(mktemp)"
+body=$(curl -s -c "$JAR" -D "$headers" "$BASE/rtl/api/authenticate/cookie?access-key=$cookie")
 echo "$body" | grep -q '<base href="/rtl/">' \
   && ok "entry URL serves the SPA shell with base href /rtl/" \
   || bad "entry URL did not serve index.html"
 xsrf=$(awk '/XSRF-TOKEN/ {print $7}' "$JAR")
 [ -n "$xsrf" ] && ok "XSRF-TOKEN cookie minted" || bad "no XSRF-TOKEN cookie"
 grep -q '_csrf' "$JAR" && ok "_csrf cookie set" || bad "no _csrf cookie"
+# The entry URL carries the access key; the page's own requests must not repeat it.
+grep -qi '^referrer-policy: no-referrer' "$headers" \
+  && ok "entry URL answers with Referrer-Policy: no-referrer" \
+  || bad "entry URL has no Referrer-Policy: no-referrer"
+rm -f "$headers"
 
 echo
 echo "3. the SPA posts sha256(access-key) as a password login"

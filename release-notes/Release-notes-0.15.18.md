@@ -240,6 +240,18 @@ this release should add its entry under the appropriate section below.
   `POST /api/authenticate/reset` still accepted a change, which lasted until the next restart.
   It now answers with a 403. Covered by `test/backend/password-change-required.test.mjs`.
 
+- **A single sign-on link logs in with its access key in a tab that is already logged in**
+  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)). With single sign-on (as
+  BTCPay Server uses it), `AppComponent` sent the access key of the link only when the tab held
+  no session token, so a link opened in a logged-in tab was not used for a login, and the key
+  stayed in the address. The app now logs in with the key whenever the link carries one, and
+  takes it out of the address before its first request; the `access-key` parameter stays,
+  without a value. A link whose key has been used before leaves a logged-in tab on its session;
+  in a tab with no session it shows the error page as before. RTL also serves its page with
+  `Referrer-Policy: no-referrer`, so requests and links from the page carry no referrer.
+  `app.component.spec.ts`, the `RTLEffects` spec and `csrf-landing-page.test.mjs` cover the
+  login, the address and the header, and `docker/scripts/verify-sso.sh` checks the header.
+
 ## Enhancements
 
 - **Fees are shown in Sats instead of mSats** ([#1823](https://github.com/Ride-The-Lightning/RTL/pull/1823),

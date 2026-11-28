@@ -167,7 +167,7 @@ The fixture also carries a **BTCPay Server SSO harness** behind a compose profil
 standalone login never exercises: a rotating cookie file, an unregistered
 `/rtl/api/authenticate/cookie` URL that is not a route at all and falls through to the
 catch-all in `server/utils/app.ts`, and a reverse proxy serving it under `/rtl`. Run
-`docker/scripts/verify-sso.sh` (16 assertions, exits non-zero) after touching
+`docker/scripts/verify-sso.sh` (17 assertions, exits non-zero) after touching
 authentication, CSRF or static serving — none of that path is covered by logging into the
 fixture's own RTL. `express.static` is mounted with `index: false` so that `GET /rtl/`,
 like every deep link, reaches the catch-all that mints `XSRF-TOKEN`; before that a client

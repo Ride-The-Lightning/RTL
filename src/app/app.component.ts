@@ -76,8 +76,9 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
           this.smallScreen = false;
         }
       });
+    // Before the first request, so that none is sent from an address that carries the key.
+    this.accessKey = this.takeAccessKey() || '';
     this.store.dispatch(fetchRTLConfig());
-    this.accessKey = this.readAccessKey() || '';
     this.store.select(rootSelectedNode).pipe(takeUntil(this.unSubs[1])).subscribe((selNode) => {
       if (!this.sessionService.getItem('token')) {
         this.flgLoggedIn = false;
@@ -102,18 +103,25 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
       filter((action) => action.type === RTLActions.SET_APPLICATION_SETTINGS || action.type === RTLActions.LOGIN || action.type === RTLActions.LOGOUT)).
       subscribe((action: (any)) => {
         if (action.type === RTLActions.SET_APPLICATION_SETTINGS) {
+          // An access key is good for one login, and the settings arrive again after it.
+          const accessKey = this.accessKey;
+          this.accessKey = '';
           if (!this.sessionService.getItem('token')) {
             if (!!action.payload.disableAuth) {
               this.store.dispatch(login({ payload: { password: 'disabledAuth', defaultPassword: false } }));
             } else if (+action.payload.SSO.rtlSSO) {
-              if (!this.accessKey || this.accessKey.trim().length < 32) {
+              if (!accessKey || accessKey.trim().length < 32) {
                 this.router.navigate(['./error'], { state: { errorCode: '406', errorMessage: 'Access key too short. It should be at least 32 characters long.' } });
               } else {
-                this.store.dispatch(login({ payload: { password: sha256(this.accessKey).toString(), defaultPassword: false } }));
+                this.store.dispatch(login({ payload: { password: sha256(accessKey).toString(), defaultPassword: false } }));
               }
             } else {
               this.router.navigate(['./login'], { state: { logoutReason: 'Access key too short. It should be at least 32 characters long.' } });
             }
+          } else if (+action.payload.SSO.rtlSSO && accessKey.trim().length >= 32) {
+            // A single sign-on link opened in a tab that is logged in already logs in with
+            // its key as a new tab does. A key that is refused leaves the tab its session.
+            this.store.dispatch(login({ payload: { password: sha256(accessKey).toString(), defaultPassword: false } }));
           }
         }
         if (action.type === RTLActions.LOGIN) {
@@ -156,9 +164,17 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
-  private readAccessKey() {
+  // Reads the access key of a single sign-on link and takes it out of the address, in the
+  // address bar and in the tab's history. The parameter stays, without a value: the page
+  // opened after the login is chosen by it (initializeRemainingData in the LND, CLN and
+  // Eclair effects).
+  private takeAccessKey() {
     const url = window.location.href;
-    return url.includes('access-key=') ? url.substring(url.lastIndexOf('access-key=') + 11).trim() : null;
+    if (!url.includes('access-key=')) { return null; }
+    const keyStart = url.lastIndexOf('access-key=') + 11;
+    const accessKey = url.substring(keyStart).trim();
+    if (accessKey) { window.history.replaceState(window.history.state, '', url.substring(0, keyStart)); }
+    return accessKey;
   }
 
   ngAfterViewInit() {

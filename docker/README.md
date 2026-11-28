@@ -199,6 +199,10 @@ sequenceDiagram
     R-->>B: JWT
 ```
 
+The frontend takes the access-key out of the address before its first request, and posts
+it whenever the link carries one, also in a tab that is logged in already; the page is
+served with `Referrer-Policy: no-referrer`.
+
 The three services are `rtl-sso-config-init` (stages `rtl/RTL-Config.sso.json`, same
 copy-into-a-volume dance as the standalone RTL), `rtl-sso` (RTL with `RTL_SSO=1`,
 `RTL_COOKIE_PATH` and `LOGOUT_REDIRECT_LINK` — the env block is lifted verbatim from

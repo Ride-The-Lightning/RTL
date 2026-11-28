@@ -282,3 +282,14 @@ test('a deep link under the base href still gets the scoped cookies', async () =
   assert.equal(cookieAttributes(res, 'connect.sid').path, '/rtl');
   assert.equal(cookieAttributes(res, 'XSRF-TOKEN').path, '/rtl');
 });
+
+test('the page asks the browser to send no referrer, whatever address it was opened at', async () => {
+  // The page's address can carry a query string; the requests the page makes for its
+  // scripts, styles and data do not repeat it to the server or to a proxy in front.
+  for (const path of ['/rtl/', '/rtl/lnd/home', '/rtl/api/authenticate/cookie?access-key=x']) {
+    const res = await fetch(base + path, { redirect: 'manual' });
+    assert.equal(res.status, 200, path);
+    assert.match(await res.text(), /<rtl-app>/, 'expected index.html at ' + path);
+    assert.equal(res.headers.get('referrer-policy'), 'no-referrer', path);
+  }
+});

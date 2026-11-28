@@ -93,6 +93,9 @@ export class ExpressApplication {
                 // no-cache from cors.ts, which still lets a shared cache store the pair subject
                 // to revalidation; no-store forbids storing it at all.
                 res.set('Cache-Control', 'no-store');
+                // The address the page was opened at can carry a query string (the access key of a
+                // single sign-on link). The page's own requests leave the address out.
+                res.set('Referrer-Policy', 'no-referrer');
                 res.sendFile(join(this.directoryName, '../..', 'frontend', 'index.html'));
             });
             this.app.use((err, req, res, next) => {
