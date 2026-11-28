@@ -14,8 +14,9 @@ class FakeWebSocket {
   onclose: any = null;
   onerror: any = null;
   onmessage: any = null;
+  sent: string[] = [];
 
-  constructor(public url: string, public protocol: string[]) {
+  constructor(public url: string, public protocol: string | string[]) {
     FakeWebSocket.opened.push(this);
   }
 
@@ -33,7 +34,9 @@ class FakeWebSocket {
     this.serverClose(code || 1000);
   }
 
-  send() { }
+  send(data: string) {
+    this.sent.push(data);
+  }
 
 }
 
@@ -59,9 +62,11 @@ describe('WebSocketClientService', () => {
     sessionStorage.clear();
   });
 
-  it('opens the socket with the tab\'s token', () => {
+  it('opens the socket with the fixed rtl subprotocol and authenticates in the first message', () => {
     expect(FakeWebSocket.opened.length).toBe(1);
-    expect(FakeWebSocket.opened[0].protocol).toEqual(['old-token', '1']);
+    expect(FakeWebSocket.opened[0].protocol).toBe('rtl');
+    expect(FakeWebSocket.opened[0].sent.length).toBe(1);
+    expect(JSON.parse(FakeWebSocket.opened[0].sent[0])).toEqual({ type: 'auth', token: 'old-token', nodeIndex: '1' });
   });
 
   it('reopens a socket the server closed, with the token handed to the tab since', fakeAsync(() => {
@@ -70,7 +75,10 @@ describe('WebSocketClientService', () => {
     sessionService.setItem('token', 'new-token');
     tick();
     expect(FakeWebSocket.opened.length).toBe(2);
-    expect(FakeWebSocket.opened[1].protocol).toEqual(['new-token', '1']);
+    expect(FakeWebSocket.opened[1].protocol).toBe('rtl');
+    expect(FakeWebSocket.opened[1].sent).toEqual([]);
+    FakeWebSocket.opened[1].open();
+    expect(JSON.parse(FakeWebSocket.opened[1].sent[0])).toEqual({ type: 'auth', token: 'new-token', nodeIndex: '1' });
   }));
 
   it('reopens a socket the server closed when the new token arrives late', fakeAsync(() => {
@@ -79,7 +87,9 @@ describe('WebSocketClientService', () => {
     sessionService.setItem('token', 'new-token');
     tick();
     expect(FakeWebSocket.opened.length).toBe(2);
-    expect(FakeWebSocket.opened[1].protocol).toEqual(['new-token', '1']);
+    expect(FakeWebSocket.opened[1].protocol).toBe('rtl');
+    FakeWebSocket.opened[1].open();
+    expect(JSON.parse(FakeWebSocket.opened[1].sent[0])).toEqual({ type: 'auth', token: 'new-token', nodeIndex: '1' });
   }));
 
   it('does not reopen a socket the server closed once the tab has logged out', fakeAsync(() => {
@@ -96,7 +106,9 @@ describe('WebSocketClientService', () => {
     sessionService.setItem('token', 'new-token');
     tick();
     expect(FakeWebSocket.opened.length).toBe(2);
-    expect(FakeWebSocket.opened[1].protocol).toEqual(['new-token', '2']);
+    expect(FakeWebSocket.opened[1].protocol).toBe('rtl');
+    FakeWebSocket.opened[1].open();
+    expect(JSON.parse(FakeWebSocket.opened[1].sent[0])).toEqual({ type: 'auth', token: 'new-token', nodeIndex: '2' });
   }));
 
   it('does not reopen a socket the server closed when no new token arrives', fakeAsync(() => {
@@ -111,4 +123,23 @@ describe('WebSocketClientService', () => {
     tick(1000);
     expect(FakeWebSocket.opened.length).toBe(1);
   }));
+
+  it('sends the latest node index if the node changes before the socket opens', () => {
+    service.closeConnection();
+    service.connectWebSocket('ws://localhost/rtl/api/ws', '1');
+    service.connectWebSocket('ws://localhost/rtl/api/ws', '3');
+    expect(FakeWebSocket.opened.length).toBe(2);
+    expect(FakeWebSocket.opened[1].protocol).toBe('rtl');
+    expect(FakeWebSocket.opened[1].sent).toEqual([]);
+    FakeWebSocket.opened[1].open();
+    expect(JSON.parse(FakeWebSocket.opened[1].sent[0])).toEqual({ type: 'auth', token: 'old-token', nodeIndex: '3' });
+  });
+
+  it('does not send the auth message if the socket was closed before opening', () => {
+    service.closeConnection();
+    service.connectWebSocket('ws://localhost/rtl/api/ws', '1');
+    service.closeConnection();
+    FakeWebSocket.opened[1].open();
+    expect(FakeWebSocket.opened[1].sent).toEqual([]);
+  });
 });

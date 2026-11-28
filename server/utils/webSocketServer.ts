@@ -1,10 +1,35 @@
-import * as crypto from 'crypto';
 import { WebSocketServer } from 'ws';
 import { Logger, LoggerService } from './logger.js';
 import { Common, CommonService } from './common.js';
-import { sessionIdOfCookieHeader, verifyWSUser } from './authCheck.js';
+import { WS_SUBPROTOCOL, sessionIdOfCookieHeader, verifyWSUser } from './authCheck.js';
+import { isSessionTokenFor } from './sessionToken.js';
 import { EventEmitter } from 'events';
 import { SelectedNode } from '../models/config.model.js';
+
+export const WS_AUTH_TIMEOUT_MS = 10000;
+export const WS_MAX_PAYLOAD_BYTES = 4096;
+export const WS_MAX_PENDING_PER_SESSION = 8;
+
+const parseNodeIndex = (value): number => {
+  if (typeof value === 'number') { return (Number.isInteger(value) && value >= 0) ? value : NaN; }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if ((/^\d+$/).test(trimmed)) {
+      const parsed = Number(trimmed);
+      return Number.isSafeInteger(parsed) ? parsed : NaN;
+    }
+  }
+  return NaN;
+};
+
+const rawMessageToString = (data): string | null => {
+  if (typeof data === 'string') { return data; }
+  if (Buffer.isBuffer(data)) { return data.toString('utf8'); }
+  if (Array.isArray(data)) { return Buffer.concat(data).toString('utf8'); }
+  if (data instanceof ArrayBuffer) { return Buffer.from(data).toString('utf8'); }
+  if (ArrayBuffer.isView(data)) { return Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString('utf8'); }
+  return null;
+};
 
 export class RTLWebSocketServer {
 
@@ -15,12 +40,14 @@ export class RTLWebSocketServer {
   public eventEmitterECL = new EventEmitter();
   public eventEmitterLND = new EventEmitter();
   public webSocketServer = null;
+  public authTimeoutMs = WS_AUTH_TIMEOUT_MS;
+  public maxPendingPerSession = WS_MAX_PENDING_PER_SESSION;
 
   public pingInterval = setInterval(() => {
-    if (this.webSocketServer.clients.size && this.webSocketServer.clients.size > 0) {
+    if (this.webSocketServer && this.webSocketServer.clients.size && this.webSocketServer.clients.size > 0) {
       this.webSocketServer.clients.forEach((client) => {
         if (client.isAlive === false) {
-          if (!this.hasOtherClient(client)) { this.updateLNWSClientDetails(client.sessionId, -1, client.clientNodeIndex); }
+          if (client.isAuthenticated && client.clientNodeIndex >= 0 && !this.hasOtherClient(client)) { this.updateLNWSClientDetails(client.sessionId, -1, client.clientNodeIndex); }
           return client.terminate();
         }
         client.isAlive = false;
@@ -38,19 +65,22 @@ export class RTLWebSocketServer {
     this.pingInterval.unref();
   }
 
+  public selectSubprotocol = (protocols: Set<string>) => ((protocols.size === 1 && protocols.has(WS_SUBPROTOCOL)) ? WS_SUBPROTOCOL : false);
+
   public mount = (httpServer) => {
     this.logger.log({ selectedNode: this.common.selectedNode, level: 'INFO', fileName: 'WebSocketServer', msg: 'Connecting Websocket Server..' });
-    this.webSocketServer = new WebSocketServer({ noServer: true, path: this.common.baseHref + '/api/ws', verifyClient: (process.env.NODE_ENV === 'development') ? null : verifyWSUser });
+    this.webSocketServer = new WebSocketServer({
+      noServer: true,
+      path: this.common.baseHref + '/api/ws',
+      maxPayload: WS_MAX_PAYLOAD_BYTES,
+      handleProtocols: this.selectSubprotocol,
+      verifyClient: (process.env.NODE_ENV === 'development') ? null : verifyWSUser
+    });
     httpServer.on('upgrade', (request, socket, head) => {
-      if (request.headers['upgrade'] !== 'websocket') {
+      if ((request.headers['upgrade'] || '').toLowerCase() !== 'websocket') {
         socket.end('HTTP/1.1 400 Bad Request');
         return;
       }
-      const acceptKey = request.headers['sec-websocket-key'];
-      const hash = this.generateAcceptValue(acceptKey);
-      const responseHeaders = ['HTTP/1.1 101 Web Socket Protocol Handshake', 'Upgrade: WebSocket', 'Connection: Upgrade', 'Sec-WebSocket-Accept: ' + hash];
-      const protocols = !request.headers['sec-websocket-protocol'] ? [] : request.headers['sec-websocket-protocol'].split(',')?.map((s) => s.trim());
-      if (protocols.includes('json')) { responseHeaders.push('Sec-WebSocket-Protocol: json'); }
       this.webSocketServer.handleUpgrade(request, socket, head, this.upgradeCallback);
     });
     this.webSocketServer.on('connection', this.mountEventsOnConnection);
@@ -63,21 +93,103 @@ export class RTLWebSocketServer {
   };
 
   public mountEventsOnConnection = (websocket, request) => {
-    const protocols = !request.headers['sec-websocket-protocol'] ? [] : request.headers['sec-websocket-protocol'].split(',')?.map((s) => s.trim());
     websocket.clientId = Date.now();
     websocket.isAlive = true;
+    websocket.isAuthenticated = false;
     websocket.sessionId = sessionIdOfCookieHeader(request.headers.cookie);
-    websocket.clientNodeIndex = +protocols[1];
+    websocket.clientNodeIndex = undefined;
+    websocket.on('error', (err) => {
+      this.logger.log({ selectedNode: this.common.selectedNode, level: 'ERROR', fileName: 'WebSocketServer', msg: 'WebSocket client error: ' + websocket.clientId, error: err });
+    });
     this.logger.log({ selectedNode: this.common.selectedNode, level: 'INFO', fileName: 'WebSocketServer', msg: 'Connected: ' + websocket.clientId + ', Total WS clients: ' + this.webSocketServer.clients.size });
-    websocket.on('error', this.sendErrorToAllLNClients);
-    websocket.on('message', this.sendEventsToAllLNClients);
+
+    const pendingForSession = [];
+    if (this.webSocketServer && this.webSocketServer.clients) {
+      this.webSocketServer.clients.forEach((client) => {
+        if (
+          client !== websocket &&
+          !client.isAuthenticated &&
+          client.sessionId === websocket.sessionId &&
+          (client.readyState === undefined || client.readyState === 1)
+        ) {
+          pendingForSession.push(client);
+        }
+      });
+    }
+    while (pendingForSession.length >= this.maxPendingPerSession) {
+      const oldest = pendingForSession.shift();
+      this.logger.log({ selectedNode: this.common.selectedNode, level: 'WARN', fileName: 'WebSocketServer', msg: 'Evicting oldest pending websocket for session: ' + oldest.clientId });
+      if (typeof oldest.terminate === 'function') {
+        oldest.terminate();
+      } else {
+        oldest.close(1008, 'Too many pending websocket connections');
+      }
+    }
+
+    let handshakeSettled = false;
+    let authTimer: NodeJS.Timeout = null;
+
+    const failAuth = () => {
+      if (handshakeSettled) { return; }
+      handshakeSettled = true;
+      clearTimeout(authTimer);
+      this.logger.log({ selectedNode: this.common.selectedNode, level: 'WARN', fileName: 'WebSocketServer', msg: 'Closing unauthenticated websocket: ' + websocket.clientId });
+      websocket.close(1008, 'Authentication Failed! Please Login First!');
+    };
+
+    const onAuthMessage = (data, isBinary) => {
+      if (handshakeSettled) { return; }
+      if (websocket.readyState !== undefined && websocket.readyState !== 1) {
+        failAuth();
+        return;
+      }
+      if (isBinary) {
+        failAuth();
+        return;
+      }
+      const rawText = rawMessageToString(data);
+      if (rawText === null) {
+        failAuth();
+        return;
+      }
+      let authMsg = null;
+      try {
+        authMsg = JSON.parse(rawText);
+      } catch (err) {
+        failAuth();
+        return;
+      }
+      if (!authMsg || typeof authMsg !== 'object' || Array.isArray(authMsg) || authMsg.type !== 'auth' || !isSessionTokenFor(authMsg.token, websocket.sessionId)) {
+        failAuth();
+        return;
+      }
+      handshakeSettled = true;
+      clearTimeout(authTimer);
+      websocket.isAuthenticated = true;
+      websocket.clientNodeIndex = parseNodeIndex(authMsg.nodeIndex);
+      this.logger.log({ selectedNode: this.common.selectedNode, level: 'INFO', fileName: 'WebSocketServer', msg: 'Authenticated: ' + websocket.clientId + ', Total WS clients: ' + this.webSocketServer.clients.size });
+      // A websocket reopened after a close (a password change, a network error) gets the node's
+      // events again, without the node being selected anew.
+      if (this.common.findNode(websocket.clientNodeIndex)) { this.connectToNodeClient(websocket.sessionId, websocket.clientNodeIndex); }
+    };
+
+    authTimer = setTimeout(() => {
+      if (handshakeSettled) { return; }
+      handshakeSettled = true;
+      websocket.off('message', onAuthMessage);
+      this.logger.log({ selectedNode: this.common.selectedNode, level: 'WARN', fileName: 'WebSocketServer', msg: 'Closing unauthenticated websocket after handshake timeout: ' + websocket.clientId });
+      websocket.close(1008, 'Authentication timeout');
+    }, this.authTimeoutMs);
+    authTimer.unref();
+
+    websocket.once('message', onAuthMessage);
     websocket.on('pong', () => { websocket.isAlive = true; });
-    // A websocket reopened after a close (a password change, a network error) gets the node's
-    // events again, without the node being selected anew.
-    if (this.common.findNode(websocket.clientNodeIndex)) { this.connectToNodeClient(websocket.sessionId, websocket.clientNodeIndex); }
     websocket.on('close', (code, reason) => {
+      handshakeSettled = true;
+      clearTimeout(authTimer);
+      websocket.off('message', onAuthMessage);
       // The session's other websockets for this node still need its events.
-      if (!this.hasOtherClient(websocket)) { this.updateLNWSClientDetails(websocket.sessionId, -1, websocket.clientNodeIndex); }
+      if (websocket.isAuthenticated && websocket.clientNodeIndex >= 0 && !this.hasOtherClient(websocket)) { this.updateLNWSClientDetails(websocket.sessionId, -1, websocket.clientNodeIndex); }
       this.logger.log({ selectedNode: this.common.selectedNode, level: 'INFO', fileName: 'WebSocketServer', msg: 'Disconnected due to ' + code + ' : ' + websocket.clientId + ', Total WS clients: ' + this.webSocketServer.clients.size });
     });
   };
@@ -85,7 +197,7 @@ export class RTLWebSocketServer {
   public hasOtherClient = (websocket) => {
     let found = false;
     this.webSocketServer.clients.forEach((client) => {
-      if (client !== websocket && client.sessionId === websocket.sessionId && +client.clientNodeIndex === +websocket.clientNodeIndex) { found = true; }
+      if (client !== websocket && client.isAuthenticated && client.sessionId === websocket.sessionId && +client.clientNodeIndex === +websocket.clientNodeIndex) { found = true; }
     });
     return found;
   };
@@ -93,7 +205,7 @@ export class RTLWebSocketServer {
   public updateLNWSClientDetails = (sessionId: string, currNodeIndex: number, prevNodeIndex: number) => {
     if (prevNodeIndex >= 0 && currNodeIndex >= 0) {
       this.webSocketServer.clients.forEach((client) => {
-        if (client.sessionId === sessionId) {
+        if (client.isAuthenticated && client.sessionId === sessionId) {
           client.clientNodeIndex = currNodeIndex;
         }
       });
@@ -171,8 +283,8 @@ export class RTLWebSocketServer {
   public sendErrorToAllLNClients = (serverError, selectedNode: SelectedNode) => {
     try {
       this.webSocketServer.clients.forEach((client) => {
-        this.logger.log({ selectedNode: !selectedNode ? this.common.selectedNode : selectedNode, level: 'ERROR', fileName: 'WebSocketServer', msg: 'Broadcasting error to clients...: ' + serverError });
-        if (+client.clientNodeIndex === +selectedNode.index) {
+        if (client.isAuthenticated && +client.clientNodeIndex === +selectedNode.index) {
+          this.logger.log({ selectedNode: !selectedNode ? this.common.selectedNode : selectedNode, level: 'ERROR', fileName: 'WebSocketServer', msg: 'Broadcasting error to clients...: ' + serverError });
           client.send(serverError);
         }
       });
@@ -184,7 +296,7 @@ export class RTLWebSocketServer {
   public sendEventsToAllLNClients = (newMessage, selectedNode: SelectedNode) => {
     try {
       this.webSocketServer.clients.forEach((client) => {
-        if (+client.clientNodeIndex === +selectedNode.index) {
+        if (client.isAuthenticated && +client.clientNodeIndex === +selectedNode.index) {
           this.logger.log({ selectedNode: !selectedNode ? this.common.selectedNode : selectedNode, level: 'DEBUG', fileName: 'WebSocketServer', msg: 'Broadcasting message to client...: ' + client.clientId + ', Message: ' + newMessage });
           client.send(newMessage);
         }
@@ -193,8 +305,6 @@ export class RTLWebSocketServer {
       this.logger.log({ selectedNode: !selectedNode ? this.common.selectedNode : selectedNode, level: 'ERROR', fileName: 'WebSocketServer', msg: 'Error while broadcasting message: ' + JSON.stringify(err) });
     }
   };
-
-  public generateAcceptValue = (acceptKey) => crypto.createHash('sha1').update(acceptKey + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11', 'binary').digest('base64');
 
   public getClients = () => this.webSocketServer.clients;
 

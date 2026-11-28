@@ -137,11 +137,29 @@ const post = (path, jar, token, body = {}) => fetch(base + '/rtl/api' + path, {
 const selectNode = (jar, token) => post('/conf/updateSelNode/1/-1', jar, token);
 const logout = (jar, token) => post('/authenticate/logout', jar, token);
 
-const openSocket = (jar, token) => new Promise((resolve) => {
-  const socket = new WebSocket(base.replace(/^http/, 'ws') + '/rtl/api/ws', [token, '1'], { headers: { cookie: jar.header() } });
-  socket.once('open', () => resolve({ opened: true, socket }));
-  socket.once('unexpected-response', (req, res) => { resolve({ opened: false, status: res.statusCode }); req.destroy(); });
-  socket.once('error', () => resolve({ opened: false, status: null }));
+const openSocket = (jar, token, nodeIndex = '1') => new Promise((resolve) => {
+  let upgradeProtocol = null;
+  let done = false;
+  const finish = (result) => {
+    if (done) { return; }
+    done = true;
+    resolve(result);
+  };
+  const socket = new WebSocket(base.replace(/^http/, 'ws') + '/rtl/api/ws', 'rtl', { headers: { cookie: jar.header() } });
+  socket.once('upgrade', (res) => { upgradeProtocol = res.headers['sec-websocket-protocol']; });
+  socket.once('open', () => {
+    socket.send(JSON.stringify({ type: 'auth', token, nodeIndex }));
+    // The server processes frames in order and stops answering pings once it closes on a bad
+    // first message, so pong arrives only after the auth message succeeded.
+    socket.ping();
+  });
+  socket.once('pong', () => finish({ opened: true, socket, protocol: upgradeProtocol }));
+  socket.once('close', (code) => finish({ opened: false, code, protocol: upgradeProtocol }));
+  socket.once('unexpected-response', (req, res) => {
+    finish({ opened: false, status: res.statusCode, protocol: res.headers['sec-websocket-protocol'] });
+    req.destroy();
+  });
+  socket.once('error', () => finish({ opened: false, status: null }));
 });
 
 const closed = (socket, ms = 3000) => new Promise((resolve) => {
@@ -185,14 +203,91 @@ test('after logout the token is refused, also with a new session', async () => {
 
 test('after logout the token no longer opens a websocket', async () => {
   const { jar, token } = await signedIn();
+  const other = await signedIn();
   const before = await openSocket(jar, token);
   assert.equal(before.opened, true, 'setup: the websocket opens with a live token');
+  assert.equal(before.protocol, 'rtl', 'the server echoed an unexpected subprotocol');
   before.socket.close();
+  const wrongSession = await openSocket(other.jar, token);
+  assert.equal(wrongSession.opened, false, 'the token opened a websocket with another logged-in session');
+  assert.equal(wrongSession.code, 1008);
   assert.equal((await openSocket(await newBrowser(), token)).opened, false, 'the token opened a websocket with another session');
   assert.equal((await logout(jar, token)).status, 200, 'setup: logout');
+  const ownAfterLogout = await openSocket(jar, token);
+  assert.equal(ownAfterLogout.opened, false, 'a logged-out session opened a websocket');
+  assert.equal(ownAfterLogout.status, 401);
+  const otherAfterLogout = await openSocket(other.jar, token);
+  assert.equal(otherAfterLogout.opened, false, 'a logged-out token authenticated a websocket on another session');
+  assert.equal(otherAfterLogout.code, 1008);
   const res = await openSocket(await newBrowser(), token);
   assert.equal(res.opened, false, 'a logged-out token opened a websocket');
   assert.equal(res.status, 401);
+});
+
+test('the websocket accepts only the rtl subprotocol', async () => {
+  const { jar, token } = await signedIn();
+  const attempt = (protocols) => new Promise((resolve) => {
+    const socket = protocols ?
+      new WebSocket(base.replace(/^http/, 'ws') + '/rtl/api/ws', protocols, { headers: { cookie: jar.header() } }) :
+      new WebSocket(base.replace(/^http/, 'ws') + '/rtl/api/ws', { headers: { cookie: jar.header() } });
+    socket.once('open', () => { socket.close(); resolve({ opened: true, protocol: socket.protocol }); });
+    socket.once('unexpected-response', (req, res) => {
+      resolve({ opened: false, status: res.statusCode, protocol: res.headers['sec-websocket-protocol'] });
+      req.destroy();
+    });
+    socket.once('error', () => resolve({ opened: false, status: null }));
+  });
+  for (const badProtocols of [[token, '1'], [token, 'rtl'], undefined]) {
+    const res = await attempt(badProtocols);
+    assert.equal(res.opened, false, 'subprotocol ' + JSON.stringify(badProtocols) + ' was accepted');
+    assert.equal(res.status, 400);
+    assert.equal(res.protocol, undefined, 'a rejected upgrade echoed Sec-WebSocket-Protocol');
+  }
+});
+
+test('a websocket whose first message omits or fails the session token closes with 1008', async () => {
+  const { jar } = await signedIn();
+  const sendFirst = (payload) => new Promise((resolve) => {
+    let done = false;
+    const finish = (result) => {
+      if (done) { return; }
+      done = true;
+      resolve(result);
+    };
+    const socket = new WebSocket(base.replace(/^http/, 'ws') + '/rtl/api/ws', 'rtl', { headers: { cookie: jar.header() } });
+    socket.once('open', () => socket.send(payload));
+    socket.once('close', (code) => finish({ closed: true, code }));
+    socket.once('unexpected-response', (req, res) => { finish({ closed: false, status: res.statusCode }); req.destroy(); });
+    socket.once('error', () => finish({ closed: false, status: null }));
+  });
+  for (const bad of [
+    JSON.stringify({ type: 'auth', nodeIndex: '1' }),
+    JSON.stringify({ type: 'auth', token: 'not-a-valid-token', nodeIndex: '1' }),
+    JSON.stringify({ type: 'other', token: 'x', nodeIndex: '1' }),
+    'not-json'
+  ]) {
+    const res = await sendFirst(bad);
+    assert.equal(res.closed, true, 'expected close for payload ' + bad);
+    assert.equal(res.code, 1008, 'expected close code 1008 for payload ' + bad);
+  }
+});
+
+test('a websocket that sends an oversized first message is closed', async () => {
+  const { jar } = await signedIn();
+  const res = await new Promise((resolve) => {
+    let done = false;
+    const finish = (result) => {
+      if (done) { return; }
+      done = true;
+      resolve(result);
+    };
+    const socket = new WebSocket(base.replace(/^http/, 'ws') + '/rtl/api/ws', 'rtl', { headers: { cookie: jar.header() } });
+    socket.once('open', () => socket.send('x'.repeat(8192)));
+    socket.once('close', (code) => finish({ closed: true, code }));
+    socket.once('error', () => finish({ closed: true, code: null }));
+  });
+  assert.equal(res.closed, true, 'expected server to close oversized first message');
+  assert.equal(res.code, 1009, 'expected close code 1009 (Message Too Big)');
 });
 
 test("logout closes the session's open websocket", async () => {
@@ -232,9 +327,13 @@ test('a password change ends every earlier token, also those of the session that
   assert.equal((await selectNode(caller.jar, caller.token)).status, 401, "the caller's earlier token survived the password change");
   assert.equal((await selectNode(caller.jar, secondTabToken)).status, 401, "the second tab's earlier token survived the password change");
   assert.equal(await closed(callerSocket.socket), true, "the caller's websocket opened with an earlier token stayed open");
+  const oldTokenRetry = await openSocket(caller.jar, caller.token);
+  assert.equal(oldTokenRetry.opened, false, "the caller's earlier token opened a websocket after password change");
+  assert.equal(oldTokenRetry.code, 1008);
   // The session itself continues: its tabs carry on with the token the reset returned.
   assert.equal((await selectNode(caller.jar, newToken)).status, 200, 'the token returned by the reset does not work');
   const reopened = await openSocket(caller.jar, newToken);
   assert.equal(reopened.opened, true, 'a websocket does not open with the token the reset returned');
+  assert.equal(reopened.protocol, 'rtl');
   reopened.socket.close();
 });

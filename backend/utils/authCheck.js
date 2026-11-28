@@ -3,7 +3,7 @@ import * as cookieParser from 'cookie-parser';
 import CSRF from './csrf.js';
 import { Common } from './common.js';
 import { Logger } from './logger.js';
-import { isSessionTokenFor } from './sessionToken.js';
+import { hasSessionToken, isSessionTokenFor } from './sessionToken.js';
 const common = Common;
 const logger = Logger;
 const csurfProtection = CSRF.csrfProtection;
@@ -47,12 +47,16 @@ export const sessionIdOfCookieHeader = (cookieHeader) => {
     const cookies = cookieHeader ? parse(cookieHeader) : {};
     return cookies['connect.sid'] ? cookieParser.signedCookie(cookies['connect.sid'], common.secret_key) : null;
 };
+export const WS_SUBPROTOCOL = 'rtl';
 export const verifyWSUser = (info, next) => {
     const headers = JSON.parse(JSON.stringify(info.req.headers));
-    const protocols = !info.req.headers['sec-websocket-protocol'] ? [] : info.req.headers['sec-websocket-protocol'].split(',')?.map((s) => s.trim());
-    const jwToken = (protocols && protocols.length > 0) ? protocols[0] : '';
-    if (!isSessionTokenFor(jwToken, sessionIdOfCookieHeader(info.req.headers.cookie))) {
+    const rawProtocol = info.req.headers['sec-websocket-protocol'];
+    const protocols = (typeof rawProtocol === 'string' && rawProtocol !== '') ? rawProtocol.split(',').map((s) => s.trim()) : [];
+    if (!hasSessionToken(sessionIdOfCookieHeader(info.req.headers.cookie))) {
         next(false, 401, 'Authentication Failed! Please Login First!');
+    }
+    else if (protocols.length !== 1 || protocols[0] !== WS_SUBPROTOCOL) {
+        next(false, 400, 'Invalid WebSocket subprotocol!');
     }
     else {
         try {

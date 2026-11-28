@@ -89,8 +89,10 @@ Apply "Every PR" always, and the `server/` or `src/` section when the diff touch
 - **Writes to `RTL-Config.json`** go to a temp file created `0600` that is renamed over the
   original with the original's mode, as `updateApplicationSettings` does, so a failed write
   cannot truncate the file or widen its permissions.
-- **WebSocket.** The upgrade stays behind `verifyWSUser` (the JWT in the first subprotocol,
-  plus the CSRF check), and node events go only to clients watching that node.
+- **WebSocket.** The upgrade stays behind `verifyWSUser` (live session cookie and fixed
+  `rtl` subprotocol) and `handleProtocols` never echoes arbitrary subprotocols;
+  each socket stays unauthenticated until its first message verifies the JWT with
+  `isSessionTokenFor`, and node events go only to authenticated clients watching that node.
 - **Node credentials in WebSocket clients.** The Eclair WebSocket URL contains the API
   password and the CLN `socket.io-client` handshake carries the rune: neither is logged or
   sent to the browser.
