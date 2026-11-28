@@ -146,6 +146,11 @@ const UNACCEPTED_PASSWORDS = ['password', 'changeme', 'moneyprintergobrrr'];
 const UNACCEPTED_PASSWORD_HASHES = UNACCEPTED_PASSWORDS.map((password) => crypto.createHash('sha256').update(password).digest('hex'));
 export const isUnacceptedPasswordHash = (passwordHash) => typeof passwordHash === 'string' && UNACCEPTED_PASSWORD_HASHES.includes(passwordHash.toLowerCase());
 
+// A password is the stored one only when both are non-empty strings: a request that sends no
+// value must not match a configuration that holds none.
+const isStoredPassword = (password) => typeof password === 'string' && password !== '' &&
+  typeof common.appConfig.rtlPass === 'string' && common.appConfig.rtlPass !== '' && common.appConfig.rtlPass === password;
+
 export const authenticateUser = (req, res, next) => {
   const { authenticateWith, authenticationValue, twoFAToken } = req.body;
   logger.log({ selectedNode: req.session.selectedNode, level: 'INFO', fileName: 'Authenticate', msg: 'Authenticating User..' });
@@ -193,7 +198,8 @@ export const authenticateUser = (req, res, next) => {
     // correct password to a caller without the token.
     const twoFARequired = common.appConfig.enable2FA && common.appConfig.secret2FA && common.appConfig.secret2FA !== '' && !hasValidAuthToken(req);
     const errMsg = twoFARequired ? 'Invalid Password or 2FA Token!' : 'Invalid Password!';
-    if (common.appConfig.rtlPass === password && !isLocked(failed, currentTime)) {
+    const passwordMatches = isStoredPassword(password);
+    if (passwordMatches && !isLocked(failed, currentTime)) {
       // Gate on the server-side 2FA configuration, not on the request: when 2FA is
       // enabled a token is mandatory, so a request omitting twoFAToken is rejected
       // instead of silently skipping verification. The login UI keys its token prompt
@@ -217,7 +223,7 @@ export const authenticateUser = (req, res, next) => {
       res.status(200).json(passwordChangeRequired ? { token: token, passwordChangeRequired: true } : { token: token });
     } else {
       // Reached for a wrong password, or for a correct one refused by a live lockout.
-      const wrongPassword = common.appConfig.rtlPass !== password;
+      const wrongPassword = !passwordMatches;
       logger.log({ selectedNode: req.session.selectedNode, level: 'ERROR', fileName: 'Authenticate', msg: (wrongPassword ? 'Invalid Password! Failed IP ' : 'Locked Out! Failed IP ') + reqIP, error: { error: wrongPassword ? 'Invalid password.' : 'Address locked out.' } });
       const recorded = wrongPassword ? recordFailedAttempt(reqIP, currentTime) : failed;
       return res.status(401).json(handleMultipleFailedAttemptsError(recorded, currentTime, errMsg));
@@ -232,6 +238,12 @@ export const resetPassword = (req, res, next) => {
     const errMsg = 'Password cannot be reset for SSO authentication';
     const err = common.handleError({ statusCode: 401, message: 'Password Reset Error', error: errMsg }, 'Authenticate', errMsg, req.session.selectedNode);
     return res.status(err.statusCode).json({ message: err.message, error: err.error });
+  } else if (common.appConfig.allowPasswordUpdate === false) {
+    // The app hides the password form in this case; the next start would take the password
+    // from APP_PASSWORD again whatever was saved here.
+    const errMsg = 'The password cannot be changed here. It is set with APP_PASSWORD, or authentication is disabled.';
+    const err = common.handleError({ statusCode: 403, message: 'Password Reset Error', error: errMsg }, 'Authenticate', errMsg, req.session.selectedNode);
+    return res.status(err.statusCode).json({ message: err.message, error: err.error });
   } else if (typeof newPassword !== 'string' || newPassword === '') {
     // The new value is stored as it comes and a login compares strings, so anything else would
     // leave no password that can log in, also after a restart.
@@ -243,8 +255,19 @@ export const resetPassword = (req, res, next) => {
     const err = common.handleError({ statusCode: 400, message: 'Password Reset Error', error: errMsg }, 'Authenticate', errMsg, req.session.selectedNode);
     return res.status(err.statusCode).json({ message: err.message, error: err.error });
   } else {
-    if (common.appConfig.rtlPass === currPassword) {
-      common.appConfig.rtlPass = common.replacePasswordWithHash(newPassword);
+    if (isStoredPassword(currPassword)) {
+      // replacePasswordWithHash answers the saved hash, or nothing when RTL-Config.json could
+      // not be read or written. The password in use changes only together with the file.
+      if (common.replacePasswordWithHash(newPassword) !== newPassword) {
+        const errMsg = 'The new password could not be saved to RTL-Config.json, so the password was not changed.';
+        const err = common.handleError({ statusCode: 500, message: 'Password Reset Error', error: errMsg }, 'Authenticate', errMsg, req.session.selectedNode);
+        return res.status(err.statusCode).json({ message: err.message, error: err.error });
+      }
+      common.appConfig.rtlPass = newPassword;
+      // A settings save writes the hash held here back to the file (addSecureData), and a
+      // plain multiPass still held from a first start is no longer the password.
+      common.appConfig.multiPassHashed = newPassword;
+      delete common.appConfig.multiPass;
       // A new password ends every earlier token, this session's included. The caller's other
       // tabs share its session cookie; the frontend hands them the token returned here.
       endAllSessionTokens();

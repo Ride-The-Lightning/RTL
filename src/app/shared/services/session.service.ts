@@ -9,6 +9,7 @@ export const TOKEN_HANDOFF_WAIT_MS = 1000;
 export class SessionService implements OnDestroy {
 
   private sessionSub = new Subject<any>();
+  private passwordChangedSub = new Subject<void>();
   // The tabs of a browser share its session cookie, but each keeps its own token. A password
   // change ends every earlier token, so the tab that made it hands the new one to the others.
   // The channel is per base path, as each RTL behind one origin has its own session.
@@ -20,8 +21,10 @@ export class SessionService implements OnDestroy {
         // Only a logged-in tab takes it; a logged-out one has a login of its own to do.
         // A token is handed over only after a password change, which also clears a reset still due.
         if (typeof event.data === 'string' && event.data !== '' && this.getItem('token')) {
+          const passwordChangeWasDue = this.getItem('defaultPassword') === 'true';
           this.setItem('defaultPassword', false);
           this.setItem('token', event.data);
+          if (passwordChangeWasDue) { this.passwordChangedSub.next(); }
         }
       };
     }
@@ -52,6 +55,12 @@ export class SessionService implements OnDestroy {
   clearAll() {
     sessionStorage.clear();
     this.sessionSub.next(sessionStorage);
+  }
+
+  // Emits when another tab made the password change this tab was waiting for, once this tab
+  // holds the token handed to it. Until then the tab has the login configuration only.
+  passwordChangeCompleted(): Observable<void> {
+    return this.passwordChangedSub.asObservable();
   }
 
   shareToken(token: string) {

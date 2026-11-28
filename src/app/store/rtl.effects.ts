@@ -1,9 +1,9 @@
-import { Injectable, OnDestroy, isDevMode } from '@angular/core';
+import { Injectable, NgZone, OnDestroy, isDevMode } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { of, Subject } from 'rxjs';
+import { Observable, of, Subject } from 'rxjs';
 import { map, mergeMap, switchMap, catchError, finalize, take, withLatestFrom, takeUntil } from 'rxjs/operators';
 
 import { MatDialog } from '@angular/material/dialog';
@@ -54,8 +54,22 @@ export class RTLEffects implements OnDestroy {
     private dataService: DataService,
     public dialog: MatDialog,
     private snackBar: MatSnackBar,
-    private router: Router
+    private router: Router,
+    private ngZone: NgZone
   ) { }
+
+  // The required password change was made in another tab of the browser, which handed this
+  // tab its token: set the node up here as the tab that made the change does.
+  // The token arrives in a BroadcastChannel callback, which runs outside Angular's zone. The
+  // fetch is started inside it, or the pages would not show what it brings.
+  passwordChangedInAnotherTab = createEffect(
+    () => new Observable<{ type: string }>((observer) => this.sessionService.passwordChangeCompleted().subscribe(() => {
+      this.ngZone.run(() => {
+        this.openHomeAfterConfigFetch = true;
+        observer.next(fetchRTLConfig());
+      });
+    }))
+  );
 
   closeAllDialogs = createEffect(
     () => this.actions.pipe(
@@ -232,11 +246,11 @@ export class RTLEffects implements OnDestroy {
               }
             });
             searchNode = searchNode || rtlConfig.nodes?.[0] || null;
+            // isInitialSetup keeps the page the app is on; after a required password change
+            // that is the password page, and the node's home page is opened instead.
+            const isInitialSetup = !this.openHomeAfterConfigFetch;
+            this.openHomeAfterConfigFetch = false;
             if (searchNode) {
-              // isInitialSetup keeps the page the app is on; after a required password change
-              // that is the password page, and the node's home page is opened instead.
-              const isInitialSetup = !this.openHomeAfterConfigFetch;
-              this.openHomeAfterConfigFetch = false;
               this.store.dispatch(setSelectedNode({ payload: { uiMessage: UI_MESSAGES.NO_SPINNER, prevLnNodeIndex: -1, currentLnNode: searchNode, isInitialSetup: isInitialSetup } }));
               return {
                 type: RTLActions.SET_APPLICATION_SETTINGS,
@@ -250,6 +264,8 @@ export class RTLEffects implements OnDestroy {
           }),
           catchError((err) => {
             errorHandled = true;
+            // The home page was to be opened by this fetch; a later one keeps the page it finds.
+            this.openHomeAfterConfigFetch = false;
             this.handleErrorWithAlert('FetchRTLConfig', UI_MESSAGES.GET_RTL_CONFIG, 'Fetch RTL Config Failed!', API_END_POINTS.CONF_API, err);
             return of({ type: RTLActions.VOID });
           }),

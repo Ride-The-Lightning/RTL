@@ -1,5 +1,5 @@
 import { HttpResponse } from '@angular/common/http';
-import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 
 import { API_URL, CLNActions } from '../services/consts-enums-functions';
 import { mockResponseData } from './test-data';
@@ -154,6 +154,13 @@ export class mockSessionService {
   }
 
   shareToken(token: string) { }
+
+  // A spec emits on this to stand for a password change made in another tab.
+  passwordChanged = new Subject<void>();
+
+  passwordChangeCompleted() {
+    return this.passwordChanged.asObservable();
+  }
 
   // The mock's token never changes, so no new one is handed over.
   tokenReplacing(previousToken: string) {

@@ -9,7 +9,7 @@ import { authenticateUser, resetPassword } from '../../backend/controllers/share
 import { getApplicationSettings } from '../../backend/controllers/shared/RTLConf.js';
 import { isAuthenticated, isAuthenticatedForPasswordChange } from '../../backend/utils/authCheck.js';
 import { Common } from '../../backend/utils/common.js';
-import { hasSessionToken } from '../../backend/utils/sessionToken.js';
+import { hasSessionToken, issueSessionToken } from '../../backend/utils/sessionToken.js';
 import { WSServer } from '../../backend/utils/webSocketServer.js';
 
 // While the stored password is one of the passwords the settings page does not accept as a new
@@ -154,4 +154,68 @@ test('without a token neither guard lets a request through', async () => {
   const session = newSession();
   assert.equal((await run(isAuthenticated, request(session, {}))).statusCode, 401);
   assert.equal((await run(isAuthenticatedForPasswordChange, request(session, {}))).statusCode, 401);
+});
+
+test('a token limited to the password change does not stand in for the 2FA code at a login', async () => {
+  Common.appConfig.enable2FA = true;
+  Common.appConfig.secret2FA = 'JBSWY3DPEHPK3PXP';
+  const session = newSession();
+  const limitedToken = issueSessionToken(session.id, 'NODE_USER', true);
+  const res = await run(authenticateUser, request(session, { authenticateWith: 'PASSWORD', authenticationValue: hashOf('password') }, limitedToken));
+  assert.equal(res.statusCode, 401);
+  assert.match(res.body.error, /^Invalid Password or 2FA Token!/);
+});
+
+test('a password change that cannot be saved is answered with an error and changes nothing', async () => {
+  const session = newSession();
+  const { body } = await login(session, 'password');
+  // What is left of a file that was truncated or half-written: the change cannot rewrite it.
+  writeFileSync(join(configDir, 'RTL-Config.json'), '{ "multiPassHashed": ');
+  const res = await changePassword(session, body.token, hashOf('password'), CHOSEN);
+  assert.equal(res.statusCode, 500);
+  assert.equal(res.body.error, 'The new password could not be saved to RTL-Config.json, so the password was not changed.');
+  assert.equal(res.body.token, undefined);
+  assert.equal(Common.appConfig.rtlPass, hashOf('password'));
+  // The token of before is still the session's, and the old password still logs in.
+  assert.equal((await run(isAuthenticatedForPasswordChange, request(session, {}, body.token))).passed, true);
+  assert.equal((await login(newSession(), 'password')).statusCode, 200);
+  assert.equal((await login(newSession(), 'a password the operator chose')).statusCode, 401);
+});
+
+for (const [name, value] of [['no value', undefined], ['an empty value', ''], ['a value that is not a string', 7]]) {
+  test('a login with ' + name + ' is refused, also when no password is stored', async () => {
+    for (const stored of [hashOf('password'), undefined, '', 7]) {
+      Common.appConfig.rtlPass = stored;
+      const body = { authenticateWith: 'PASSWORD' };
+      if (value !== undefined) { body.authenticationValue = value; }
+      const res = await run(authenticateUser, request(newSession(), body));
+      assert.equal(res.statusCode, 401, 'stored password ' + JSON.stringify(stored));
+      assert.equal(res.body.token, undefined);
+    }
+  });
+}
+
+test('the changed password is the one a later settings save keeps', async () => {
+  // A boot from a file that already holds the hash keeps it in memory, where a settings save
+  // takes the value it writes from.
+  Common.appConfig.multiPassHashed = hashOf('password');
+  Common.appConfig.multiPass = 'password';
+  const session = newSession();
+  const { body } = await login(session, 'password');
+  assert.equal((await changePassword(session, body.token, hashOf('password'), CHOSEN)).statusCode, 200);
+  assert.equal(Common.addSecureData({ nodes: [] }).multiPassHashed, CHOSEN);
+  assert.equal(Common.addSecureData({ nodes: [] }).multiPass, undefined);
+});
+
+test('the password change is refused while the password cannot be changed in the app', async () => {
+  // allowPasswordUpdate is false when the password comes from APP_PASSWORD.
+  Common.appConfig.allowPasswordUpdate = false;
+  const session = newSession();
+  const { body } = await login(session, 'password');
+  assert.equal(body.passwordChangeRequired, true);
+  const res = await changePassword(session, body.token, hashOf('password'), CHOSEN);
+  assert.equal(res.statusCode, 403);
+  assert.equal(res.body.error, 'The password cannot be changed here. It is set with APP_PASSWORD, or authentication is disabled.');
+  assert.equal(Common.appConfig.rtlPass, hashOf('password'));
+  assert.equal(JSON.parse(readFileSync(join(configDir, 'RTL-Config.json'), 'utf-8')).multiPassHashed, hashOf('password'));
 });

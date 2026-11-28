@@ -1,3 +1,4 @@
+import { NgZone } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { HttpClient } from '@angular/common/http';
@@ -444,6 +445,68 @@ describe('RTL Root Effects', () => {
       });
       httpTestingController.expectOne(API_END_POINTS.AUTHENTICATE_API + '/reset').flush({ token: 'new-token' });
     });
+  });
+
+  it('should keep the page of a later settings fetch when the fetch after a required password change failed', (done) => {
+    const sessionService = TestBed.inject(SessionService);
+    const getItemSpy = spyOn(sessionService, 'getItem').and.callFake((key: string) => (key === 'defaultPassword' ? 'true' : 'limited-token'));
+    const storeDispatchSpy = spyOn(mockStore, 'dispatch').and.callThrough();
+    const appConfig = { ...mockRTLStoreState.root.appConfig, SSO: { rtlSSO: 0, logoutRedirectLink: '/rtl/login' }, selectedNodeIndex: 1 };
+    actions = new ReplaySubject(1);
+    actions.next({ type: RTLActions.RESET_PASSWORD, payload: { currPassword: 'old', newPassword: 'new' } });
+    const resetSub = effects.resetPassword.subscribe(() => {
+      setTimeout(() => {
+        resetSub.unsubscribe();
+        getItemSpy.and.callFake((key: string) => (key === 'defaultPassword' ? 'false' : 'new-token'));
+        actions = new ReplaySubject(1);
+        actions.next({ type: RTLActions.FETCH_APPLICATION_SETTINGS });
+        const failedSub = effects.appConfigFetch.subscribe(() => {
+          setTimeout(() => {
+            failedSub.unsubscribe();
+            actions = new ReplaySubject(1);
+            actions.next({ type: RTLActions.FETCH_APPLICATION_SETTINGS });
+            const sub = effects.appConfigFetch.subscribe(() => {
+              const selectNodeActions = storeDispatchSpy.calls.all().map((call) => call.args[0] as any).filter((action) => action.type === RTLActions.SET_SELECTED_NODE);
+              expect(selectNodeActions.map((action) => action.payload.isInitialSetup)).toEqual([true]);
+              done();
+              setTimeout(() => sub.unsubscribe());
+            });
+            httpTestingController.expectOne(API_END_POINTS.CONF_API).flush(appConfig);
+          });
+        });
+        httpTestingController.expectOne(API_END_POINTS.CONF_API).flush('failed', { status: 500, statusText: 'Internal Server Error' });
+      });
+    });
+    httpTestingController.expectOne(API_END_POINTS.AUTHENTICATE_API + '/reset').flush({ token: 'new-token' });
+  });
+
+  it('should set the node up and open its home page when the required password change was made in another tab', (done) => {
+    const sessionService: any = TestBed.inject(SessionService);
+    const storeDispatchSpy = spyOn(mockStore, 'dispatch').and.callThrough();
+    const appConfig = { ...mockRTLStoreState.root.appConfig, SSO: { rtlSSO: 0, logoutRedirectLink: '/rtl/login' }, selectedNodeIndex: 1 };
+
+    const fetched: any[] = [];
+    const inAngularZone: boolean[] = [];
+    const tabSub = effects.passwordChangedInAnotherTab.subscribe((action) => {
+      fetched.push(action);
+      inAngularZone.push(NgZone.isInAngularZone());
+    });
+    // The token arrives in a BroadcastChannel callback, which runs outside Angular's zone; what
+    // the app fetches next has to run inside it, or the pages do not show what was fetched.
+    TestBed.inject(NgZone).runOutsideAngular(() => sessionService.passwordChanged.next());
+    tabSub.unsubscribe();
+
+    expect(fetched).toEqual([fetchRTLConfig()]);
+    expect(inAngularZone).toEqual([true]);
+    actions = new ReplaySubject(1);
+    actions.next({ type: RTLActions.FETCH_APPLICATION_SETTINGS });
+    const sub = effects.appConfigFetch.subscribe(() => {
+      const selectNodeAction = storeDispatchSpy.calls.all().map((call) => call.args[0] as any).find((action) => action.type === RTLActions.SET_SELECTED_NODE);
+      expect(selectNodeAction.payload.isInitialSetup).toBeFalse();
+      done();
+      setTimeout(() => sub.unsubscribe());
+    });
+    httpTestingController.expectOne(API_END_POINTS.CONF_API).flush(appConfig);
   });
 
   it('should not fetch the application settings again after any other password change', (done) => {

@@ -216,6 +216,27 @@ this release should add its entry under the appropriate section below.
   `web-socket.service.spec.ts` and `ecl.effects.spec.ts` cover reconnection backoff, subject
   continuity, and Eclair payment status polling.
 
+- **A password change that cannot be saved is reported, and the password stays as it was**
+  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)). The password change took the
+  result of rewriting `RTL-Config.json` as the new password without checking that the file had
+  been written. With a file that could not be read or written, the change was reported as
+  successful, and afterwards neither the old nor the new password logged in until RTL was
+  restarted. The change now answers with an error, `The new password could not be saved to
+  RTL-Config.json, so the password was not changed.`, and the old password keeps working. A
+  login also needs a non-empty password value, sent and stored.
+
+- **A changed password is kept by a later settings save**
+  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)). After a password change, saving
+  the default node or the 2FA setting wrote the previous password hash back to
+  `RTL-Config.json`. The running RTL kept the new password, but the previous one applied again
+  after a restart. The password change now also updates the value a settings save writes.
+
+- **The password change is refused when the password cannot be changed in the app**
+  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)). With the password set through
+  `APP_PASSWORD`, or with authentication disabled, the app hides the password form, but
+  `POST /api/authenticate/reset` still accepted a change, which lasted until the next restart.
+  It now answers with a 403.
+
 ## Enhancements
 
 - **Fees are shown in Sats instead of mSats** ([#1823](https://github.com/Ride-The-Lightning/RTL/pull/1823),
@@ -260,7 +281,8 @@ this release should add its entry under the appropriate section below.
   `APP_PASSWORD` is one of them has to set a different value and restart, since that password
   cannot be changed in the app; the password page says so. A first start without a
   configuration file still creates one with `password`, to be changed at the first login.
-  Covered by `test/backend/password-change-required.test.mjs`.
+  Covered by `test/backend/password-change-required.test.mjs` and
+  `test/backend/password-change-required-app.test.mjs`.
 
 ## Code Health
 
