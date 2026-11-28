@@ -128,9 +128,9 @@ export class ECLLightningSendPaymentsComponent implements OnInit, OnDestroy {
 
   sendPayment() {
     if (this.zeroAmtInvoice && this.paymentAmount) {
-      this.store.dispatch(sendPayment({ payload: { invoice: this.paymentRequest, amountMsat: this.paymentAmount * 1000, fromDialog: true } }));
+      this.store.dispatch(sendPayment({ payload: { invoice: this.paymentRequest, amountMsat: this.paymentAmount * 1000, fromDialog: true, paymentHash: this.paymentDecoded.paymentHash } }));
     } else {
-      this.store.dispatch(sendPayment({ payload: { invoice: this.paymentRequest, fromDialog: true } }));
+      this.store.dispatch(sendPayment({ payload: { invoice: this.paymentRequest, fromDialog: true, paymentHash: this.paymentDecoded.paymentHash } }));
     }
   }
 

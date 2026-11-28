@@ -255,7 +255,7 @@ export class ECLLightningPaymentsComponent implements OnInit, AfterViewInit, OnD
         subscribe((confirmRes) => {
           if (confirmRes) {
             this.paymentDecoded.amount = confirmRes[0].inputValue;
-            this.store.dispatch(sendPayment({ payload: { invoice: this.paymentRequest, amountMsat: confirmRes[0].inputValue * 1000, fromDialog: false } }));
+            this.store.dispatch(sendPayment({ payload: { invoice: this.paymentRequest, amountMsat: confirmRes[0].inputValue * 1000, fromDialog: false, paymentHash: this.paymentDecoded.paymentHash } }));
             this.resetData();
           }
         });
@@ -284,7 +284,7 @@ export class ECLLightningPaymentsComponent implements OnInit, AfterViewInit, OnD
         pipe(take(1)).
         subscribe((confirmRes) => {
           if (confirmRes) {
-            this.store.dispatch(sendPayment({ payload: { invoice: this.paymentRequest, fromDialog: false } }));
+            this.store.dispatch(sendPayment({ payload: { invoice: this.paymentRequest, fromDialog: false, paymentHash: this.paymentDecoded.paymentHash } }));
             this.resetData();
           }
         });

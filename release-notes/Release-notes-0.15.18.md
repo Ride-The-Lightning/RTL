@@ -203,6 +203,17 @@ this release should add its entry under the appropriate section below.
   `WebSocketClientService` spec cover the subprotocol check, the first-message handshake,
   payload/pending limits and the timeout.
 
+- **WebSocket reconnects automatically after connection drops and Eclair polls payment outcomes**
+  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)). `WebSocketClientService` now
+  keeps its message subjects alive across socket errors and reconnects with exponential backoff
+  (`1 s` up to `60 s`, resetting once reopened) using the tab's current session token on any
+  non-`1008` close or error. On Eclair, when a payment's outcome does not arrive over the
+  WebSocket within the 3 s window, the client polls `POST /eclair/payments/getsentinfos` for
+  the invoice's payment hash (matching the returned payment id) in the background for up to
+  60 s and surfaces the final sent or failed status in a follow-up snackbar.
+  `web-socket.service.spec.ts` and `ecl.effects.spec.ts` cover reconnection backoff, subject
+  continuity, and Eclair payment status polling.
+
 ## Enhancements
 
 - **Fees are shown in Sats instead of mSats** ([#1823](https://github.com/Ride-The-Lightning/RTL/pull/1823),

@@ -1,10 +1,10 @@
-import { TestBed } from '@angular/core/testing';
+import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpRequest } from '@angular/common/http';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { ReplaySubject } from 'rxjs';
-import { provideMockStore } from '@ngrx/store/testing';
+import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { provideMockActions } from '@ngrx/effects/testing';
 
 import { SharedModule } from '../../shared/shared.module';
@@ -16,8 +16,9 @@ import { LoggerService } from '../../shared/services/logger.service';
 import { DataService } from '../../shared/services/data.service';
 import { WebSocketClientService } from '../../shared/services/web-socket.service';
 
-import { ECLEffects } from './ecl.effects';
-import { closeChannel, disconnectPeer, getQueryRoutes, invoiceLookup, peerLookup, saveNewPeer, updateChannel } from './ecl.actions';
+import { ECLEffects, ECL_PAYMENT_STATUS_CHECK_DURATION_MS, ECL_PAYMENT_STATUS_CHECK_INTERVAL_MS } from './ecl.effects';
+import { closeChannel, disconnectPeer, getQueryRoutes, invoiceLookup, peerLookup, saveNewPeer, sendPayment, updateChannel } from './ecl.actions';
+import { openSnackBar } from '../../store/rtl.actions';
 import { allAPIsCallStatus } from './ecl.selector';
 import { initECLState } from './ecl.state';
 
@@ -146,4 +147,154 @@ describe('ECL Effects: saveNewPeer', () => {
     expect(connect(keyNew, [{ nodeId: keyOne, alias: 'one' }])).toEqual({ nodeId: keyNew });
     expect(connect(keyNew.toUpperCase() + '@10.0.0.1:9735', [])).toEqual({ nodeId: keyNew });
   });
+});
+
+// Eclair accepts a payment with an id and reports its outcome afterwards, over the websocket. When
+// no event has reported it by 'Payment Submitted!', the payment's status is checked.
+describe('ECL Effects: sendPayment outcome', () => {
+  let actions: ReplaySubject<any>;
+  let effects: ECLEffects;
+  let httpTestingController: HttpTestingController;
+  let wsService: WebSocketClientService;
+  let dispatchSpy: jasmine.Spy;
+  const invoice = 'lnbcrt10u1pexample';
+  const paymentHash = 'ab'.repeat(32);
+  const paymentId = '11111111-2222-3333-4444-555555555555';
+  const isSentInfoCheck = (req: HttpRequest<any>) => req.method === 'POST' && req.url.endsWith('/ecl/payments/getsentinfos');
+  const pending = [[{ id: paymentId, parentId: paymentId, paymentHash: paymentHash, status: { type: 'pending' } }]];
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [BrowserAnimationsModule, SharedModule, RouterTestingModule, HttpClientTestingModule],
+      providers: [
+        ECLEffects, CommonService, HttpClient, WebSocketClientService,
+        { provide: SessionService, useClass: mockSessionService },
+        { provide: LoggerService, useClass: mockLoggerService },
+        { provide: DataService, useClass: mockDataService },
+        provideMockStore({ initialState: mockRTLStoreState, selectors: [{ selector: allAPIsCallStatus, value: initECLState.apisCallStatus }] }),
+        provideMockActions(() => actions)
+      ]
+    });
+    effects = TestBed.inject(ECLEffects);
+    httpTestingController = TestBed.inject(HttpTestingController);
+    wsService = TestBed.inject(WebSocketClientService);
+    dispatchSpy = spyOn(TestBed.inject(MockStore), 'dispatch').and.callThrough();
+    actions = new ReplaySubject(1);
+  });
+
+  afterEach(() => {
+    httpTestingController.verify();
+    TestBed.resetTestingModule();
+  });
+
+  const snackBarMessages = () => dispatchSpy.calls.allArgs().map((args) => args[0]).filter((action) => action.type === openSnackBar({ payload: '' }).type).map((action) => action.payload);
+
+  // Sends the payment and has the node accept it with paymentId.
+  const pay = (payload: any) => {
+    actions.next(sendPayment({ payload: payload }));
+    const sub = effects.sendPayment.subscribe();
+    const payReq = httpTestingController.expectOne((req) => req.method === 'POST' && req.url.endsWith('/ecl/payments'));
+    payReq.flush(paymentId);
+    sub.unsubscribe();
+    return payReq.request.body;
+  };
+
+  it('sends the node the invoice without the payment hash', fakeAsync(() => {
+    expect(pay({ invoice: invoice, amountMsat: 1000, fromDialog: true, paymentHash: paymentHash })).toEqual({ invoice: invoice, amountMsat: 1000, fromDialog: true });
+    wsService.eclWSMessages.next({ source: 'ECL', type: 'payment-sent', id: paymentId, paymentHash: paymentHash });
+    tick(3000);
+  }));
+
+  it('shows the failure of a payment that fails after it was submitted', fakeAsync(() => {
+    pay({ invoice: invoice, fromDialog: true, paymentHash: paymentHash });
+    tick(3000);
+    expect(snackBarMessages()).toEqual(['Payment Submitted!']);
+    const firstCheck = httpTestingController.expectOne(isSentInfoCheck);
+    expect(firstCheck.request.body).toEqual({ payments: paymentHash });
+    firstCheck.flush(pending);
+    tick(ECL_PAYMENT_STATUS_CHECK_INTERVAL_MS);
+    httpTestingController.expectOne(isSentInfoCheck).flush([[
+      { id: 'aaaaaaaa-0000-0000-0000-000000000000', parentId: 'aaaaaaaa-0000-0000-0000-000000000000', paymentHash: paymentHash, status: { type: 'sent' } },
+      { id: 'bbbbbbbb-0000-0000-0000-000000000000', parentId: paymentId, paymentHash: paymentHash, status: { type: 'failed', failures: [{ failureType: 'LOCAL', failureMessage: 'route not found' }] } }
+    ]]);
+    expect(snackBarMessages()).toEqual(['Payment Submitted!', 'Payment Failed: route not found']);
+    tick(ECL_PAYMENT_STATUS_CHECK_DURATION_MS);
+    httpTestingController.expectNone(isSentInfoCheck);
+  }));
+
+  it('shows a payment sent after it was submitted', fakeAsync(() => {
+    pay({ invoice: invoice, fromDialog: false, paymentHash: paymentHash });
+    tick(3000);
+    httpTestingController.expectOne(isSentInfoCheck).flush([[{ id: paymentId, parentId: paymentId, paymentHash: paymentHash, status: { type: 'sent' } }]]);
+    expect(snackBarMessages()).toEqual(['Payment Submitted!', 'Payment Sent: with payment hash ' + paymentHash]);
+    tick(ECL_PAYMENT_STATUS_CHECK_DURATION_MS);
+    httpTestingController.expectNone(isSentInfoCheck);
+  }));
+
+  it('says nothing more of a payment still pending when the checks run out', fakeAsync(() => {
+    pay({ invoice: invoice, fromDialog: true, paymentHash: paymentHash });
+    let checks = 0;
+    const flushPending = (req: any) => {
+      if (!req.cancelled) {
+        checks = checks + 1;
+        req.flush(pending);
+      }
+    };
+    for (let elapsed = 0; elapsed <= 3000 + ECL_PAYMENT_STATUS_CHECK_DURATION_MS; elapsed = elapsed + 1000) {
+      tick(1000);
+      httpTestingController.match(isSentInfoCheck).forEach(flushPending);
+    }
+    expect(checks).toBeGreaterThan(1);
+    expect(checks).toBeLessThanOrEqual((ECL_PAYMENT_STATUS_CHECK_DURATION_MS / ECL_PAYMENT_STATUS_CHECK_INTERVAL_MS) + 1);
+    tick(ECL_PAYMENT_STATUS_CHECK_DURATION_MS);
+    httpTestingController.expectNone(isSentInfoCheck);
+    expect(snackBarMessages()).toEqual(['Payment Submitted!']);
+  }));
+
+  it('keeps checking when a check fails', fakeAsync(() => {
+    pay({ invoice: invoice, fromDialog: true, paymentHash: paymentHash });
+    tick(3000);
+    httpTestingController.expectOne(isSentInfoCheck).flush({ message: 'Unable to connect' }, { status: 503, statusText: 'Service Unavailable' });
+    tick(ECL_PAYMENT_STATUS_CHECK_INTERVAL_MS);
+    httpTestingController.expectOne(isSentInfoCheck).flush([[{ id: paymentId, parentId: paymentId, status: { type: 'failed', failures: [] } }]]);
+    expect(snackBarMessages()).toEqual(['Payment Submitted!', 'Payment Failed']);
+  }));
+
+  it('stops checking once a websocket event reports the outcome, and shows it once', fakeAsync(() => {
+    pay({ invoice: invoice, fromDialog: true, paymentHash: paymentHash });
+    tick(3000);
+    httpTestingController.expectOne(isSentInfoCheck).flush(pending);
+    wsService.eclWSMessages.next({ source: 'ECL', type: 'payment-failed', id: paymentId, failures: [{ t: 'route not found' }] });
+    tick(ECL_PAYMENT_STATUS_CHECK_DURATION_MS);
+    httpTestingController.expectNone(isSentInfoCheck);
+    expect(snackBarMessages()).toEqual(['Payment Submitted!', 'Payment Failed: route not found']);
+  }));
+
+  it('does not show the outcome again when a websocket event follows the check that found it', fakeAsync(() => {
+    pay({ invoice: invoice, fromDialog: true, paymentHash: paymentHash });
+    tick(3000);
+    httpTestingController.expectOne(isSentInfoCheck).flush([[{ id: paymentId, parentId: paymentId, status: { type: 'failed', failures: [{ failureMessage: 'route not found' }] } }]]);
+    wsService.eclWSMessages.next({ source: 'ECL', type: 'payment-failed', id: paymentId, failures: [{ t: 'route not found' }] });
+    expect(snackBarMessages()).toEqual(['Payment Submitted!', 'Payment Failed: route not found']);
+  }));
+
+  it('does not check a payment whose outcome a websocket event reported in time', fakeAsync(() => {
+    pay({ invoice: invoice, fromDialog: true, paymentHash: paymentHash });
+    wsService.eclWSMessages.next({ source: 'ECL', type: 'payment-sent', id: paymentId, paymentHash: paymentHash });
+    tick(3000 + ECL_PAYMENT_STATUS_CHECK_DURATION_MS);
+    httpTestingController.expectNone(isSentInfoCheck);
+    expect(snackBarMessages()).toEqual(['Payment Sent: with payment hash ' + paymentHash]);
+  }));
+
+  it('decodes the invoice for its payment hash when the payment carries none', fakeAsync(() => {
+    pay({ invoice: invoice, fromDialog: true });
+    tick(3000);
+    const decodeReq = httpTestingController.expectOne((req) => req.method === 'GET' && req.url.endsWith('/ecl/payments/decode/' + encodeURIComponent(invoice)));
+    decodeReq.flush({ paymentHash: paymentHash });
+    tick();
+    const check = httpTestingController.expectOne(isSentInfoCheck);
+    expect(check.request.body).toEqual({ payments: paymentHash });
+    check.flush([[{ id: paymentId, parentId: paymentId, status: { type: 'sent' } }]]);
+    expect(snackBarMessages()).toEqual(['Payment Submitted!', 'Payment Sent: with payment hash ' + paymentHash]);
+  }));
 });

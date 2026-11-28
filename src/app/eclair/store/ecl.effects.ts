@@ -3,8 +3,8 @@ import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { Subject, of } from 'rxjs';
-import { map, mergeMap, catchError, takeUntil } from 'rxjs/operators';
+import { Subject, of, timer } from 'rxjs';
+import { map, mergeMap, catchError, takeUntil, filter, take, switchMap, exhaustMap } from 'rxjs/operators';
 import { Location } from '@angular/common';
 
 import { LoggerService } from '../../shared/services/logger.service';
@@ -13,7 +13,7 @@ import { CommonService } from '../../shared/services/common.service';
 import { WebSocketClientService } from '../../shared/services/web-socket.service';
 import { ErrorMessageComponent } from '../../shared/components/data-modal/error-message/error-message.component';
 import { GetInfo, OnChainBalance, Peer, Audit, Transaction, Invoice, Channel, ChannelStateUpdate, SaveChannel, UpdateChannel, CloseChannel,
-  GetQueryRoutes, QueryRoutes, SendPayment, SendPaymentOnChain, CreateInvoice, ListInvoices } from '../../shared/models/eclModels';
+  GetQueryRoutes, QueryRoutes, SendPayment, SendPaymentOnChain, CreateInvoice, ListInvoices, PayRequest } from '../../shared/models/eclModels';
 import { API_URL, API_END_POINTS, RTLActions, ECLActions, APICallStatusEnum, UI_MESSAGES, ECLWSEventTypeEnum, ECL_DEFAULT_PAGE_SETTINGS } from '../../shared/services/consts-enums-functions';
 import { closeAllDialogs, closeSpinner, logout, openAlert, openSnackBar, openSpinner, setApiUrl, setNodeData } from '../../store/rtl.actions';
 import { ECLInvoiceInformationComponent } from '../transactions/invoice-information-modal/invoice-information.component';
@@ -25,6 +25,12 @@ import { fetchChannels, fetchFees, fetchOnchainBalance, fetchPayments, fetchPeer
 import { allAPIsCallStatus } from './ecl.selector';
 import { ApiCallsListECL } from '../../shared/models/apiCallsPayload';
 
+// Eclair reports a payment's outcome after accepting it, over the websocket. When no event has
+// reported it by the time 'Payment Submitted!' shows, the payment's status is checked this often,
+// for this long, and its outcome shown once known.
+export const ECL_PAYMENT_STATUS_CHECK_INTERVAL_MS = 3000;
+export const ECL_PAYMENT_STATUS_CHECK_DURATION_MS = 60000;
+
 @Injectable()
 export class ECLEffects implements OnDestroy {
 
@@ -35,6 +41,7 @@ export class ECLEffects implements OnDestroy {
   private flgReceivedPaymentUpdateFromWS = false;
   private latestPaymentRes = '';
   private rawChannelsList: Channel[] = [];
+  private paymentOutcomeFromWS = new Subject<string>();
   private unSubs: Array<Subject<void>> = [new Subject(), new Subject(), new Subject()];
 
   constructor(
@@ -68,15 +75,17 @@ export class ECLEffects implements OnDestroy {
         if (newMessage) {
           switch (newMessage.type) {
             case ECLWSEventTypeEnum.PAYMENT_SENT:
-              if (newMessage && newMessage.id && this.latestPaymentRes === newMessage.id) {
+              if (newMessage && newMessage.id && this.latestPaymentRes === newMessage.id && !this.flgReceivedPaymentUpdateFromWS) {
                 this.flgReceivedPaymentUpdateFromWS = true;
+                this.paymentOutcomeFromWS.next(newMessage.id);
                 snackBarMsg = 'Payment Sent: ' + ((newMessage.paymentHash) ? ('with payment hash ' + newMessage.paymentHash) : JSON.stringify(newMessage));
                 this.handleSendPaymentStatus(snackBarMsg);
               }
               break;
             case ECLWSEventTypeEnum.PAYMENT_FAILED:
-              if (newMessage && newMessage.id && this.latestPaymentRes === newMessage.id) {
+              if (newMessage && newMessage.id && this.latestPaymentRes === newMessage.id && !this.flgReceivedPaymentUpdateFromWS) {
                 this.flgReceivedPaymentUpdateFromWS = true;
+                this.paymentOutcomeFromWS.next(newMessage.id);
                 snackBarMsg = 'Payment Failed: ' + ((newMessage.failures && newMessage.failures.length && newMessage.failures.length > 0 &&
                   newMessage.failures[0].t) ? newMessage.failures[0].t : (newMessage.failures && newMessage.failures.length && newMessage.failures.length > 0 &&
                   newMessage.failures[0].e && newMessage.failures[0].e.failureMessage) ? newMessage.failures[0].e.failureMessage : JSON.stringify(newMessage));
@@ -460,7 +469,9 @@ export class ECLEffects implements OnDestroy {
       this.latestPaymentRes = '';
       this.store.dispatch(openSpinner({ payload: UI_MESSAGES.SEND_PAYMENT }));
       this.store.dispatch(updateECLAPICallStatus({ payload: { action: 'SendPayment', status: APICallStatusEnum.INITIATED } }));
-      return this.httpClient.post(this.CHILD_API_URL + API_END_POINTS.PAYMENTS_API, action.payload).
+      // The payment hash is only for checking the payment's status; Eclair is sent the rest.
+      const { paymentHash, ...paymentBody } = action.payload;
+      return this.httpClient.post(this.CHILD_API_URL + API_END_POINTS.PAYMENTS_API, paymentBody).
         pipe(
           map((sendRes: any) => {
             this.logger.info(sendRes);
@@ -468,6 +479,7 @@ export class ECLEffects implements OnDestroy {
             setTimeout(() => {
               if (!this.flgReceivedPaymentUpdateFromWS) {
                 this.handleSendPaymentStatus('Payment Submitted!');
+                this.checkPaymentStatus(sendRes, action.payload.invoice, paymentHash);
               }
             }, 3000);
             return { type: RTLActions.VOID };
@@ -762,6 +774,50 @@ export class ECLEffects implements OnDestroy {
     this.store.dispatch(sendPaymentStatus({ payload: this.latestPaymentRes }));
     this.store.dispatch(openSnackBar({ payload: msg }));
   };
+
+  // Checks the status of the payment Eclair accepted with the given id, in its node's sent
+  // payments for the invoice's payment hash, until it has an outcome, a websocket event reports
+  // one, or the check runs out of time. A payment still pending then gets no further message.
+  checkPaymentStatus(paymentId: string, invoice: string, paymentHash?: string) {
+    if (!paymentId || typeof paymentId !== 'string') { return; }
+    const paymentHash$ = paymentHash ? of(paymentHash) :
+      this.httpClient.get<PayRequest>(this.CHILD_API_URL + API_END_POINTS.PAYMENTS_API + '/decode/' + encodeURIComponent(invoice)).pipe(
+        map((decodedPayment) => ((decodedPayment && decodedPayment.paymentHash) ? decodedPayment.paymentHash : '')),
+        catchError(() => of('')));
+    paymentHash$.pipe(
+      filter((hash) => !!hash),
+      switchMap((hash) => timer(0, ECL_PAYMENT_STATUS_CHECK_INTERVAL_MS).pipe(
+        exhaustMap(() => this.httpClient.post<any[]>(this.CHILD_API_URL + API_END_POINTS.PAYMENTS_API + '/getsentinfos', { payments: hash }).pipe(catchError(() => of(null)))),
+        map((sentInfos) => this.paymentOutcome(paymentId, hash, sentInfos)),
+        filter((outcome) => !!outcome),
+        take(1),
+        takeUntil(timer(ECL_PAYMENT_STATUS_CHECK_DURATION_MS)))),
+      takeUntil(this.paymentOutcomeFromWS.pipe(filter((id) => id === paymentId))),
+      takeUntil(this.actions.pipe(ofType(RTLActions.SET_SELECTED_NODE, RTLActions.LOGOUT))),
+      takeUntil(this.unSubs[2])
+    ).subscribe((outcome) => {
+      if (this.latestPaymentRes === paymentId) { this.flgReceivedPaymentUpdateFromWS = true; }
+      this.store.dispatch(openSnackBar({ payload: outcome }));
+    });
+  }
+
+  // The outcome of the payment with the given id among the node's sent payments for its hash, or
+  // '' while it is pending or not listed. A payment split into parts lists each part with the
+  // payment's id as its parentId.
+  paymentOutcome(paymentId: string, paymentHash: string, sentInfos: any) {
+    const sentPayments: any[] = (Array.isArray(sentInfos) ? sentInfos : []).reduce((acc: any[], curr) => acc.concat(Array.isArray(curr) ? curr : [curr]), []);
+    const attempt = sentPayments.filter((sentPayment) => sentPayment && (sentPayment.id === paymentId || sentPayment.parentId === paymentId));
+    if (attempt.length === 0) { return ''; }
+    const sentPart = attempt.find((part) => part.status && part.status.type === 'sent');
+    if (sentPart) {
+      return 'Payment Sent: with payment hash ' + (sentPart.paymentHash || paymentHash);
+    }
+    if (attempt.every((part) => part.status && part.status.type === 'failed')) {
+      const failedPart = attempt.find((part) => part.status.failures && part.status.failures.length > 0 && part.status.failures[0].failureMessage);
+      return 'Payment Failed' + (failedPart ? (': ' + failedPart.status.failures[0].failureMessage) : '');
+    }
+    return '';
+  }
 
   initializeRemainingData(info: any, landingPage: string) {
     this.sessionService.setItem('eclUnlocked', 'true');

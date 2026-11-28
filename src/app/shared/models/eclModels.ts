@@ -264,6 +264,7 @@ export interface SendPayment {
   fromDialog: boolean;
   invoice: string;
   amountMsat?: number;
+  paymentHash?: string;
 }
 
 export interface CreateInvoice {

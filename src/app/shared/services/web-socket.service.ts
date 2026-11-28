@@ -7,6 +7,12 @@ import { LoggerService } from '../../shared/services/logger.service';
 import { SessionService } from './session.service';
 
 const WS_SUBPROTOCOL = 'rtl';
+// The close code the server ends a socket with when its session or token is no longer valid.
+const WS_CLOSE_SESSION_ENDED = 1008;
+// The wait before reopening a socket that closed for any other reason: 1 s, doubling after each
+// attempt up to 60 s, and back to 1 s once a socket has opened and sent its authentication.
+export const WS_RECONNECT_MIN_MS = 1000;
+export const WS_RECONNECT_MAX_MS = 60000;
 
 @Injectable()
 export class WebSocketClientService implements OnDestroy {
@@ -17,8 +23,8 @@ export class WebSocketClientService implements OnDestroy {
   private wsUrl = '';
   private nodeIndex = '';
   private socket: WebSocketSubject<any> | null;
-  private RETRY_SECONDS = 5;
-  private RECONNECT_TIMEOUT: any = null;
+  private reconnectDelayMs = WS_RECONNECT_MIN_MS;
+  private reconnectTimeout: any = null;
   private unSubs: Array<Subject<void>> = [new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject()];
 
   constructor(private logger: LoggerService, private sessionService: SessionService) { }
@@ -38,24 +44,43 @@ export class WebSocketClientService implements OnDestroy {
           next: () => {
             if (this.socket === socket) {
               socket.next({ type: 'auth', token: token, nodeIndex: this.nodeIndex });
+              this.reconnectDelayMs = WS_RECONNECT_MIN_MS;
             }
           }
         },
-        closeObserver: { next: () => this.reopenWithNewToken(socket, token) }
+        closeObserver: { next: (event: CloseEvent) => this.onSocketClose(socket, token, event) }
       });
       this.socket = socket;
       this.subscribeToMessages();
     }
   }
 
-  reconnectOnError() {
-    if (this.RECONNECT_TIMEOUT || (this.socket && !this.socket.closed)) { return; }
-    this.RETRY_SECONDS = (this.RETRY_SECONDS >= 160) ? 160 : (this.RETRY_SECONDS * 2);
-    this.RECONNECT_TIMEOUT = setTimeout(() => {
-      this.logger.info('Reconnecting Web Socket.');
-      this.connectWebSocket(this.wsUrl, this.nodeIndex);
-      this.RECONNECT_TIMEOUT = null;
-    }, this.RETRY_SECONDS * 1000);
+  // The server ends a socket with 1008 when its session or token has ended; it reopens with the
+  // next token handed to the tab. A socket that closed for any other reason (a network error, a
+  // proxy or server restart) reopens with the token the tab holds, after a growing wait.
+  private onSocketClose(socket: WebSocketSubject<any>, token: string, event: CloseEvent) {
+    if (this.socket !== socket) { return; }
+    if (event && event.code === WS_CLOSE_SESSION_ENDED) {
+      this.reopenWithNewToken(socket, token);
+    } else {
+      this.reopenAfterDelay(socket);
+    }
+  }
+
+  private reopenAfterDelay(socket: WebSocketSubject<any>) {
+    if (this.reconnectTimeout) { return; }
+    const delay = this.reconnectDelayMs;
+    this.reconnectDelayMs = Math.min(delay * 2, WS_RECONNECT_MAX_MS);
+    this.reconnectTimeout = setTimeout(() => {
+      this.reconnectTimeout = null;
+      if (this.socket !== socket) { return; }
+      // A logged-out tab opens a socket at its next login instead.
+      this.socket = null;
+      if (this.sessionService.getItem('token')) {
+        this.logger.info('Reconnecting Web Socket.');
+        this.connectWebSocket(this.wsUrl, this.nodeIndex);
+      }
+    }, delay);
   }
 
   // A password change, in this tab or another of the browser, ends the token the socket opened
@@ -64,17 +89,24 @@ export class WebSocketClientService implements OnDestroy {
   private reopenWithNewToken(socket: WebSocketSubject<any>, token: string) {
     if (this.socket !== socket) { return; }
     this.sessionService.nextToken(token).pipe(take(1)).subscribe((newToken) => {
-      if (newToken && this.socket === socket) {
+      if (this.socket === socket) {
+        // A logged-out tab opens a socket at its next login instead.
         this.socket = null;
-        this.connectWebSocket(this.wsUrl, this.nodeIndex);
+        if (newToken) { this.connectWebSocket(this.wsUrl, this.nodeIndex); }
       }
     });
   }
 
   closeConnection() {
+    if (this.reconnectTimeout) {
+      clearTimeout(this.reconnectTimeout);
+      this.reconnectTimeout = null;
+    }
+    this.reconnectDelayMs = WS_RECONNECT_MIN_MS;
     if (this.socket) {
-      this.socket.complete();
+      const socket = this.socket;
       this.socket = null;
+      socket.complete();
     }
   }
 
@@ -101,17 +133,16 @@ export class WebSocketClientService implements OnDestroy {
           }
         }
       },
+      // The socket closes after an error, and its close reopens it.
       error: (err) => this.handleError(err),
       complete: () => { this.logger.info('Web Socket Closed'); }
     });
   }
 
+  // The message streams outlive the socket: an error is logged and the streams carry on with the
+  // messages of the socket that replaces it.
   private handleError(err) {
     this.logger.error(err);
-    this.clWSMessages.error(err);
-    this.eclWSMessages.error(err);
-    this.lndWSMessages.error(err);
-    this.reconnectOnError();
   }
 
   ngOnDestroy() {
