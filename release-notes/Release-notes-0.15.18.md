@@ -217,7 +217,7 @@ this release should add its entry under the appropriate section below.
   continuity, and Eclair payment status polling.
 
 - **A password change that cannot be saved is reported, and the password stays as it was**
-  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)). The password change took the
+  ([#1846](https://github.com/Ride-The-Lightning/RTL/pull/1846)). The password change took the
   result of rewriting `RTL-Config.json` as the new password without checking that the file had
   been written. With a file that could not be read or written, the change was reported as
   successful, and afterwards neither the old nor the new password logged in until RTL was
@@ -226,13 +226,13 @@ this release should add its entry under the appropriate section below.
   login also needs a non-empty password value, sent and stored.
 
 - **A changed password is kept by a later settings save**
-  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)). After a password change, saving
+  ([#1846](https://github.com/Ride-The-Lightning/RTL/pull/1846)). After a password change, saving
   the default node or the 2FA setting wrote the previous password hash back to
   `RTL-Config.json`. The running RTL kept the new password, but the previous one applied again
   after a restart. The password change now also updates the value a settings save writes.
 
 - **The password change is refused when the password cannot be changed in the app**
-  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)). With the password set through
+  ([#1846](https://github.com/Ride-The-Lightning/RTL/pull/1846)). With the password set through
   `APP_PASSWORD`, or with authentication disabled, the app hides the password form, but
   `POST /api/authenticate/reset` still accepted a change, which lasted until the next restart.
   It now answers with a 403.
@@ -269,7 +269,7 @@ this release should add its entry under the appropriate section below.
   channel whose funding transaction does not exist yet has no such row.
 
 - **The server asks for a password change while the password is `password`, `changeme` or
-  `moneyprintergobrrr`** ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)). The app
+  `moneyprintergobrrr`** ([#1846](https://github.com/Ride-The-Lightning/RTL/pull/1846)). The app
   opens the password page after a login with one of these, and does not take them as a new
   password, but both checks were made in the browser only. The server now makes them too. A
   login with one of these passwords is answered with a token that only the password change
