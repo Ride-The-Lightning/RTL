@@ -223,19 +223,22 @@ this release should add its entry under the appropriate section below.
   successful, and afterwards neither the old nor the new password logged in until RTL was
   restarted. The change now answers with an error, `The new password could not be saved to
   RTL-Config.json, so the password was not changed.`, and the old password keeps working. A
-  login also needs a non-empty password value, sent and stored.
+  login also needs a non-empty password value, sent and stored. Covered by
+  `test/backend/password-change-required.test.mjs`.
 
 - **A changed password is kept by a later settings save**
   ([#1846](https://github.com/Ride-The-Lightning/RTL/pull/1846)). After a password change, saving
   the default node or the 2FA setting wrote the previous password hash back to
   `RTL-Config.json`. The running RTL kept the new password, but the previous one applied again
   after a restart. The password change now also updates the value a settings save writes.
+  Covered by `test/backend/password-change-required.test.mjs` and
+  `test/backend/password-change-required-app.test.mjs`.
 
 - **The password change is refused when the password cannot be changed in the app**
   ([#1846](https://github.com/Ride-The-Lightning/RTL/pull/1846)). With the password set through
   `APP_PASSWORD`, or with authentication disabled, the app hides the password form, but
   `POST /api/authenticate/reset` still accepted a change, which lasted until the next restart.
-  It now answers with a 403.
+  It now answers with a 403. Covered by `test/backend/password-change-required.test.mjs`.
 
 ## Enhancements
 
