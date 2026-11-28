@@ -249,6 +249,8 @@ test('concurrent pending sockets for a session are capped and excess connections
   const third = server.connectPending('session-a');
   assert.equal(third.closedWith?.code, 1008);
   assert.equal(third.isAuthenticated, false);
+  // Error events on a cap-rejected socket must still be handled so Node does not crash.
+  assert.doesNotThrow(() => third.emit('error', new Error('simulated error')));
 
   // Another session still has its own quota.
   const otherSession = server.connectPending('session-b');

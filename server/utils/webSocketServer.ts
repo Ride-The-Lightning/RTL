@@ -92,6 +92,9 @@ export class RTLWebSocketServer {
     websocket.isAuthenticated = false;
     websocket.sessionId = sessionIdOfCookieHeader(request.headers.cookie);
     websocket.clientNodeIndex = undefined;
+    websocket.on('error', (err) => {
+      this.logger.log({ selectedNode: this.common.selectedNode, level: 'ERROR', fileName: 'WebSocketServer', msg: 'WebSocket client error: ' + websocket.clientId, error: err });
+    });
     this.logger.log({ selectedNode: this.common.selectedNode, level: 'INFO', fileName: 'WebSocketServer', msg: 'Connected: ' + websocket.clientId + ', Total WS clients: ' + this.webSocketServer.clients.size });
 
     let pendingForSession = 0;
@@ -165,9 +168,6 @@ export class RTLWebSocketServer {
     authTimer.unref();
 
     websocket.once('message', onAuthMessage);
-    websocket.on('error', (err) => {
-      this.logger.log({ selectedNode: this.common.selectedNode, level: 'ERROR', fileName: 'WebSocketServer', msg: 'WebSocket client error: ' + websocket.clientId, error: err });
-    });
     websocket.on('pong', () => { websocket.isAlive = true; });
     websocket.on('close', (code, reason) => {
       handshakeSettled = true;
