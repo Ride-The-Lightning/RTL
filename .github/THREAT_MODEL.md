@@ -48,8 +48,8 @@ RTL is down. A crash that an unauthenticated client can cause at will is still i
     valid JWT (`isAuthenticated` in `server/utils/authCheck.ts`).
   - Every request other than GET, HEAD and OPTIONS, public or not, also needs a CSRF token
     (`csrf-csrf`, mounted for all paths in `server/utils/csrf.ts`).
-- **WebSocket** at `<baseHref>/api/ws`, verified by `verifyWSUser` (live session cookie,
-  fixed `rtl` subprotocol and CSRF) followed by a first-message handshake carrying the JWT
+- **WebSocket** at `<baseHref>/api/ws`, verified by `verifyWSUser` (live session cookie and
+  fixed `rtl` subprotocol) followed by a first-message handshake carrying the JWT
   and node index. Until that message verifies against the session, the server holds the
   socket unauthenticated and closes it with `1008` if the token is missing, wrong or late.
   `Origin` is not checked; a cross-site page fails because it cannot read the JWT.
@@ -111,7 +111,7 @@ Route guards and form validation in the Angular app run on the untrusted side of
 | Filling the lockout table | Unauthenticated client | Bounded at 1,000 addresses; a live lockout is evicted last |
 | Forging a session token | Unauthenticated client | JWTs are HMAC-signed with `secret_key`; unsigned tokens are refused; a token is accepted only if this process issued it to the session whose cookie comes with it and it has not been ended by a logout or a password change; it expires at most one day after login |
 | Request forgery | Malicious page | The page cannot read the JWT from RTL's `sessionStorage`; `csrf-csrf` double-submit on every non-GET request, with the `_csrf` cookie `SameSite=Strict`; logout is a POST |
-| WebSocket hijacking | Malicious page | `verifyWSUser` requires a live session cookie and the fixed `rtl` subprotocol (plus the CSRF check), and the server holds the socket unauthenticated until the first message carries the session's JWT within its one-day expiry |
+| WebSocket hijacking | Malicious page | `verifyWSUser` requires a live session cookie and the fixed `rtl` subprotocol, and the server holds the socket unauthenticated until the first message carries the session's JWT (checked at handshake within its one-day expiry) |
 | Script injection | Peer or payer | Angular escaping; `[innerHTML]` stays behind the sanitiser; `bypassSecurityTrust*` takes only constants |
 | A link to an attacker's site | Peer or payer | Links have a fixed origin or the configured `blockExplorerUrl`, and open with `noopener,noreferrer` |
 | Sending a credential to another host | Authenticated user | Server URLs, credential paths and `blockExplorerUrl` are config-only; the settings endpoints are allow-listed |

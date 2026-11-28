@@ -234,7 +234,7 @@ test('a pending socket that does not authenticate within the handshake timeout c
   assert.deepEqual(WSServer.clientDetails, []);
 });
 
-test('concurrent pending sockets for a session are capped and excess connections close with 1008', (t) => {
+test('concurrent pending sockets for a session are capped by evicting the oldest pending socket', (t) => {
   const server = startServer();
   t.after(server.stop);
   const prevLimit = WSServer.maxPendingPerSession;
@@ -246,11 +246,16 @@ test('concurrent pending sockets for a session are capped and excess connections
   assert.equal(first.closedWith, null);
   assert.equal(second.closedWith, null);
 
+  // A third pending socket evicts the oldest pending one so a legitimate new connection can still authenticate.
   const third = server.connectPending('session-a');
-  assert.equal(third.closedWith?.code, 1008);
-  assert.equal(third.isAuthenticated, false);
-  // Error events on a cap-rejected socket must still be handled so Node does not crash.
-  assert.doesNotThrow(() => third.emit('error', new Error('simulated error')));
+  assert.equal(first.closedWith?.code, 1008);
+  assert.equal(second.closedWith, null);
+  assert.equal(third.closedWith, null);
+  assert.doesNotThrow(() => first.emit('error', new Error('simulated error')));
+
+  const ownToken = server.tokenFor('session-a');
+  third.emit('message', Buffer.from(JSON.stringify({ type: 'auth', token: ownToken, nodeIndex: NODE.index })), false);
+  assert.equal(third.isAuthenticated, true);
 
   // Another session still has its own quota.
   const otherSession = server.connectPending('session-b');

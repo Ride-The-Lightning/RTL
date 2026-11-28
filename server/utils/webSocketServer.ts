@@ -11,8 +11,14 @@ export const WS_MAX_PAYLOAD_BYTES = 4096;
 export const WS_MAX_PENDING_PER_SESSION = 8;
 
 const parseNodeIndex = (value): number => {
-  if (typeof value === 'number') { return Number.isFinite(value) ? value : NaN; }
-  if (typeof value === 'string' && value.trim() !== '') { return Number(value); }
+  if (typeof value === 'number') { return (Number.isInteger(value) && value >= 0) ? value : NaN; }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if ((/^\d+$/).test(trimmed)) {
+      const parsed = Number(trimmed);
+      return Number.isSafeInteger(parsed) ? parsed : NaN;
+    }
+  }
   return NaN;
 };
 
@@ -97,18 +103,27 @@ export class RTLWebSocketServer {
     });
     this.logger.log({ selectedNode: this.common.selectedNode, level: 'INFO', fileName: 'WebSocketServer', msg: 'Connected: ' + websocket.clientId + ', Total WS clients: ' + this.webSocketServer.clients.size });
 
-    let pendingForSession = 0;
+    const pendingForSession = [];
     if (this.webSocketServer && this.webSocketServer.clients) {
       this.webSocketServer.clients.forEach((client) => {
-        if (client !== websocket && !client.isAuthenticated && client.sessionId === websocket.sessionId) {
-          pendingForSession++;
+        if (
+          client !== websocket &&
+          !client.isAuthenticated &&
+          client.sessionId === websocket.sessionId &&
+          (client.readyState === undefined || client.readyState === 1)
+        ) {
+          pendingForSession.push(client);
         }
       });
     }
-    if (pendingForSession >= this.maxPendingPerSession) {
-      this.logger.log({ selectedNode: this.common.selectedNode, level: 'WARN', fileName: 'WebSocketServer', msg: 'Closing websocket: too many pending connections for session: ' + websocket.clientId });
-      websocket.close(1008, 'Too many pending websocket connections');
-      return;
+    while (pendingForSession.length >= this.maxPendingPerSession) {
+      const oldest = pendingForSession.shift();
+      this.logger.log({ selectedNode: this.common.selectedNode, level: 'WARN', fileName: 'WebSocketServer', msg: 'Evicting oldest pending websocket for session: ' + oldest.clientId });
+      if (typeof oldest.terminate === 'function') {
+        oldest.terminate();
+      } else {
+        oldest.close(1008, 'Too many pending websocket connections');
+      }
     }
 
     let handshakeSettled = false;
