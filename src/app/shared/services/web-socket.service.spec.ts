@@ -1,6 +1,6 @@
 import { fakeAsync, tick } from '@angular/core/testing';
 
-import { WebSocketClientService, WS_RECONNECT_MAX_MS, WS_RECONNECT_MIN_MS } from './web-socket.service';
+import { WebSocketClientService, WS_RECONNECT_MAX_MS, WS_RECONNECT_MIN_MS, WS_RECONNECT_STABLE_MS } from './web-socket.service';
 import { SessionService } from './session.service';
 import { mockLoggerService } from '../test-helpers/mock-services';
 
@@ -205,7 +205,7 @@ describe('WebSocketClientService', () => {
     expect(JSON.parse(FakeWebSocket.opened[1].sent[0])).toEqual({ type: 'auth', token: 'old-token', nodeIndex: '2' });
   }));
 
-  it('waits 1 s, then twice as long after each failed attempt up to 60 s, and 1 s again once a socket opens', fakeAsync(() => {
+  it('waits 1 s, then twice as long after each failed attempt up to 60 s, and 1 s again once a socket has stayed open', fakeAsync(() => {
     const waits = [1000, 2000, 4000, 8000, 16000, 32000, 60000, 60000];
     FakeWebSocket.opened[0].drop();
     waits.forEach((wait, i) => {
@@ -218,9 +218,28 @@ describe('WebSocketClientService', () => {
     expect(WS_RECONNECT_MAX_MS).toBe(60000);
     const last = FakeWebSocket.opened[waits.length];
     last.open();
+    tick(WS_RECONNECT_STABLE_MS);
     last.drop();
     tick(WS_RECONNECT_MIN_MS);
     expect(FakeWebSocket.opened.length).toBe(waits.length + 2);
+  }));
+
+  it('keeps the growing wait when a reopened socket is lost again before it has stayed open', fakeAsync(() => {
+    FakeWebSocket.opened[0].drop();
+    tick(1000);
+    expect(FakeWebSocket.opened.length).toBe(2);
+    FakeWebSocket.opened[1].open();
+    tick(WS_RECONNECT_STABLE_MS - 1);
+    FakeWebSocket.opened[1].drop();
+    tick(1999);
+    expect(FakeWebSocket.opened.length).toBe(2);
+    tick(1);
+    expect(FakeWebSocket.opened.length).toBe(3);
+    FakeWebSocket.opened[2].open();
+    tick(WS_RECONNECT_STABLE_MS);
+    FakeWebSocket.opened[2].drop();
+    tick(WS_RECONNECT_MIN_MS);
+    expect(FakeWebSocket.opened.length).toBe(4);
   }));
 
   it('does not reopen a lost socket once the tab has logged out, and opens one at the next login', fakeAsync(() => {

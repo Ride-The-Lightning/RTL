@@ -784,11 +784,20 @@ export class ECLEffects implements OnDestroy {
       this.httpClient.get<PayRequest>(this.CHILD_API_URL + API_END_POINTS.PAYMENTS_API + '/decode/' + encodeURIComponent(invoice)).pipe(
         map((decodedPayment) => ((decodedPayment && decodedPayment.paymentHash) ? decodedPayment.paymentHash : '')),
         catchError(() => of('')));
+    // Eclair lists a failed part a moment before the part that retries it, so a failure is shown
+    // once two checks in a row list the same parts, all failed.
+    let failedPartsAtLastCheck = '';
     paymentHash$.pipe(
       filter((hash) => !!hash),
       switchMap((hash) => timer(0, ECL_PAYMENT_STATUS_CHECK_INTERVAL_MS).pipe(
         exhaustMap(() => this.httpClient.post<any[]>(this.CHILD_API_URL + API_END_POINTS.PAYMENTS_API + '/getsentinfos', { payments: hash }).pipe(catchError(() => of(null)))),
-        map((sentInfos) => this.paymentOutcome(paymentId, hash, sentInfos)),
+        map((sentInfos) => {
+          const outcome = this.paymentOutcome(paymentId, hash, sentInfos);
+          const failedParts = outcome.startsWith('Payment Failed') ? this.paymentParts(paymentId, sentInfos).map((part) => part.id).sort().join() : '';
+          const failureListedTwice = !!failedParts && failedParts === failedPartsAtLastCheck;
+          failedPartsAtLastCheck = failedParts;
+          return (failedParts && !failureListedTwice) ? '' : outcome;
+        }),
         filter((outcome) => !!outcome),
         take(1),
         takeUntil(timer(ECL_PAYMENT_STATUS_CHECK_DURATION_MS)))),
@@ -801,12 +810,17 @@ export class ECLEffects implements OnDestroy {
     });
   }
 
-  // The outcome of the payment with the given id among the node's sent payments for its hash, or
-  // '' while it is pending or not listed. A payment split into parts lists each part with the
-  // payment's id as its parentId.
-  paymentOutcome(paymentId: string, paymentHash: string, sentInfos: any) {
+  // The parts of the payment with the given id among the node's sent payments for its hash. A
+  // payment split into parts lists each part with the payment's id as its parentId.
+  paymentParts(paymentId: string, sentInfos: any): any[] {
     const sentPayments: any[] = (Array.isArray(sentInfos) ? sentInfos : []).reduce((acc: any[], curr) => acc.concat(Array.isArray(curr) ? curr : [curr]), []);
-    const attempt = sentPayments.filter((sentPayment) => sentPayment && (sentPayment.id === paymentId || sentPayment.parentId === paymentId));
+    return sentPayments.filter((sentPayment) => sentPayment && (sentPayment.id === paymentId || sentPayment.parentId === paymentId));
+  }
+
+  // The outcome the node's sent payments for its hash list for the payment with the given id, or
+  // '' while it is pending or not listed.
+  paymentOutcome(paymentId: string, paymentHash: string, sentInfos: any) {
+    const attempt = this.paymentParts(paymentId, sentInfos);
     if (attempt.length === 0) { return ''; }
     const sentPart = attempt.find((part) => part.status && part.status.type === 'sent');
     if (sentPart) {

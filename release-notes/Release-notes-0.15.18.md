@@ -206,11 +206,13 @@ this release should add its entry under the appropriate section below.
 - **WebSocket reconnects automatically after connection drops and Eclair polls payment outcomes**
   ([#1845](https://github.com/Ride-The-Lightning/RTL/pull/1845)). `WebSocketClientService` now
   keeps its message subjects alive across socket errors and reconnects with exponential backoff
-  (`1 s` up to `60 s`, resetting once reopened) using the tab's current session token on any
-  non-`1008` close or error. On Eclair, when a payment's outcome does not arrive over the
-  WebSocket within the 3 s window, the client polls `POST /eclair/payments/getsentinfos` for
-  the invoice's payment hash (matching the returned payment id) in the background for up to
-  60 s and surfaces the final sent or failed status in a follow-up snackbar.
+  (`1 s` up to `60 s`, back to `1 s` once a socket has stayed open for 10 s) using the tab's
+  current session token on any non-`1008` close or error. On Eclair, when a payment's outcome
+  does not arrive over the WebSocket within the 3 s window, the client polls
+  `POST /api/ecl/payments/getsentinfos` for the invoice's payment hash (matching the returned
+  payment id) every 3 s for up to 60 s and surfaces the final sent or failed status in a
+  follow-up snackbar. Eclair lists a failed part before the part that retries it, so a failure
+  is shown once two checks in a row list the same failed parts.
   `web-socket.service.spec.ts` and `ecl.effects.spec.ts` cover reconnection backoff, subject
   continuity, and Eclair payment status polling.
 

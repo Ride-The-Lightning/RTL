@@ -10,9 +10,10 @@ const WS_SUBPROTOCOL = 'rtl';
 // The close code the server ends a socket with when its session or token is no longer valid.
 const WS_CLOSE_SESSION_ENDED = 1008;
 // The wait before reopening a socket that closed for any other reason: 1 s, doubling after each
-// attempt up to 60 s, and back to 1 s once a socket has opened and sent its authentication.
+// attempt up to 60 s, and back to 1 s once a socket has stayed open for 10 s.
 export const WS_RECONNECT_MIN_MS = 1000;
 export const WS_RECONNECT_MAX_MS = 60000;
+export const WS_RECONNECT_STABLE_MS = 10000;
 
 @Injectable()
 export class WebSocketClientService implements OnDestroy {
@@ -25,6 +26,7 @@ export class WebSocketClientService implements OnDestroy {
   private socket: WebSocketSubject<any> | null;
   private reconnectDelayMs = WS_RECONNECT_MIN_MS;
   private reconnectTimeout: any = null;
+  private socketOpenedAt = 0;
   private unSubs: Array<Subject<void>> = [new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject()];
 
   constructor(private logger: LoggerService, private sessionService: SessionService) { }
@@ -44,7 +46,7 @@ export class WebSocketClientService implements OnDestroy {
           next: () => {
             if (this.socket === socket) {
               socket.next({ type: 'auth', token: token, nodeIndex: this.nodeIndex });
-              this.reconnectDelayMs = WS_RECONNECT_MIN_MS;
+              this.socketOpenedAt = Date.now();
             }
           }
         },
@@ -60,6 +62,8 @@ export class WebSocketClientService implements OnDestroy {
   // proxy or server restart) reopens with the token the tab holds, after a growing wait.
   private onSocketClose(socket: WebSocketSubject<any>, token: string, event: CloseEvent) {
     if (this.socket !== socket) { return; }
+    if (this.socketOpenedAt && (Date.now() - this.socketOpenedAt) >= WS_RECONNECT_STABLE_MS) { this.reconnectDelayMs = WS_RECONNECT_MIN_MS; }
+    this.socketOpenedAt = 0;
     if (event && event.code === WS_CLOSE_SESSION_ENDED) {
       this.reopenWithNewToken(socket, token);
     } else {

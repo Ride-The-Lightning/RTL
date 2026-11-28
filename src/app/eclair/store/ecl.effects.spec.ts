@@ -212,11 +212,15 @@ describe('ECL Effects: sendPayment outcome', () => {
     const firstCheck = httpTestingController.expectOne(isSentInfoCheck);
     expect(firstCheck.request.body).toEqual({ payments: paymentHash });
     firstCheck.flush(pending);
-    tick(ECL_PAYMENT_STATUS_CHECK_INTERVAL_MS);
-    httpTestingController.expectOne(isSentInfoCheck).flush([[
+    const failed = [[
       { id: 'aaaaaaaa-0000-0000-0000-000000000000', parentId: 'aaaaaaaa-0000-0000-0000-000000000000', paymentHash: paymentHash, status: { type: 'sent' } },
       { id: 'bbbbbbbb-0000-0000-0000-000000000000', parentId: paymentId, paymentHash: paymentHash, status: { type: 'failed', failures: [{ failureType: 'LOCAL', failureMessage: 'route not found' }] } }
-    ]]);
+    ]];
+    tick(ECL_PAYMENT_STATUS_CHECK_INTERVAL_MS);
+    httpTestingController.expectOne(isSentInfoCheck).flush(failed);
+    expect(snackBarMessages()).toEqual(['Payment Submitted!']);
+    tick(ECL_PAYMENT_STATUS_CHECK_INTERVAL_MS);
+    httpTestingController.expectOne(isSentInfoCheck).flush(failed);
     expect(snackBarMessages()).toEqual(['Payment Submitted!', 'Payment Failed: route not found']);
     tick(ECL_PAYMENT_STATUS_CHECK_DURATION_MS);
     httpTestingController.expectNone(isSentInfoCheck);
@@ -257,6 +261,8 @@ describe('ECL Effects: sendPayment outcome', () => {
     httpTestingController.expectOne(isSentInfoCheck).flush({ message: 'Unable to connect' }, { status: 503, statusText: 'Service Unavailable' });
     tick(ECL_PAYMENT_STATUS_CHECK_INTERVAL_MS);
     httpTestingController.expectOne(isSentInfoCheck).flush([[{ id: paymentId, parentId: paymentId, status: { type: 'failed', failures: [] } }]]);
+    tick(ECL_PAYMENT_STATUS_CHECK_INTERVAL_MS);
+    httpTestingController.expectOne(isSentInfoCheck).flush([[{ id: paymentId, parentId: paymentId, status: { type: 'failed', failures: [] } }]]);
     expect(snackBarMessages()).toEqual(['Payment Submitted!', 'Payment Failed']);
   }));
 
@@ -274,6 +280,9 @@ describe('ECL Effects: sendPayment outcome', () => {
     pay({ invoice: invoice, fromDialog: true, paymentHash: paymentHash });
     tick(3000);
     httpTestingController.expectOne(isSentInfoCheck).flush([[{ id: paymentId, parentId: paymentId, status: { type: 'failed', failures: [{ failureMessage: 'route not found' }] } }]]);
+    tick(ECL_PAYMENT_STATUS_CHECK_INTERVAL_MS);
+    httpTestingController.expectOne(isSentInfoCheck).flush([[{ id: paymentId, parentId: paymentId, status: { type: 'failed', failures: [{ failureMessage: 'route not found' }] } }]]);
+    expect(snackBarMessages()).toEqual(['Payment Submitted!', 'Payment Failed: route not found']);
     wsService.eclWSMessages.next({ source: 'ECL', type: 'payment-failed', id: paymentId, failures: [{ t: 'route not found' }] });
     expect(snackBarMessages()).toEqual(['Payment Submitted!', 'Payment Failed: route not found']);
   }));
@@ -284,6 +293,24 @@ describe('ECL Effects: sendPayment outcome', () => {
     tick(3000 + ECL_PAYMENT_STATUS_CHECK_DURATION_MS);
     httpTestingController.expectNone(isSentInfoCheck);
     expect(snackBarMessages()).toEqual(['Payment Sent: with payment hash ' + paymentHash]);
+  }));
+
+  // Eclair lists a failed part a moment before the part that retries it.
+  it('does not show a failure while a failed part of the payment is being retried', fakeAsync(() => {
+    const failedPart = { id: 'aaaaaaaa-0000-0000-0000-000000000000', parentId: paymentId, paymentHash: paymentHash, status: { type: 'failed', failures: [{ failureType: 'Remote', failureMessage: 'TemporaryChannelFailure' }] } };
+    const retryId = 'bbbbbbbb-0000-0000-0000-000000000000';
+    pay({ invoice: invoice, fromDialog: true, paymentHash: paymentHash });
+    tick(3000);
+    httpTestingController.expectOne(isSentInfoCheck).flush([[failedPart]]);
+    expect(snackBarMessages()).toEqual(['Payment Submitted!']);
+    tick(ECL_PAYMENT_STATUS_CHECK_INTERVAL_MS);
+    httpTestingController.expectOne(isSentInfoCheck).flush([[failedPart, { ...failedPart, id: retryId }]]);
+    expect(snackBarMessages()).toEqual(['Payment Submitted!']);
+    tick(ECL_PAYMENT_STATUS_CHECK_INTERVAL_MS);
+    httpTestingController.expectOne(isSentInfoCheck).flush([[failedPart, { id: retryId, parentId: paymentId, paymentHash: paymentHash, status: { type: 'sent' } }]]);
+    expect(snackBarMessages()).toEqual(['Payment Submitted!', 'Payment Sent: with payment hash ' + paymentHash]);
+    tick(ECL_PAYMENT_STATUS_CHECK_DURATION_MS);
+    httpTestingController.expectNone(isSentInfoCheck);
   }));
 
   it('decodes the invoice for its payment hash when the payment carries none', fakeAsync(() => {
