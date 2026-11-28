@@ -139,6 +139,13 @@ const matchesSSOCookie = (accessKey) => {
   return offered.length === expected.length && crypto.timingSafeEqual(expected, offered);
 };
 
+// The passwords RTL does not accept as a new password: the one a first boot writes and the
+// well-known ones of bundled installs (PASSWORD_BLACKLIST in the frontend). The client sends
+// the SHA-256 of what was typed, so they are compared as hashes, in the spelling listed here.
+const UNACCEPTED_PASSWORDS = ['password', 'changeme', 'moneyprintergobrrr'];
+const UNACCEPTED_PASSWORD_HASHES = UNACCEPTED_PASSWORDS.map((password) => crypto.createHash('sha256').update(password).digest('hex'));
+export const isUnacceptedPasswordHash = (passwordHash) => typeof passwordHash === 'string' && UNACCEPTED_PASSWORD_HASHES.includes(passwordHash.toLowerCase());
+
 export const authenticateUser = (req, res, next) => {
   const { authenticateWith, authenticationValue, twoFAToken } = req.body;
   logger.log({ selectedNode: req.session.selectedNode, level: 'INFO', fileName: 'Authenticate', msg: 'Authenticating User..' });
@@ -202,9 +209,12 @@ export const authenticateUser = (req, res, next) => {
       }
       if (!req.session.selectedNode) { req.session.selectedNode = common.selectedNode; }
       failedLoginAttempts.delete(reqIP);
-      const token = issueSessionToken(req.session.id, 'NODE_USER');
-      logger.log({ selectedNode: req.session.selectedNode, level: 'INFO', fileName: 'Authenticate', msg: 'User Authenticated' });
-      res.status(200).json({ token: token });
+      // While the stored password is one RTL would not accept as a new one, the token is good
+      // for the password change only; the change answers with a token for everything else.
+      const passwordChangeRequired = isUnacceptedPasswordHash(common.appConfig.rtlPass);
+      const token = issueSessionToken(req.session.id, 'NODE_USER', passwordChangeRequired);
+      logger.log({ selectedNode: req.session.selectedNode, level: 'INFO', fileName: 'Authenticate', msg: passwordChangeRequired ? 'User Authenticated; the password has to be changed before RTL can be used' : 'User Authenticated' });
+      res.status(200).json(passwordChangeRequired ? { token: token, passwordChangeRequired: true } : { token: token });
     } else {
       // Reached for a wrong password, or for a correct one refused by a live lockout.
       const wrongPassword = common.appConfig.rtlPass !== password;
@@ -226,6 +236,10 @@ export const resetPassword = (req, res, next) => {
     // The new value is stored as it comes and a login compares strings, so anything else would
     // leave no password that can log in, also after a restart.
     const errMsg = 'New password must be a non-empty string.';
+    const err = common.handleError({ statusCode: 400, message: 'Password Reset Error', error: errMsg }, 'Authenticate', errMsg, req.session.selectedNode);
+    return res.status(err.statusCode).json({ message: err.message, error: err.error });
+  } else if (isUnacceptedPasswordHash(newPassword)) {
+    const errMsg = 'New password cannot be "' + UNACCEPTED_PASSWORDS.slice(0, -1).join('", "') + '" or "' + UNACCEPTED_PASSWORDS[UNACCEPTED_PASSWORDS.length - 1] + '".';
     const err = common.handleError({ statusCode: 400, message: 'Password Reset Error', error: errMsg }, 'Authenticate', errMsg, req.session.selectedNode);
     return res.status(err.statusCode).json({ message: err.message, error: err.error });
   } else {

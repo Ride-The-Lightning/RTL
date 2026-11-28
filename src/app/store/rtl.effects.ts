@@ -40,6 +40,8 @@ export class RTLEffects implements OnDestroy {
   alertWidth = '55%';
   confirmWidth = '70%';
   private unSubs: Array<Subject<void>> = [new Subject(), new Subject()];
+  // Set by a password change that was required; the next configuration fetch then opens the node's home page.
+  private openHomeAfterConfigFetch = false;
 
   constructor(
     private actions: Actions,
@@ -231,7 +233,11 @@ export class RTLEffects implements OnDestroy {
             });
             searchNode = searchNode || rtlConfig.nodes?.[0] || null;
             if (searchNode) {
-              this.store.dispatch(setSelectedNode({ payload: { uiMessage: UI_MESSAGES.NO_SPINNER, prevLnNodeIndex: -1, currentLnNode: searchNode, isInitialSetup: true } }));
+              // isInitialSetup keeps the page the app is on; after a required password change
+              // that is the password page, and the node's home page is opened instead.
+              const isInitialSetup = !this.openHomeAfterConfigFetch;
+              this.openHomeAfterConfigFetch = false;
+              this.store.dispatch(setSelectedNode({ payload: { uiMessage: UI_MESSAGES.NO_SPINNER, prevLnNodeIndex: -1, currentLnNode: searchNode, isInitialSetup: isInitialSetup } }));
               return {
                 type: RTLActions.SET_APPLICATION_SETTINGS,
                 payload: rtlConfig
@@ -452,12 +458,19 @@ export class RTLEffects implements OnDestroy {
           map((postRes: any) => {
             this.logger.info(postRes);
             this.store.dispatch(updateRootAPICallStatus({ payload: { action: 'ResetPassword', status: APICallStatusEnum.COMPLETED } }));
+            const passwordChangeWasRequired = this.sessionService.getItem('defaultPassword') === 'true';
             this.sessionService.setItem('defaultPassword', false);
             this.logger.info('Password Reset Successful!');
             this.store.dispatch(openSnackBar({ payload: 'Password Reset Successful!' }));
             this.SetToken(postRes.token);
             // The change ended the token of every other tab of this browser too.
             this.sessionService.shareToken(postRes.token);
+            // Until now the app held the login configuration and no node data (see
+            // setLoggedInDetails), so set the node up as a login does and open its home page.
+            if (passwordChangeWasRequired) {
+              this.openHomeAfterConfigFetch = true;
+              this.store.dispatch(fetchRTLConfig());
+            }
             return {
               type: RTLActions.RESET_PASSWORD_RES,
               payload: postRes.token
@@ -476,9 +489,11 @@ export class RTLEffects implements OnDestroy {
       mergeMap((action: { type: string, payload: UpdateSelectedNode }) => {
         this.store.dispatch(openSpinner({ payload: action.payload.uiMessage }));
         this.store.dispatch(updateRootAPICallStatus({ payload: { action: 'UpdateSelNode', status: APICallStatusEnum.INITIATED } }));
-        if (!this.sessionService.getItem('token')) {
+        if (!this.sessionService.getItem('token') || this.sessionService.getItem('defaultPassword') === 'true') {
           // Before login there is no server-side session to switch; the node the login page
           // needs (name, theme) is already in the config fetched above, so set it locally.
+          // The same holds while the password has to be changed: until then the server
+          // takes the token for the password change only.
           this.store.dispatch(updateRootAPICallStatus({ payload: { action: 'UpdateSelNode', status: APICallStatusEnum.COMPLETED } }));
           this.store.dispatch(closeSpinner({ payload: action.payload.uiMessage }));
           // Hand over a copy, as the HTTP path does: initializeNode writes to its argument before
@@ -547,7 +562,7 @@ export class RTLEffects implements OnDestroy {
     this.store.dispatch(resetLNDStore());
     this.store.dispatch(resetCLNStore());
     this.store.dispatch(resetECLStore());
-    if (this.sessionService.getItem('token')) {
+    if (this.sessionService.getItem('token') && this.sessionService.getItem('defaultPassword') !== 'true') {
       const nodeLnImplementation = node.lnImplementation ? node.lnImplementation.toUpperCase() : 'LND';
       this.dataService.setLnImplementation(nodeLnImplementation);
       const apiUrl = (!isDevMode() && window.location.origin) ? (window.location.origin + '/rtl/api') : API_URL;
@@ -584,6 +599,9 @@ export class RTLEffects implements OnDestroy {
   setLoggedInDetails(defaultPassword: boolean, postRes: any) {
     this.logger.info('Successfully Authorized!');
     this.SetToken(postRes.token);
+    // The server says so when the password has to be changed before anything else: the token is
+    // then good for the password change only, and the node is set up after the change.
+    defaultPassword = defaultPassword || !!postRes.passwordChangeRequired;
     this.sessionService.setItem('defaultPassword', defaultPassword);
     this.store.dispatch(fetchRTLConfig());
     if (defaultPassword) {

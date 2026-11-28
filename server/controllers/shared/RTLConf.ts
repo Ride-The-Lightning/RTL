@@ -7,7 +7,7 @@ import { Database, DatabaseService } from '../../utils/database.js';
 import { Logger, LoggerService } from '../../utils/logger.js';
 import { Common, CommonService } from '../../utils/common.js';
 import { WSServer } from '../../utils/webSocketServer.js';
-import { isSessionTokenFor } from '../../utils/sessionToken.js';
+import { isPasswordChangeTokenFor, isSessionTokenFor } from '../../utils/sessionToken.js';
 
 const options = { url: '' };
 const logger: LoggerService = Logger;
@@ -214,7 +214,10 @@ export const getApplicationSettings = (req, res, next) => {
   if (!isSessionTokenFor(token, req.session.id)) {
     // Without the session's token, answer only what the app reads before login: how to log
     // in, and the selected node's theme. The full configuration is fetched again after login.
-    const loginConfData = loginConfig(appConfData);
+    const loginConfData: any = loginConfig(appConfData);
+    // A login whose password has to be changed first stays on the password page, which reads
+    // whether the password can be changed there.
+    if (isPasswordChangeTokenFor(token, req.session.id)) { loginConfData.allowPasswordUpdate = appConfData.allowPasswordUpdate; }
     logger.log({ selectedNode: req.session.selectedNode, level: 'INFO', fileName: 'RTLConf', msg: 'RTL Login Configuration Received', data: loginConfData });
     return res.status(200).json(loginConfData);
   }

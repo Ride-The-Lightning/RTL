@@ -3,22 +3,41 @@ import * as cookieParser from 'cookie-parser';
 import CSRF from './csrf.js';
 import { Common, CommonService } from './common.js';
 import { Logger, LoggerService } from './logger.js';
-import { hasSessionToken, isSessionTokenFor } from './sessionToken.js';
+import { hasSessionToken, isPasswordChangeTokenFor, isSessionTokenFor } from './sessionToken.js';
 
 const common: CommonService = Common;
 const logger: LoggerService = Logger;
 const csurfProtection = CSRF.csrfProtection;
 
+const tokenOfRequest = (req) => {
+  const authorization = req.headers ? req.headers.authorization : null;
+  return typeof authorization === 'string' ? authorization.split(' ')[1] : '';
+};
+
+const refuseUnauthenticated = (req, res) => {
+  const errMsg = 'Authentication Failed! Please Login First!';
+  const err = common.handleError({ statusCode: 401, message: 'Authentication Error', error: errMsg }, 'AuthCheck', errMsg, req.session.selectedNode);
+  return res.status(err.statusCode).json({ message: err.message, error: err.error });
+};
+
 export const isAuthenticated = (req, res, next) => {
-  try {
-    const token = req.headers.authorization.split(' ')[1];
-    if (!isSessionTokenFor(token, req.session.id)) { throw new Error('Not a live token of this session'); }
-    next();
-  } catch (error) {
-    const errMsg = 'Authentication Failed! Please Login First!';
-    const err = common.handleError({ statusCode: 401, message: 'Authentication Error', error: errMsg }, 'AuthCheck', errMsg, req.session.selectedNode);
+  const token = tokenOfRequest(req);
+  if (isSessionTokenFor(token, req.session.id)) { return next(); }
+  if (isPasswordChangeTokenFor(token, req.session.id)) {
+    // A 403, not a 401: the caller is logged in, and the app answers a 401 by logging out.
+    const errMsg = 'Change the password before using RTL.';
+    const err = common.handleError({ statusCode: 403, message: 'Password Change Required', error: errMsg }, 'AuthCheck', errMsg, req.session.selectedNode);
     return res.status(err.statusCode).json({ message: err.message, error: err.error });
   }
+  return refuseUnauthenticated(req, res);
+};
+
+// For the password change only: it also takes the token a login answers with while the stored
+// password is one that has to be changed first.
+export const isAuthenticatedForPasswordChange = (req, res, next) => {
+  const token = tokenOfRequest(req);
+  if (isSessionTokenFor(token, req.session.id) || isPasswordChangeTokenFor(token, req.session.id)) { return next(); }
+  return refuseUnauthenticated(req, res);
 };
 
 // The selected node lives on the session, which every tab of a browser shares, while each tab

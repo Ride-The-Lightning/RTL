@@ -12,7 +12,9 @@ export const SESSION_TOKEN_LIFETIME_SECONDS = 24 * 60 * 60;
 // Every token this process issued and has not ended, by its id (jti), with the session it was
 // issued to. Like secret_key it lives in memory only, so a restart ends every token as before.
 // expiresAt only lets forgetExpired() prune the map; the JWT's exp is what refuses an expired token.
-const issuedTokens = new Map<string, { sessionId: string, expiresAt: number }>();
+// passwordChangeOnly marks a token issued while the stored password is one RTL does not accept as
+// a new password: only the password change takes it.
+const issuedTokens = new Map<string, { sessionId: string, expiresAt: number, passwordChangeOnly: boolean }>();
 
 const forgetExpired = () => {
   const now = Date.now();
@@ -21,32 +23,45 @@ const forgetExpired = () => {
   });
 };
 
-export const issueSessionToken = (sessionId: string, user: string) => {
+export const issueSessionToken = (sessionId: string, user: string, passwordChangeOnly = false) => {
   forgetExpired();
   const tokenId = crypto.randomUUID();
-  issuedTokens.set(tokenId, { sessionId: sessionId, expiresAt: Date.now() + (SESSION_TOKEN_LIFETIME_SECONDS * 1000) });
+  issuedTokens.set(tokenId, { sessionId: sessionId, expiresAt: Date.now() + (SESSION_TOKEN_LIFETIME_SECONDS * 1000), passwordChangeOnly: passwordChangeOnly });
   return jwt.sign({ user: user }, common.secret_key, { jwtid: tokenId, expiresIn: SESSION_TOKEN_LIFETIME_SECONDS });
 };
 
-// True only for a token this process issued to this session, which has not expired and has
-// not been ended by a logout or a password change.
-export const isSessionTokenFor = (token, sessionId) => {
-  if (typeof token !== 'string' || token === '' || typeof sessionId !== 'string' || sessionId === '') { return false; }
+// The record of a token this process issued to this session, which has not expired and has
+// not been ended by a logout or a password change; null for any other value.
+const issuedTokenFor = (token, sessionId) => {
+  if (typeof token !== 'string' || token === '' || typeof sessionId !== 'string' || sessionId === '') { return null; }
   try {
     const payload: any = jwt.verify(token, common.secret_key);
     const issued = payload && typeof payload.jti === 'string' ? issuedTokens.get(payload.jti) : null;
-    return !!issued && issued.sessionId === sessionId;
+    return (issued && issued.sessionId === sessionId) ? issued : null;
   } catch (error) {
-    return false;
+    return null;
   }
 };
 
-// True while this session holds at least one live (unexpired, unrevoked) token.
+// True only for a live token of this session that is not limited to the password change.
+export const isSessionTokenFor = (token, sessionId) => {
+  const issued = issuedTokenFor(token, sessionId);
+  return !!issued && !issued.passwordChangeOnly;
+};
+
+// True only for a live token of this session that is limited to the password change.
+export const isPasswordChangeTokenFor = (token, sessionId) => {
+  const issued = issuedTokenFor(token, sessionId);
+  return !!issued && issued.passwordChangeOnly;
+};
+
+// True while this session holds at least one live (unexpired, unrevoked) token that is not
+// limited to the password change.
 export const hasSessionToken = (sessionId) => {
   if (typeof sessionId !== 'string' || sessionId === '') { return false; }
   forgetExpired();
   for (const issued of issuedTokens.values()) {
-    if (issued.sessionId === sessionId) { return true; }
+    if (issued.sessionId === sessionId && !issued.passwordChangeOnly) { return true; }
   }
   return false;
 };

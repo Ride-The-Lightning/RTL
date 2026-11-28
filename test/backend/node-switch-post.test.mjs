@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 // logout-and-password-reset.test.mjs).
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const PASSWORD = 'password';
+const PASSWORD = 'rtl-test-password';
 const passwordHash = createHash('sha256').update(PASSWORD).digest('hex');
 
 let configDir;

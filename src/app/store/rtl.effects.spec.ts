@@ -346,6 +346,118 @@ describe('RTL Root Effects', () => {
     req.flush({ token: 'new-token' });
   });
 
+  it('should keep to the password page when the login reply asks for a password change', () => {
+    const sessionService = TestBed.inject(SessionService);
+    const setItemSpy = spyOn(sessionService, 'setItem').and.callThrough();
+    const storeDispatchSpy = spyOn(mockStore, 'dispatch').and.callThrough();
+    const routerNavigateSpy = spyOn(router, 'navigate').and.stub();
+
+    // The login form did not recognise the password as one to change; the server did.
+    effects.setLoggedInDetails(false, { token: 'limited-token', passwordChangeRequired: true });
+
+    expect(setItemSpy).toHaveBeenCalledWith('defaultPassword', true);
+    expect(storeDispatchSpy).toHaveBeenCalledWith(openSnackBar({ payload: 'Reset your password.' }));
+    expect(routerNavigateSpy).toHaveBeenCalledWith(['/settings/auth']);
+  });
+
+  it('should not ask for a password change after a login reply without one', () => {
+    const sessionService = TestBed.inject(SessionService);
+    const setItemSpy = spyOn(sessionService, 'setItem').and.callThrough();
+    const routerNavigateSpy = spyOn(router, 'navigate').and.stub();
+
+    effects.setLoggedInDetails(false, { token: 'test-token' });
+
+    expect(setItemSpy).toHaveBeenCalledWith('defaultPassword', false);
+    expect(routerNavigateSpy).not.toHaveBeenCalled();
+  });
+
+  it('should set selected node locally without calling the server while the password has to be changed', (done) => {
+    const sessionService = TestBed.inject(SessionService);
+    spyOn(sessionService, 'getItem').and.callFake((key: string) => (key === 'token' ? 'limited-token' : (key === 'defaultPassword' ? 'true' : null)));
+    const storeDispatchSpy = spyOn(mockStore, 'dispatch').and.callThrough();
+    actions = new ReplaySubject(1);
+    actions.next({
+      type: RTLActions.SET_SELECTED_NODE,
+      payload: { uiMessage: UI_MESSAGES.NO_SPINNER, prevLnNodeIndex: -1, currentLnNode: mockActionsData.setSelectedNode, isInitialSetup: true }
+    });
+    const sub = effects.setSelectedNode.subscribe((setSelectedNodeResponse) => {
+      expect(setSelectedNodeResponse).toEqual({ type: RTLActions.VOID });
+      httpTestingController.expectNone(API_END_POINTS.CONF_API + '/updateSelNode/1/-1');
+      expect(storeDispatchSpy.calls.all()[4].args[0]).toEqual(resetRootStore({ payload: mockActionsData.setSelectedNode }));
+      expect(storeDispatchSpy.calls.all()[7].args[0]).toEqual(resetECLStore());
+      // The token is good for the password change only, so no node data is fetched.
+      expect(storeDispatchSpy).toHaveBeenCalledTimes(8);
+      done();
+      setTimeout(() => sub.unsubscribe());
+    });
+  });
+
+  it('should fetch the application settings again after a password change that was required', (done) => {
+    const sessionService = TestBed.inject(SessionService);
+    spyOn(sessionService, 'getItem').and.callFake((key: string) => (key === 'defaultPassword' ? 'true' : 'limited-token'));
+    const setItemSpy = spyOn(sessionService, 'setItem').and.callThrough();
+    const storeDispatchSpy = spyOn(mockStore, 'dispatch').and.callThrough();
+    actions = new ReplaySubject(1);
+    actions.next({ type: RTLActions.RESET_PASSWORD, payload: { currPassword: 'old', newPassword: 'new' } });
+    const sub = effects.resetPassword.subscribe((resetPasswordResponse) => {
+      expect(resetPasswordResponse).toEqual({ type: RTLActions.RESET_PASSWORD_RES, payload: 'new-token' });
+      expect(setItemSpy).toHaveBeenCalledWith('defaultPassword', false);
+      expect(setItemSpy).toHaveBeenCalledWith('token', 'new-token');
+      expect(storeDispatchSpy).toHaveBeenCalledWith(fetchRTLConfig());
+      done();
+      setTimeout(() => sub.unsubscribe());
+    });
+    httpTestingController.expectOne(API_END_POINTS.AUTHENTICATE_API + '/reset').flush({ token: 'new-token' });
+  });
+
+  it('should open the home page of the node after a password change that was required, and only then', (done) => {
+    const sessionService = TestBed.inject(SessionService);
+    const getItemSpy = spyOn(sessionService, 'getItem').and.callFake((key: string) => (key === 'defaultPassword' ? 'true' : 'limited-token'));
+    const storeDispatchSpy = spyOn(mockStore, 'dispatch').and.callThrough();
+    const appConfig = { ...mockRTLStoreState.root.appConfig, SSO: { rtlSSO: 0, logoutRedirectLink: '/rtl/login' }, selectedNodeIndex: 1 };
+    const selectNodeActions = () => storeDispatchSpy.calls.all().map((call) => call.args[0] as any).filter((action) => action.type === RTLActions.SET_SELECTED_NODE);
+    // The configuration is fetched three times: at the login, after the password change and once more later.
+    const fetchConfig = (next: () => void) => {
+      actions = new ReplaySubject(1);
+      actions.next({ type: RTLActions.FETCH_APPLICATION_SETTINGS });
+      const sub = effects.appConfigFetch.subscribe(() => {
+        setTimeout(() => {
+          sub.unsubscribe();
+          next();
+        });
+      });
+      httpTestingController.expectOne(API_END_POINTS.CONF_API).flush(appConfig);
+    };
+    fetchConfig(() => {
+      actions = new ReplaySubject(1);
+      actions.next({ type: RTLActions.RESET_PASSWORD, payload: { currPassword: 'old', newPassword: 'new' } });
+      const sub = effects.resetPassword.subscribe(() => {
+        setTimeout(() => {
+          sub.unsubscribe();
+          getItemSpy.and.callFake((key: string) => (key === 'defaultPassword' ? 'false' : 'new-token'));
+          fetchConfig(() => fetchConfig(() => {
+            // isInitialSetup false is what makes the node's info fetch open its home page.
+            expect(selectNodeActions().map((action) => action.payload.isInitialSetup)).toEqual([true, false, true]);
+            done();
+          }));
+        });
+      });
+      httpTestingController.expectOne(API_END_POINTS.AUTHENTICATE_API + '/reset').flush({ token: 'new-token' });
+    });
+  });
+
+  it('should not fetch the application settings again after any other password change', (done) => {
+    const storeDispatchSpy = spyOn(mockStore, 'dispatch').and.callThrough();
+    actions = new ReplaySubject(1);
+    actions.next({ type: RTLActions.RESET_PASSWORD, payload: { currPassword: 'old', newPassword: 'new' } });
+    const sub = effects.resetPassword.subscribe(() => {
+      expect(storeDispatchSpy).not.toHaveBeenCalledWith(fetchRTLConfig());
+      done();
+      setTimeout(() => sub.unsubscribe());
+    });
+    httpTestingController.expectOne(API_END_POINTS.AUTHENTICATE_API + '/reset').flush({ token: 'new-token' });
+  });
+
   afterEach(() => {
     httpTestingController.verify();
   });

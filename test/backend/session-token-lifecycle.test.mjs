@@ -20,7 +20,7 @@ const require = createRequire(import.meta.url);
 const WebSocket = require('ws');
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const PASSWORD = 'password';
+const PASSWORD = 'rtl-test-password';
 const hashOf = (password) => createHash('sha256').update(password).digest('hex');
 const ONE_DAY_SECONDS = 24 * 60 * 60;
 

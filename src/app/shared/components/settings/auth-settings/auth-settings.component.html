@@ -1,4 +1,11 @@
 <div fxLayout="column" fxFlex="100" fxLayoutAlign="start stretch" class="padding-gap-x-large">
+  <div *ngIf="initializeNodeData && appConfig?.allowPasswordUpdate === false" fxLayout="column" class="page-sub-title-container mt-1 mb-2">
+    <div fxLayout="row" fxLayoutAlign="start start" class="mb-2">
+      <fa-icon class="page-title-img mr-1" [icon]="faLock" />
+      <span class="page-title">Password</span>
+    </div>
+    <span>The password is set with APP_PASSWORD and has to be changed before RTL can be used. Set a different value there and restart RTL.</span>
+  </div>
   <form *ngIf="appConfig?.allowPasswordUpdate" #authForm="ngForm" fxLayout="column" fxFlex="100" fxLayoutAlign="start stretch" class="page-sub-title-container mt-1">
     <div fxLayout="row" fxLayoutAlign="start start" class="mb-2">
       <fa-icon class="page-title-img mr-1" [icon]="faLock" />

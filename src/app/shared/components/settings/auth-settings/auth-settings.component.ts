@@ -1,5 +1,4 @@
 import { Component, OnInit, OnDestroy, ViewChild } from '@angular/core';
-import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { takeUntil, filter } from 'rxjs/operators';
 import { Store } from '@ngrx/store';
@@ -40,7 +39,7 @@ export class AuthSettingsComponent implements OnInit, OnDestroy {
   public selNode: Node | any;
   unSubs: Array<Subject<void>> = [new Subject(), new Subject(), new Subject()];
 
-  constructor(private logger: LoggerService, private store: Store<RTLState>, private actions: Actions, private router: Router, private sessionService: SessionService) { }
+  constructor(private logger: LoggerService, private store: Store<RTLState>, private actions: Actions, private sessionService: SessionService) { }
 
   ngOnInit() {
     this.initializeNodeData = this.sessionService.getItem('defaultPassword') === 'true';
@@ -55,21 +54,8 @@ export class AuthSettingsComponent implements OnInit, OnDestroy {
       takeUntil(this.unSubs[2]),
       filter((action) => action.type === RTLActions.RESET_PASSWORD_RES)).
       subscribe((action: any) => {
-        if (PASSWORD_BLACKLIST.includes(this.currPassword.toLowerCase())) { // To redirect after initial password reset is done
-          switch (this.selNode.lnImplementation?.toUpperCase()) {
-            case 'CLN':
-              this.router.navigate(['/cln/home']);
-              break;
-
-            case 'ECL':
-              this.router.navigate(['/ecl/home']);
-              break;
-
-            default:
-              this.router.navigate(['/lnd/home']);
-              break;
-          }
-        }
+        // After a change that was required, the node's home page is opened by the effects once
+        // the node is set up (resetPassword in rtl.effects.ts); its kind is not known here yet.
         if (this.form) { this.form.resetForm(); }
       });
   }

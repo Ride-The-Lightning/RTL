@@ -247,6 +247,21 @@ this release should add its entry under the appropriate section below.
   channels, with a link to the node's block explorer, as the Core Lightning dialog does. A
   channel whose funding transaction does not exist yet has no such row.
 
+- **The server asks for a password change while the password is `password`, `changeme` or
+  `moneyprintergobrrr`** ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)). The app
+  opens the password page after a login with one of these, and does not take them as a new
+  password, but both checks were made in the browser only. The server now makes them too. A
+  login with one of these passwords is answered with a token that only the password change
+  accepts (the reply carries `passwordChangeRequired: true`); until the password is changed
+  every other request is answered with a 403, `Change the password before using RTL.`, and the
+  node's data is loaded after the change. The password change answers these three values as
+  the new password with a 400. What to check when upgrading: a script that logs in to the API
+  with one of these passwords has to change the password first, and an install whose
+  `APP_PASSWORD` is one of them has to set a different value and restart, since that password
+  cannot be changed in the app; the password page says so. A first start without a
+  configuration file still creates one with `password`, to be changed at the first login.
+  Covered by `test/backend/password-change-required.test.mjs`.
+
 ## Code Health
 
 - **Loop In no longer posts two fields the server ignores** ([#1818](https://github.com/Ride-The-Lightning/RTL/pull/1818),

@@ -75,6 +75,9 @@ const PUBLIC_ROUTES = new Set([
   'shared/RTLConf GET /',
   'shared/RTLConf GET /rates'
 ]);
+// The password change carries its own guard, which also takes the token of a login whose
+// password has to be changed first (password-change-required.test.mjs).
+const ROUTE_GUARDS = { 'shared/authenticate POST /reset': 'isAuthenticatedForPasswordChange' };
 
 test('every route outside the login page set carries isAuthenticated first', async () => {
   const routesDir = join(dirname(fileURLToPath(import.meta.url)), '../../backend/routes');
@@ -93,7 +96,7 @@ test('every route outside the login page set carries isAuthenticated first', asy
           const key = tree + '/' + file.replace(/\.js$/, '') + ' ' + method.toUpperCase() + ' ' + layer.route.path;
           // Position matters: express runs handlers in registration order, so a guard
           // registered after the controller guards nothing.
-          const guarded = layer.route.stack[0].name === 'isAuthenticated';
+          const guarded = layer.route.stack[0].name === (ROUTE_GUARDS[key] || 'isAuthenticated');
           if (!guarded && !PUBLIC_ROUTES.has(key)) { unguarded.push(key); }
           if (guarded && PUBLIC_ROUTES.has(key)) { unguarded.push(key + ' (listed public but guarded)'); }
         }

@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 // "Not Found" to a create-invoice (issue #1742). This boots rtl.js with one node of each kind,
 // each pointed at a stub that records what reaches it, and replays the two-tab sequence.
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const PASSWORD = 'password';
+const PASSWORD = 'rtl-test-password';
 const passwordHash = createHash('sha256').update(PASSWORD).digest('hex');
 
 let configDir;
