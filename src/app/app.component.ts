@@ -38,6 +38,8 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   public selNode: Node | any;
   public appConfig: RTLConfiguration;
   public accessKey = '';
+  // The token the tab held when it was opened from a single sign-on link, see ngOnInit.
+  private earlierToken = '';
   public xSmallScreen = false;
   public smallScreen = false;
   public flgSidenavPinned = true;
@@ -78,6 +80,13 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
       });
     // Before the first request, so that none is sent from an address that carries the key.
     this.accessKey = this.takeAccessKey() || '';
+    // A tab that is logged in already logs in with the key of the link as a new tab does.
+    // Its token is set aside until then, so that its node is not set up with that token
+    // while the login is on its way; the tab gets it back if the key is not used or refused.
+    if (this.accessKey.trim().length >= 32 && this.sessionService.getItem('token')) {
+      this.earlierToken = this.sessionService.getItem('token');
+      this.sessionService.removeItem('token');
+    }
     this.store.dispatch(fetchRTLConfig());
     this.store.select(rootSelectedNode).pipe(takeUntil(this.unSubs[1])).subscribe((selNode) => {
       if (!this.sessionService.getItem('token')) {
@@ -105,23 +114,25 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
         if (action.type === RTLActions.SET_APPLICATION_SETTINGS) {
           // An access key is good for one login, and the settings arrive again after it.
           const accessKey = this.accessKey;
+          const earlierToken = this.earlierToken;
           this.accessKey = '';
-          if (!this.sessionService.getItem('token')) {
+          this.earlierToken = '';
+          if (earlierToken && !+action.payload.SSO.rtlSSO) {
+            // Without single sign-on an access key means nothing: the tab goes on with its session.
+            this.sessionService.setItem('token', earlierToken);
+            this.store.dispatch(fetchRTLConfig());
+          } else if (!this.sessionService.getItem('token')) {
             if (!!action.payload.disableAuth) {
               this.store.dispatch(login({ payload: { password: 'disabledAuth', defaultPassword: false } }));
             } else if (+action.payload.SSO.rtlSSO) {
               if (!accessKey || accessKey.trim().length < 32) {
                 this.router.navigate(['./error'], { state: { errorCode: '406', errorMessage: 'Access key too short. It should be at least 32 characters long.' } });
               } else {
-                this.store.dispatch(login({ payload: { password: sha256(accessKey).toString(), defaultPassword: false } }));
+                this.store.dispatch(login({ payload: earlierToken ? { password: sha256(accessKey).toString(), defaultPassword: false, earlierToken: earlierToken } : { password: sha256(accessKey).toString(), defaultPassword: false } }));
               }
             } else {
               this.router.navigate(['./login'], { state: { logoutReason: 'Access key too short. It should be at least 32 characters long.' } });
             }
-          } else if (+action.payload.SSO.rtlSSO && accessKey.trim().length >= 32) {
-            // A single sign-on link opened in a tab that is logged in already logs in with
-            // its key as a new tab does. A key that is refused leaves the tab its session.
-            this.store.dispatch(login({ payload: { password: sha256(accessKey).toString(), defaultPassword: false } }));
           }
         }
         if (action.type === RTLActions.LOGIN) {

@@ -376,21 +376,22 @@ describe('RTL Root Effects', () => {
       storeDispatchSpy = spyOn(mockStore, 'dispatch').and.callThrough();
       routerNavigateSpy = spyOn(router, 'navigate').and.stub();
       actions = new ReplaySubject(1);
-      actions.next(login({ payload: { password: 'hash-of-an-access-key', defaultPassword: false } }));
     });
 
-    it('should keep the session of a tab that was logged in already, and set its node up again', () => {
-      // mockSessionService holds a token: the tab was logged in before this login.
+    it('should give a tab that was logged in already its token back, and set its node up', () => {
+      const setItemSpy = spyOn(TestBed.inject(SessionService), 'setItem').and.callThrough();
+      actions.next(login({ payload: { password: 'hash-of-an-access-key', defaultPassword: false, earlierToken: 'token-of-the-earlier-login' } }));
       const sub = effects.authLogin.subscribe();
       refuseLogin();
 
+      expect(setItemSpy).toHaveBeenCalledWith('token', 'token-of-the-earlier-login');
       expect(routerNavigateSpy).not.toHaveBeenCalled();
       expect(storeDispatchSpy.calls.mostRecent().args[0]).toEqual(fetchRTLConfig());
       sub.unsubscribe();
     });
 
-    it('should show the error page in a tab that has no session', () => {
-      spyOn(TestBed.inject(SessionService), 'getItem').and.returnValue(undefined);
+    it('should show the error page in a tab that was not logged in', () => {
+      actions.next(login({ payload: { password: 'hash-of-an-access-key', defaultPassword: false } }));
       const sub = effects.authLogin.subscribe();
       refuseLogin();
 

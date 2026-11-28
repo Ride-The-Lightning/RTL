@@ -43,7 +43,7 @@ describe('AppComponent single sign-on entry', () => {
       declarations: [AppComponent],
       imports: [RouterTestingModule],
       providers: [
-        { provide: SessionService, useValue: { getItem: (key: string) => session[key] } },
+        { provide: SessionService, useValue: { getItem: (key: string) => session[key], setItem: (key: string, value: string) => { session[key] = value; }, removeItem: (key: string) => { delete session[key]; } } },
         { provide: LoggerService, useClass: mockLoggerService },
         { provide: CommonService, useValue: { setScreenSize: () => { }, setContainerSize: () => { } } },
         { provide: UserIdleService, useValue: idle },
@@ -104,7 +104,7 @@ describe('AppComponent single sign-on entry', () => {
     expect(dispatchSpy).toHaveBeenCalledWith(loginWithAccessKey);
   });
 
-  it('should log in with the access key of the link in a tab that is logged in already', () => {
+  it('should log in with the access key of the link in a tab that is logged in already, handing over the token it held', () => {
     session.token = 'token-of-the-earlier-login';
     openAt('?access-key=' + ACCESS_KEY);
     const dispatchSpy = spyOn(mockStore, 'dispatch').and.stub();
@@ -112,7 +112,36 @@ describe('AppComponent single sign-on entry', () => {
 
     actions.next(ssoSettings);
 
-    expect(dispatchSpy).toHaveBeenCalledWith(loginWithAccessKey);
+    expect(dispatchSpy).toHaveBeenCalledWith(login({ payload: { password: sha256(ACCESS_KEY).toString(), defaultPassword: false, earlierToken: 'token-of-the-earlier-login' } }));
+  });
+
+  it('should not use the token a tab held while the login with the access key of the link is due', () => {
+    session.token = 'token-of-the-earlier-login';
+    openAt('?access-key=' + ACCESS_KEY);
+    const tokenAtDispatch: { [type: string]: string } = {};
+    (spyOn(mockStore, 'dispatch') as jasmine.Spy).and.callFake((action: any) => { tokenAtDispatch[action.type] = session.token; });
+    start();
+
+    actions.next(ssoSettings);
+
+    // The settings fetch sets the node up with the token it finds, and the login replaces it.
+    expect(fetchRTLConfig.type in tokenAtDispatch).toBeTrue();
+    expect(tokenAtDispatch[fetchRTLConfig.type]).toBeUndefined();
+    expect(RTLActions.LOGIN in tokenAtDispatch).toBeTrue();
+    expect(tokenAtDispatch[RTLActions.LOGIN]).toBeUndefined();
+  });
+
+  it('should leave a logged-in tab its token when the link carries an access key that is too short', () => {
+    session.token = 'token-of-the-earlier-login';
+    openAt('?access-key=short');
+    const dispatchSpy = spyOn(mockStore, 'dispatch').and.stub();
+    start();
+
+    expect(session.token).toBe('token-of-the-earlier-login');
+    actions.next(ssoSettings);
+
+    expect(loginsDispatched(dispatchSpy).length).toBe(0);
+    expect(router.navigate).not.toHaveBeenCalled();
   });
 
   it('should log in with an access key once, also when the settings arrive again', () => {
@@ -139,15 +168,18 @@ describe('AppComponent single sign-on entry', () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
-  it('should not log in with an access key when single sign-on is off', () => {
+  it('should give a logged-in tab its token back and set its node up when single sign-on is off', () => {
     session.token = 'token-of-a-password-login';
     openAt('?access-key=' + ACCESS_KEY);
     const dispatchSpy = spyOn(mockStore, 'dispatch').and.stub();
     start();
+    dispatchSpy.calls.reset();
 
     actions.next({ type: RTLActions.SET_APPLICATION_SETTINGS, payload: { SSO: { rtlSSO: 0 } } });
 
-    expect(loginsDispatched(dispatchSpy).length).toBe(0);
+    expect(session.token).toBe('token-of-a-password-login');
+    expect(dispatchSpy).toHaveBeenCalledOnceWith(fetchRTLConfig());
+    expect(router.navigate).not.toHaveBeenCalled();
   });
 
   it('should show the error page for a link without an access key in a tab that has no session', () => {

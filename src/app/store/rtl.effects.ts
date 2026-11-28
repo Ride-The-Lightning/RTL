@@ -415,9 +415,10 @@ export class RTLEffects implements OnDestroy {
           catchError((err) => {
             this.logger.info('Redirecting to Login Error Page');
             this.handleErrorWithoutAlert('Login', UI_MESSAGES.NO_SPINNER, err);
-            if (+appConfig.SSO.rtlSSO && this.sessionService.getItem('token')) {
-              // The tab was logged in before this login and stays so. The stores were reset
-              // above, so its node is set up again.
+            if (+appConfig.SSO.rtlSSO && action.payload.earlierToken) {
+              // The tab was logged in before this login and stays so: it gets its token
+              // back and its node is set up with it.
+              this.sessionService.setItem('token', action.payload.earlierToken);
               this.store.dispatch(fetchRTLConfig());
             } else if (+appConfig.SSO.rtlSSO) {
               this.router.navigate(['/error'], { state: { errorCode: '406', errorMessage: err.error && err.error.error ? err.error.error : 'Single Sign On Failed!' } });
