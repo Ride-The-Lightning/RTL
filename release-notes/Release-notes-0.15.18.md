@@ -191,7 +191,7 @@ this release should add its entry under the appropriate section below.
   button, dropdown and Active HTLCs tables across LND, Core Lightning, Eclair and shared views.
 
 - **The websocket authenticates in its first message**
-  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)). `WebSocketClientService`
+  ([#1844](https://github.com/Ride-The-Lightning/RTL/pull/1844)). `WebSocketClientService`
   now opens `/api/ws` with the fixed `rtl` subprotocol and the session cookie, and sends the
   session token and node index in the first message once the connection opens.
   `RTLWebSocketServer` accepts only the `rtl` subprotocol on upgrade, caps inbound message
