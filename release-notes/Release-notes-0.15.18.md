@@ -204,7 +204,7 @@ this release should add its entry under the appropriate section below.
   payload/pending limits and the timeout.
 
 - **WebSocket reconnects automatically after connection drops and Eclair polls payment outcomes**
-  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)). `WebSocketClientService` now
+  ([#1845](https://github.com/Ride-The-Lightning/RTL/pull/1845)). `WebSocketClientService` now
   keeps its message subjects alive across socket errors and reconnects with exponential backoff
   (`1 s` up to `60 s`, resetting once reopened) using the tab's current session token on any
   non-`1008` close or error. On Eclair, when a payment's outcome does not arrive over the
