@@ -39,6 +39,19 @@ export const isSessionTokenFor = (token, sessionId) => {
         return false;
     }
 };
+// True while this session holds at least one live (unexpired, unrevoked) token.
+export const hasSessionToken = (sessionId) => {
+    if (typeof sessionId !== 'string' || sessionId === '') {
+        return false;
+    }
+    forgetExpired();
+    for (const issued of issuedTokens.values()) {
+        if (issued.sessionId === sessionId) {
+            return true;
+        }
+    }
+    return false;
+};
 // Ends every token issued to this session.
 export const endSessionTokens = (sessionId) => {
     issuedTokens.forEach((issued, tokenId) => {

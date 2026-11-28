@@ -6,6 +6,8 @@ import { WebSocketSubject } from 'rxjs/webSocket';
 import { LoggerService } from '../../shared/services/logger.service';
 import { SessionService } from './session.service';
 
+const WS_SUBPROTOCOL = 'rtl';
+
 @Injectable()
 export class WebSocketClientService implements OnDestroy {
 
@@ -31,7 +33,14 @@ export class WebSocketClientService implements OnDestroy {
       const token = this.sessionService.getItem('token') || '';
       const socket: WebSocketSubject<any> = new WebSocketSubject({
         url: finalWSUrl,
-        protocol: [token, nodeIndex],
+        protocol: WS_SUBPROTOCOL,
+        openObserver: {
+          next: () => {
+            if (this.socket === socket) {
+              socket.next({ type: 'auth', token: token, nodeIndex: this.nodeIndex });
+            }
+          }
+        },
         closeObserver: { next: () => this.reopenWithNewToken(socket, token) }
       });
       this.socket = socket;
