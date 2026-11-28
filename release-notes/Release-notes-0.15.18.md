@@ -241,7 +241,7 @@ this release should add its entry under the appropriate section below.
   It now answers with a 403. Covered by `test/backend/password-change-required.test.mjs`.
 
 - **A single sign-on link logs in with its access key in a tab that is already logged in**
-  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)). With single sign-on (as
+  ([#1847](https://github.com/Ride-The-Lightning/RTL/pull/1847)). With single sign-on (as
   BTCPay Server uses it), `AppComponent` sent the access key of the link only when the tab held
   no session token, so a link opened in a logged-in tab was not used for a login, and the key
   stayed in the address. The app now logs in with the key whenever the link carries one, and
