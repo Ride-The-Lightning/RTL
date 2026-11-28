@@ -224,7 +224,7 @@ test('after logout the token no longer opens a websocket', async () => {
   assert.equal(res.status, 401);
 });
 
-test('the websocket rejects a token offered in Sec-WebSocket-Protocol without echoing it', async () => {
+test('the websocket accepts only the rtl subprotocol', async () => {
   const { jar, token } = await signedIn();
   const attempt = (protocols) => new Promise((resolve) => {
     const socket = protocols ?
@@ -270,6 +270,24 @@ test('a websocket whose first message omits or fails the session token closes wi
     assert.equal(res.closed, true, 'expected close for payload ' + bad);
     assert.equal(res.code, 1008, 'expected close code 1008 for payload ' + bad);
   }
+});
+
+test('a websocket that sends an oversized first message is closed', async () => {
+  const { jar } = await signedIn();
+  const res = await new Promise((resolve) => {
+    let done = false;
+    const finish = (result) => {
+      if (done) { return; }
+      done = true;
+      resolve(result);
+    };
+    const socket = new WebSocket(base.replace(/^http/, 'ws') + '/rtl/api/ws', 'rtl', { headers: { cookie: jar.header() } });
+    socket.once('open', () => socket.send('x'.repeat(8192)));
+    socket.once('close', (code) => finish({ closed: true, code }));
+    socket.once('error', () => finish({ closed: true, code: null }));
+  });
+  assert.equal(res.closed, true, 'expected server to close oversized first message');
+  assert.equal(res.code, 1009, 'expected close code 1009 (Message Too Big)');
 });
 
 test("logout closes the session's open websocket", async () => {

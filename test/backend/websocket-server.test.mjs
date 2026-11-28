@@ -233,3 +233,24 @@ test('a pending socket that does not authenticate within the handshake timeout c
   assert.deepEqual(server.events, []);
   assert.deepEqual(WSServer.clientDetails, []);
 });
+
+test('concurrent pending sockets for a session are capped and excess connections close with 1008', (t) => {
+  const server = startServer();
+  t.after(server.stop);
+  const prevLimit = WSServer.maxPendingPerSession;
+  t.after(() => { WSServer.maxPendingPerSession = prevLimit; });
+  WSServer.maxPendingPerSession = 2;
+
+  const first = server.connectPending('session-a');
+  const second = server.connectPending('session-a');
+  assert.equal(first.closedWith, null);
+  assert.equal(second.closedWith, null);
+
+  const third = server.connectPending('session-a');
+  assert.equal(third.closedWith?.code, 1008);
+  assert.equal(third.isAuthenticated, false);
+
+  // Another session still has its own quota.
+  const otherSession = server.connectPending('session-b');
+  assert.equal(otherSession.closedWith, null);
+});

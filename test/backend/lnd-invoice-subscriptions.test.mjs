@@ -118,7 +118,7 @@ test(`a subscription that has ended ${how} is opened again on the next getinfo`,
   const lnd = await startFakeLnd();
   const node = makeNode(index, lnd.url);
   const sent = [];
-  WSServer.webSocketServer = { clients: new Set([{ clientNodeIndex: index, send: (m) => sent.push(JSON.parse(m)) }]) };
+  WSServer.webSocketServer = { clients: new Set([{ isAuthenticated: true, clientNodeIndex: index, send: (m) => sent.push(JSON.parse(m)) }]) };
   try {
     await invoke(getInfo, { session: { selectedNode: node } });
     await settle();
@@ -187,7 +187,7 @@ test('a subscription older than the limit is replaced on the next getinfo, not d
   const lnd = await startFakeLnd();
   const node = makeNode(17, lnd.url);
   const sent = [];
-  WSServer.webSocketServer = { clients: new Set([{ clientNodeIndex: 17, send: (m) => sent.push(m) }]) };
+  WSServer.webSocketServer = { clients: new Set([{ isAuthenticated: true, clientNodeIndex: 17, send: (m) => sent.push(m) }]) };
   try {
     await invoke(getInfo, { session: { selectedNode: node } });
     await settle();

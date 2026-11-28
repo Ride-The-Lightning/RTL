@@ -5,6 +5,8 @@ import { WS_SUBPROTOCOL, sessionIdOfCookieHeader, verifyWSUser } from './authChe
 import { isSessionTokenFor } from './sessionToken.js';
 import { EventEmitter } from 'events';
 export const WS_AUTH_TIMEOUT_MS = 10000;
+export const WS_MAX_PAYLOAD_BYTES = 4096;
+export const WS_MAX_PENDING_PER_SESSION = 8;
 const parseNodeIndex = (value) => {
     if (typeof value === 'number') {
         return Number.isFinite(value) ? value : NaN;
@@ -42,6 +44,7 @@ export class RTLWebSocketServer {
         this.eventEmitterLND = new EventEmitter();
         this.webSocketServer = null;
         this.authTimeoutMs = WS_AUTH_TIMEOUT_MS;
+        this.maxPendingPerSession = WS_MAX_PENDING_PER_SESSION;
         this.pingInterval = setInterval(() => {
             if (this.webSocketServer && this.webSocketServer.clients.size && this.webSocketServer.clients.size > 0) {
                 this.webSocketServer.clients.forEach((client) => {
@@ -62,6 +65,7 @@ export class RTLWebSocketServer {
             this.webSocketServer = new WebSocketServer({
                 noServer: true,
                 path: this.common.baseHref + '/api/ws',
+                maxPayload: WS_MAX_PAYLOAD_BYTES,
                 handleProtocols: this.selectSubprotocol,
                 verifyClient: (process.env.NODE_ENV === 'development') ? null : verifyWSUser
             });
@@ -86,6 +90,19 @@ export class RTLWebSocketServer {
             websocket.sessionId = sessionIdOfCookieHeader(request.headers.cookie);
             websocket.clientNodeIndex = undefined;
             this.logger.log({ selectedNode: this.common.selectedNode, level: 'INFO', fileName: 'WebSocketServer', msg: 'Connected: ' + websocket.clientId + ', Total WS clients: ' + this.webSocketServer.clients.size });
+            let pendingForSession = 0;
+            if (this.webSocketServer && this.webSocketServer.clients) {
+                this.webSocketServer.clients.forEach((client) => {
+                    if (client !== websocket && !client.isAuthenticated && client.sessionId === websocket.sessionId) {
+                        pendingForSession++;
+                    }
+                });
+            }
+            if (pendingForSession >= this.maxPendingPerSession) {
+                this.logger.log({ selectedNode: this.common.selectedNode, level: 'WARN', fileName: 'WebSocketServer', msg: 'Closing websocket: too many pending connections for session: ' + websocket.clientId });
+                websocket.close(1008, 'Too many pending websocket connections');
+                return;
+            }
             let handshakeSettled = false;
             let authTimer = null;
             const failAuth = () => {
@@ -254,7 +271,7 @@ export class RTLWebSocketServer {
         this.sendErrorToAllLNClients = (serverError, selectedNode) => {
             try {
                 this.webSocketServer.clients.forEach((client) => {
-                    if (client.isAuthenticated !== false && +client.clientNodeIndex === +selectedNode.index) {
+                    if (client.isAuthenticated && +client.clientNodeIndex === +selectedNode.index) {
                         this.logger.log({ selectedNode: !selectedNode ? this.common.selectedNode : selectedNode, level: 'ERROR', fileName: 'WebSocketServer', msg: 'Broadcasting error to clients...: ' + serverError });
                         client.send(serverError);
                     }
@@ -267,7 +284,7 @@ export class RTLWebSocketServer {
         this.sendEventsToAllLNClients = (newMessage, selectedNode) => {
             try {
                 this.webSocketServer.clients.forEach((client) => {
-                    if (client.isAuthenticated !== false && +client.clientNodeIndex === +selectedNode.index) {
+                    if (client.isAuthenticated && +client.clientNodeIndex === +selectedNode.index) {
                         this.logger.log({ selectedNode: !selectedNode ? this.common.selectedNode : selectedNode, level: 'DEBUG', fileName: 'WebSocketServer', msg: 'Broadcasting message to client...: ' + client.clientId + ', Message: ' + newMessage });
                         client.send(newMessage);
                     }

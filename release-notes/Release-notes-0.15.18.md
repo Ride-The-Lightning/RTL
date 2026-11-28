@@ -190,19 +190,18 @@ this release should add its entry under the appropriate section below.
   for the two Active HTLCs tables), matching RTL's other table cells. Specs cover representative
   button, dropdown and Active HTLCs tables across LND, Core Lightning, Eclair and shared views.
 
-- **The websocket authenticates in its first message instead of in `Sec-WebSocket-Protocol`**
+- **The websocket authenticates in its first message**
   ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)). `WebSocketClientService`
-  previously passed the session token and node index in the `Sec-WebSocket-Protocol` upgrade
-  header, and `RTLWebSocketServer` selected the first offered subprotocol and echoed it in
-  the upgrade response. The client now opens `/api/ws` with the fixed `rtl` subprotocol and
-  the session cookie, and sends the session token and node index in the first message once
-  the connection opens. The server accepts only the `rtl` subprotocol on upgrade, holds each
-  new connection pending until that first message verifies against the session, and closes
-  the socket with code `1008` if the message is missing, invalid or does not arrive within
-  the handshake timeout. After upgrading, tabs still open from before the upgrade need a
-  reload to reconnect their live updates. `websocket-server.test.mjs`,
-  `session-token-lifecycle.test.mjs` and the `WebSocketClientService` spec cover the
-  subprotocol check, the first-message handshake and the timeout.
+  now opens `/api/ws` with the fixed `rtl` subprotocol and the session cookie, and sends the
+  session token and node index in the first message once the connection opens.
+  `RTLWebSocketServer` accepts only the `rtl` subprotocol on upgrade, caps inbound message
+  size and concurrent pending connections per session, holds each new connection pending
+  until that first message verifies against the session, and closes the socket with code
+  `1008` if the message is missing, invalid or does not arrive within the handshake timeout.
+  After upgrading, tabs still open from before the upgrade need a reload to reconnect their
+  live updates. `websocket-server.test.mjs`, `session-token-lifecycle.test.mjs` and the
+  `WebSocketClientService` spec cover the subprotocol check, the first-message handshake,
+  payload/pending limits and the timeout.
 
 ## Enhancements
 
