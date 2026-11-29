@@ -38,8 +38,6 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   public selNode: Node | any;
   public appConfig: RTLConfiguration;
   public accessKey = '';
-  // The token the tab held when it was opened from a single sign-on link, see ngOnInit.
-  private earlierToken = '';
   public xSmallScreen = false;
   public smallScreen = false;
   public flgSidenavPinned = true;
@@ -83,9 +81,15 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     // A tab that is logged in already logs in with the key of the link as a new tab does.
     // Its token is set aside until then, so that its node is not set up with that token
     // while the login is on its way; the tab gets it back if the key is not used or refused.
-    if (this.accessKey.trim().length >= 32 && this.sessionService.getItem('token')) {
-      this.earlierToken = this.sessionService.getItem('token');
-      this.sessionService.removeItem('token');
+    // It is kept in the session, so that a tab loaded again before then gets it back here.
+    if (this.accessKey.trim().length >= 32) {
+      if (this.sessionService.getItem('token')) {
+        this.sessionService.setItem('earlierToken', this.sessionService.getItem('token'));
+        this.sessionService.removeItem('token');
+      }
+    } else if (this.sessionService.getItem('earlierToken')) {
+      if (!this.sessionService.getItem('token')) { this.sessionService.setItem('token', this.sessionService.getItem('earlierToken')); }
+      this.sessionService.removeItem('earlierToken');
     }
     this.store.dispatch(fetchRTLConfig());
     this.store.select(rootSelectedNode).pipe(takeUntil(this.unSubs[1])).subscribe((selNode) => {
@@ -114,12 +118,13 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
         if (action.type === RTLActions.SET_APPLICATION_SETTINGS) {
           // An access key is good for one login, and the settings arrive again after it.
           const accessKey = this.accessKey;
-          const earlierToken = this.earlierToken;
+          // The token set aside in ngOnInit, if these are the first settings of a tab opened with a key.
+          const earlierToken = accessKey ? this.sessionService.getItem('earlierToken') : '';
           this.accessKey = '';
-          this.earlierToken = '';
           if (earlierToken && !+action.payload.SSO.rtlSSO) {
             // Without single sign-on an access key means nothing: the tab goes on with its session.
             this.sessionService.setItem('token', earlierToken);
+            this.sessionService.removeItem('earlierToken');
             this.store.dispatch(fetchRTLConfig());
           } else if (!this.sessionService.getItem('token')) {
             if (!!action.payload.disableAuth) {
@@ -128,7 +133,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
               if (!accessKey || accessKey.trim().length < 32) {
                 this.router.navigate(['./error'], { state: { errorCode: '406', errorMessage: 'Access key too short. It should be at least 32 characters long.' } });
               } else {
-                this.store.dispatch(login({ payload: earlierToken ? { password: sha256(accessKey).toString(), defaultPassword: false, earlierToken: earlierToken } : { password: sha256(accessKey).toString(), defaultPassword: false } }));
+                this.store.dispatch(login({ payload: { password: sha256(accessKey).toString(), defaultPassword: false } }));
               }
             } else {
               this.router.navigate(['./login'], { state: { logoutReason: 'Access key too short. It should be at least 32 characters long.' } });

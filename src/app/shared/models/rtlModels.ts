@@ -29,9 +29,6 @@ export interface Login {
   password: string;
   defaultPassword: boolean;
   twoFAToken?: string;
-  // The token a logged-in tab held when it was opened from a single sign-on link. The tab
-  // gets it back when the login with the link's access key is refused.
-  earlierToken?: string;
 }
 
 export interface FetchFile {

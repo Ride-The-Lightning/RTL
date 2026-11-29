@@ -379,12 +379,16 @@ describe('RTL Root Effects', () => {
     });
 
     it('should give a tab that was logged in already its token back, and set its node up', () => {
-      const setItemSpy = spyOn(TestBed.inject(SessionService), 'setItem').and.callThrough();
-      actions.next(login({ payload: { password: 'hash-of-an-access-key', defaultPassword: false, earlierToken: 'token-of-the-earlier-login' } }));
+      const sessionService = TestBed.inject(SessionService);
+      spyOn(sessionService, 'getItem').and.callFake((key: string) => (key === 'earlierToken' ? 'token-of-the-earlier-login' : null));
+      const setItemSpy = spyOn(sessionService, 'setItem').and.callThrough();
+      const removeItemSpy = spyOn(sessionService, 'removeItem').and.callThrough();
+      actions.next(login({ payload: { password: 'hash-of-an-access-key', defaultPassword: false } }));
       const sub = effects.authLogin.subscribe();
       refuseLogin();
 
       expect(setItemSpy).toHaveBeenCalledWith('token', 'token-of-the-earlier-login');
+      expect(removeItemSpy).toHaveBeenCalledWith('earlierToken');
       expect(routerNavigateSpy).not.toHaveBeenCalled();
       expect(storeDispatchSpy.calls.mostRecent().args[0]).toEqual(fetchRTLConfig());
       sub.unsubscribe();
@@ -399,6 +403,15 @@ describe('RTL Root Effects', () => {
       expect(storeDispatchSpy).not.toHaveBeenCalledWith(fetchRTLConfig());
       sub.unsubscribe();
     });
+  });
+
+  it('should drop the token a tab had set aside once a login gives it a new one', () => {
+    const removeItemSpy = spyOn(TestBed.inject(SessionService), 'removeItem').and.callThrough();
+    spyOn(router, 'navigate').and.stub();
+
+    effects.setLoggedInDetails(false, { token: 'test-token' });
+
+    expect(removeItemSpy).toHaveBeenCalledWith('earlierToken');
   });
 
   it('should not ask for a password change after a login reply without one', () => {

@@ -415,10 +415,12 @@ export class RTLEffects implements OnDestroy {
           catchError((err) => {
             this.logger.info('Redirecting to Login Error Page');
             this.handleErrorWithoutAlert('Login', UI_MESSAGES.NO_SPINNER, err);
-            if (+appConfig.SSO.rtlSSO && action.payload.earlierToken) {
-              // The tab was logged in before this login and stays so: it gets its token
-              // back and its node is set up with it.
-              this.sessionService.setItem('token', action.payload.earlierToken);
+            const earlierToken = this.sessionService.getItem('earlierToken');
+            if (+appConfig.SSO.rtlSSO && earlierToken) {
+              // The tab was logged in before this login and stays so: it gets back the token
+              // set aside for the login (see AppComponent) and its node is set up with it.
+              this.sessionService.setItem('token', earlierToken);
+              this.sessionService.removeItem('earlierToken');
               this.store.dispatch(fetchRTLConfig());
             } else if (+appConfig.SSO.rtlSSO) {
               this.router.navigate(['/error'], { state: { errorCode: '406', errorMessage: err.error && err.error.error ? err.error.error : 'Single Sign On Failed!' } });
@@ -620,6 +622,8 @@ export class RTLEffects implements OnDestroy {
   setLoggedInDetails(defaultPassword: boolean, postRes: any) {
     this.logger.info('Successfully Authorized!');
     this.SetToken(postRes.token);
+    // A token set aside for this login (see AppComponent) is not needed any more.
+    this.sessionService.removeItem('earlierToken');
     // The server says so when the password has to be changed before anything else: the token is
     // then good for the password change only, and the node is set up after the change.
     defaultPassword = defaultPassword || !!postRes.passwordChangeRequired;
