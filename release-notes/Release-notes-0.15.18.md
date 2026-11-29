@@ -253,7 +253,7 @@ this release should add its entry under the appropriate section below.
   login, the address and the header, and `docker/scripts/verify-sso.sh` checks the header.
 
 - **2FA can be enabled when RTL is opened over plain http**
-  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD), fixes
+  ([#1851](https://github.com/Ride-The-Lightning/RTL/pull/1851), fixes
   [#1850](https://github.com/Ride-The-Lightning/RTL/issues/1850)). Since 0.15.10 the setup
   dialog checked the code in the browser with WebCrypto, which browsers provide only on
   `https://` pages and on `localhost`. Opened at `http://` on any other address, the dialog
