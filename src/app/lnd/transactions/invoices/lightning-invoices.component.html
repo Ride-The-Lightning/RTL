@@ -173,6 +173,7 @@
                   <mat-select-trigger />
                   <mat-option (click)="onInvoiceClick(invoice)">View Info</mat-option>
                   <mat-option (click)="onRefreshInvoice(invoice)">Refresh</mat-option>
+                  <mat-option *ngIf="invoice?.state === 'OPEN' || invoice?.state === 'ACCEPTED'" (click)="onCancelInvoice(invoice)">Cancel Invoice</mat-option>
                 </mat-select>
               </div>
             </span>

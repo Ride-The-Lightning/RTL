@@ -108,10 +108,7 @@
   <div fxLayout="row">
     <div fxFlex="50">
       <h4 fxLayoutAlign="start" class="font-bold-500">State</h4>
-      <div fxLayout="row" fxLayoutAlign="start center">
-        <span class="overflow-wrap foreground-secondary-text">{{invoice?.state}}</span>
-        <button *ngIf="invoice?.state === 'OPEN' || invoice?.state === 'ACCEPTED'" mat-stroked-button color="primary" type="button" tabindex="4" class="btn-cancel-invoice" (click)="onCancelInvoice()">Cancel Invoice</button>
-      </div>
+      <span class="overflow-wrap foreground-secondary-text">{{invoice?.state}}</span>
     </div>
     <div fxFlex="50">
       <h4 fxLayoutAlign="start" class="font-bold-500">Expiry</h4>

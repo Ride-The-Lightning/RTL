@@ -10,7 +10,7 @@ import { MatSort } from '@angular/material/sort';
 import { MatTableDataSource } from '@angular/material/table';
 import { MAT_SELECT_CONFIG } from '@angular/material/select';
 
-import { CurrencyUnitEnum, CURRENCY_UNIT_FORMATS, PAGE_SIZE, PAGE_SIZE_OPTIONS, getPaginatorLabel, ScreenSizeEnum, APICallStatusEnum, UI_MESSAGES, LNDActions, SortOrderEnum, LND_DEFAULT_PAGE_SETTINGS, LND_PAGE_DEFS, DEFAULT_INVOICE_EXPIRY } from '../../../shared/services/consts-enums-functions';
+import { AlertTypeEnum, CurrencyUnitEnum, CURRENCY_UNIT_FORMATS, PAGE_SIZE, PAGE_SIZE_OPTIONS, getPaginatorLabel, ScreenSizeEnum, APICallStatusEnum, UI_MESSAGES, LNDActions, SortOrderEnum, LND_DEFAULT_PAGE_SETTINGS, LND_PAGE_DEFS, DEFAULT_INVOICE_EXPIRY } from '../../../shared/services/consts-enums-functions';
 import { ApiCallStatusPayload } from '../../../shared/models/apiCallsPayload';
 import { Node } from '../../../shared/models/RTLconfig';
 import { GetInfo, Invoice, ListInvoices } from '../../../shared/models/lndModels';
@@ -21,9 +21,10 @@ import { CreateInvoiceComponent } from '../create-invoice-modal/create-invoice.c
 import { InvoiceInformationComponent } from '../invoice-information-modal/invoice-information.component';
 
 import { RTLState } from '../../../store/rtl.state';
-import { openAlert } from '../../../store/rtl.actions';
+import { RTLEffects } from '../../../store/rtl.effects';
+import { openAlert, openConfirmation } from '../../../store/rtl.actions';
 import { rootSelectedNode } from '../../../store/rtl.selector';
-import { fetchInvoices, invoiceLookup, saveNewInvoice } from '../../store/lnd.actions';
+import { cancelInvoice, fetchInvoices, invoiceLookup, saveNewInvoice } from '../../store/lnd.actions';
 import { invoices, lndNodeInformation, lndPageSettings } from '../../store/lnd.selector';
 import { ColumnDefinition, PageSettings, TableSetting } from '../../../shared/models/pageSettings';
 import { CamelCaseWithReplacePipe } from '../../../shared/pipes/app.pipe';
@@ -82,9 +83,9 @@ export class LightningInvoicesComponent implements OnInit, AfterViewInit, OnDest
   public errorMessage = '';
   public apiCallStatus: ApiCallStatusPayload | null = null;
   public apiCallStatusEnum = APICallStatusEnum;
-  private unSubs: Array<Subject<void>> = [new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject()];
+  private unSubs: Array<Subject<void>> = [new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject()];
 
-  constructor(private logger: LoggerService, private store: Store<RTLState>, private decimalPipe: DecimalPipe, private commonService: CommonService, private datePipe: DatePipe, private actions: Actions, private camelCaseWithReplace: CamelCaseWithReplacePipe) {
+  constructor(private logger: LoggerService, private store: Store<RTLState>, private decimalPipe: DecimalPipe, private commonService: CommonService, private datePipe: DatePipe, private actions: Actions, private camelCaseWithReplace: CamelCaseWithReplacePipe, private rtlEffects: RTLEffects) {
     this.screenSize = this.commonService.getScreenSize();
   }
 
@@ -172,6 +173,28 @@ export class LightningInvoicesComponent implements OnInit, AfterViewInit, OnDest
     if (selInvoice && selInvoice.r_hash) {
       this.store.dispatch(invoiceLookup({ payload: { openSnackBar: true, paymentHash: Buffer.from(selInvoice.r_hash.trim(), 'hex').toString('base64')?.replace(/\+/g, '-')?.replace(/[/]/g, '_') } }));
     }
+  }
+
+  onCancelInvoice(selInvoice: Invoice) {
+    if (!selInvoice || !selInvoice.r_hash) { return; }
+    this.store.dispatch(openConfirmation({
+      payload: {
+        data: {
+          type: AlertTypeEnum.CONFIRM,
+          alertTitle: 'Cancel Invoice',
+          titleMessage: 'Cancel the invoice' + (selInvoice.memo ? ' "' + selInvoice.memo + '"' : '') + ' for ' + this.decimalPipe.transform(+(selInvoice.value || 0)) + ' Sats? It can not be paid after that.',
+          noBtnText: 'Keep Invoice',
+          yesBtnText: 'Cancel Invoice'
+        }
+      }
+    }));
+    this.rtlEffects.closeConfirm.
+      pipe(takeUntil(this.unSubs[8])).
+      subscribe((confirmRes) => {
+        if (confirmRes) {
+          this.store.dispatch(cancelInvoice({ payload: { invoice: selInvoice } }));
+        }
+      });
   }
 
   updateInvoicesData(newInvoice: Invoice) {

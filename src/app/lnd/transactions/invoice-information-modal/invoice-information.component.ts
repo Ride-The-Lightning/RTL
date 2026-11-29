@@ -10,11 +10,8 @@ import { LoggerService } from '../../../shared/services/logger.service';
 import { CommonService } from '../../../shared/services/common.service';
 import { InvoiceInformation } from '../../../shared/models/alertData';
 import { GetInfo, Invoice, ListInvoices } from '../../../shared/models/lndModels';
-import { AlertTypeEnum, ScreenSizeEnum } from '../../../shared/services/consts-enums-functions';
-import { RTLEffects } from '../../../store/rtl.effects';
-import { openConfirmation } from '../../../store/rtl.actions';
+import { ScreenSizeEnum } from '../../../shared/services/consts-enums-functions';
 import { RTLState } from '../../../store/rtl.state';
-import { cancelInvoice } from '../../store/lnd.actions';
 import { invoices, lndNodeInformation } from '../../store/lnd.selector';
 import { ApiCallStatusPayload } from '../../../shared/models/apiCallsPayload';
 
@@ -44,7 +41,7 @@ export class InvoiceInformationComponent implements OnInit, OnDestroy {
   public flgVersionCompatible = true;
   private unSubs: Array<Subject<void>> = [new Subject(), new Subject(), new Subject(), new Subject(), new Subject()];
 
-  constructor(public dialogRef: MatDialogRef<InvoiceInformationComponent>, @Inject(MAT_DIALOG_DATA) public data: InvoiceInformation, private logger: LoggerService, private commonService: CommonService, private snackBar: MatSnackBar, private store: Store<RTLState>, private rtlEffects: RTLEffects) { }
+  constructor(public dialogRef: MatDialogRef<InvoiceInformationComponent>, @Inject(MAT_DIALOG_DATA) public data: InvoiceInformation, private logger: LoggerService, private commonService: CommonService, private snackBar: MatSnackBar, private store: Store<RTLState>) { }
 
   ngOnInit() {
     this.invoice = JSON.parse(JSON.stringify(this.data.invoice));
@@ -93,29 +90,6 @@ export class InvoiceInformationComponent implements OnInit, OnDestroy {
   onCopyPayment(payload: string) {
     this.snackBar.open('Payment request copied.');
     this.logger.info('Copied Text: ' + payload);
-  }
-
-  onCancelInvoice() {
-    const invoiceToCancel = this.invoice;
-    if (!invoiceToCancel || !invoiceToCancel.r_hash) { return; }
-    this.store.dispatch(openConfirmation({
-      payload: {
-        data: {
-          type: AlertTypeEnum.CONFIRM,
-          alertTitle: 'Cancel Invoice',
-          titleMessage: 'Cancel this invoice? It can not be paid after that.',
-          noBtnText: 'Keep Invoice',
-          yesBtnText: 'Cancel Invoice'
-        }
-      }
-    }));
-    this.rtlEffects.closeConfirm.
-      pipe(takeUntil(this.unSubs[2])).
-      subscribe((confirmRes) => {
-        if (confirmRes) {
-          this.store.dispatch(cancelInvoice({ payload: { invoice: invoiceToCancel } }));
-        }
-      });
   }
 
   getDecimalFormat(htlc: any): string {
