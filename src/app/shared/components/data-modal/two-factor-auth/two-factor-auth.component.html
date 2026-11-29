@@ -55,10 +55,11 @@
                     <input autoFocus matInput type="text" tabindex="7" formControlName="token" required>
                     <mat-error *ngIf="tokenFormGroup?.controls?.token?.errors?.required">Token is required.</mat-error>
                     <mat-error *ngIf="tokenFormGroup?.controls?.token?.errors?.notValid">Token is invalid.</mat-error>
+                    <mat-error *ngIf="tokenFormGroup?.controls?.token?.errors?.notVerified">Token could not be verified. Check the connection to RTL and retry.</mat-error>
                   </mat-form-field>
                 </div>
                 <div class="mt-2" fxLayout="row" fxLayoutAlign="start center" fxFlex="100">
-                  <button mat-button color="primary" tabindex="8" type="button" (click)="onVerifyToken()">{{tokenFormGroup?.controls?.token?.errors?.notValid ? 'Retry' : 'Verify'}}</button>
+                  <button mat-button color="primary" tabindex="8" type="button" (click)="onVerifyToken()">{{tokenFormGroup?.controls?.token?.errors?.notValid || tokenFormGroup?.controls?.token?.errors?.notVerified ? 'Retry' : 'Verify'}}</button>
                 </div>
               </div>
               <div *ngIf="flgValidated && isTokenValid">

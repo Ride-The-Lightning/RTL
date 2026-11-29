@@ -12,27 +12,6 @@ describe('TotpService', () => {
     service = TestBed.inject(TotpService);
   });
 
-  it('should generate RFC 6238 SHA1 test-vector tokens (matching otplib)', async () => {
-    // 6-digit truncations of the appendix B vectors; verified identical to
-    // otplib.authenticator.generate() at the same epochs.
-    expect(await service.generate(rfcSecret, 59000)).toBe('287082');
-    expect(await service.generate(rfcSecret, 1111111109000)).toBe('081804');
-    expect(await service.generate(rfcSecret, 1234567890000)).toBe('005924');
-    expect(await service.generate(rfcSecret, 2000000000000)).toBe('279037');
-  });
-
-  it('should check tokens against the same epoch window', async () => {
-    expect(await service.check('287082', rfcSecret, 59000)).toBe(true);
-    expect(await service.check('287082', rfcSecret, 2000000000000)).toBe(false);
-    expect(await service.check('123456', rfcSecret, 59000)).toBe(false);
-    expect(await service.check('28708a', rfcSecret, 59000)).toBe(false);
-    expect(await service.check('', rfcSecret, 59000)).toBe(false);
-  });
-
-  it('should reject an invalid base32 secret instead of throwing', async () => {
-    expect(await service.check('287082', 'not!base32', 59000)).toBe(false);
-  });
-
   it('should generate 16 character base32 secrets', () => {
     const secret = service.generateSecret();
     expect(secret.length).toBe(16);

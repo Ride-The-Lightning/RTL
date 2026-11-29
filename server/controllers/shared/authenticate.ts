@@ -119,6 +119,23 @@ const totpAuthenticator = (otplib as any).authenticator.clone({ window: 1 });
 
 export const verifyToken = (twoFAToken) => !!(common.appConfig.secret2FA && common.appConfig.secret2FA !== '' && totpAuthenticator.check(twoFAToken, common.appConfig.secret2FA));
 
+// The 2FA setup dialog asks whether a code matches the secret it is about to save. The check
+// runs here, not in the browser, so it works however the page was reached (#1850) and uses
+// the clock and the window a login will use. Nothing is read from or written to the saved
+// configuration. A code that is not six digits is an invalid code; a request without a base32
+// secret is a malformed one.
+export const verify2FASetupToken = (req, res, next) => {
+  const { secret, token } = req.body || {};
+  if (typeof secret !== 'string' || !(/^[A-Z2-7]{16,128}$/).test(secret) || typeof token !== 'string') {
+    const errMsg = 'secret must be a base32 string of 16 to 128 characters and token a string.';
+    const err = common.handleError({ statusCode: 400, message: '2FA Verification Error', error: errMsg }, 'Authenticate', errMsg, req.session.selectedNode);
+    return res.status(err.statusCode).json({ message: err.message, error: err.error });
+  }
+  const valid = (/^\d{6}$/).test(token) && totpAuthenticator.check(token, secret);
+  logger.log({ selectedNode: req.session.selectedNode, level: 'INFO', fileName: 'Authenticate', msg: '2FA Setup Code ' + (valid ? 'Verified' : 'Did Not Match') });
+  res.status(200).json({ valid: valid });
+};
+
 // Mirrors isAuthenticated: a request carrying a valid session JWT has already
 // completed 2FA at login, since tokens are only minted after verification when
 // 2FA is enabled. Used to exempt in-app re-authorization (e.g. the password

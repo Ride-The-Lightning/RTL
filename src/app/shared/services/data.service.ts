@@ -124,6 +124,13 @@ export class DataService implements OnDestroy {
     }));
   }
 
+  // Whether the code matches the secret the 2FA setup dialog is about to save. The server checks
+  // it, with the clock and the window a login will use. A failed request is left to the caller,
+  // which shows it next to the code.
+  verify2FASetupToken(secret: string, token: string) {
+    return this.httpClient.post<{ valid: boolean }>(API_END_POINTS.AUTHENTICATE_API + '/2fa/verify', { secret: secret, token: token }).pipe(map((res) => !!res?.valid));
+  }
+
   signMessage(msg: string) {
     return this.lnImplementationUpdated.pipe(first(), mergeMap((updatedLnImplementation) => {
       let url = this.APIUrl + '/' + updatedLnImplementation + API_END_POINTS.MESSAGE_API + '/sign';

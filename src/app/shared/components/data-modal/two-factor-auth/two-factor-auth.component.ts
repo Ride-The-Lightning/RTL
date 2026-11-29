@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, Inject, ViewChild } from '@angular/core';
 import { UntypedFormGroup, UntypedFormBuilder, Validators } from '@angular/forms';
 import { Subject } from 'rxjs';
-import { take } from 'rxjs/operators';
+import { take, takeUntil } from 'rxjs/operators';
 import { Store } from '@ngrx/store';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -15,6 +15,7 @@ import { RTLEffects } from '../../../../store/rtl.effects';
 import { RTLState } from '../../../../store/rtl.state';
 import { isAuthorized, updateApplicationSettings } from '../../../../store/rtl.actions';
 import { TotpService } from '../../../services/totp.service';
+import { DataService } from '../../../services/data.service';
 
 @Component({
   standalone: false,
@@ -52,7 +53,10 @@ export class TwoFactorAuthComponent implements OnInit, OnDestroy {
   disableFormGroup: UntypedFormGroup = this.formBuilder.group({});
   unSubs: Array<Subject<void>> = [new Subject(), new Subject()];
 
-  constructor(public dialogRef: MatDialogRef<TwoFactorAuthComponent>, @Inject(MAT_DIALOG_DATA) public data: AuthConfig, private store: Store<RTLState>, private formBuilder: UntypedFormBuilder, private rtlEffects: RTLEffects, private snackBar: MatSnackBar, private totpService: TotpService) { }
+  constructor(
+    public dialogRef: MatDialogRef<TwoFactorAuthComponent>, @Inject(MAT_DIALOG_DATA) public data: AuthConfig, private store: Store<RTLState>, private formBuilder: UntypedFormBuilder,
+    private rtlEffects: RTLEffects, private snackBar: MatSnackBar, private totpService: TotpService, private dataService: DataService
+  ) { }
 
   ngOnInit() {
     this.appConfig = this.data.appConfig || null;
@@ -102,21 +106,32 @@ export class TwoFactorAuthComponent implements OnInit, OnDestroy {
       if (!this.tokenFormGroup.controls.token.value || this.verifyingToken) {
         return true;
       }
-      // check() is async, so guard against a second click dispatching the update twice.
+      // The server checks the code, with the clock and the window a login will use. A check in
+      // the browser needs WebCrypto, which a page opened over plain http does not have (#1850).
+      // The answer takes a moment, so guard against a second click dispatching the update twice.
       this.verifyingToken = true;
-      this.totpService.check(this.tokenFormGroup.controls.token.value, this.secretFormGroup.controls.secret.value).then((isTokenValid) => {
-        this.verifyingToken = false;
-        this.isTokenValid = isTokenValid;
-        if (!isTokenValid) {
-          this.tokenFormGroup.controls.token.setErrors({ notValid: true });
-          return;
-        }
-        this.appConfig.enable2FA = true;
-        this.appConfig.secret2FA = this.secretFormGroup.controls.secret.value;
-        this.store.dispatch(updateApplicationSettings({ payload: { showSnackBar: false, message: 'Two factor authentication enabled successfully.', config: this.appConfig } }));
-        this.tokenFormGroup.controls.token.setValue('');
-        this.flgValidated = true;
-      });
+      this.dataService.verify2FASetupToken(this.secretFormGroup.controls.secret.value, this.tokenFormGroup.controls.token.value).
+        pipe(takeUntil(this.unSubs[0])).
+        subscribe({
+          next: (isTokenValid) => {
+            this.verifyingToken = false;
+            this.isTokenValid = isTokenValid;
+            if (!this.isTokenValid) {
+              this.tokenFormGroup.controls.token.setErrors({ notValid: true });
+              return;
+            }
+            this.appConfig.enable2FA = true;
+            this.appConfig.secret2FA = this.secretFormGroup.controls.secret.value;
+            this.store.dispatch(updateApplicationSettings({ payload: { showSnackBar: false, message: 'Two factor authentication enabled successfully.', config: this.appConfig } }));
+            this.tokenFormGroup.controls.token.setValue('');
+            this.flgValidated = true;
+          },
+          error: () => {
+            // Not an answer about the code: the request did not get one.
+            this.verifyingToken = false;
+            this.tokenFormGroup.controls.token.setErrors({ notVerified: true });
+          }
+        });
       return;
     }
     this.flgValidated = true;

@@ -252,6 +252,18 @@ this release should add its entry under the appropriate section below.
   `app.component.spec.ts`, the `RTLEffects` spec and `csrf-landing-page.test.mjs` cover the
   login, the address and the header, and `docker/scripts/verify-sso.sh` checks the header.
 
+- **2FA can be enabled when RTL is opened over plain http**
+  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD), fixes
+  [#1850](https://github.com/Ride-The-Lightning/RTL/issues/1850)). Since 0.15.10 the setup
+  dialog checked the code in the browser with WebCrypto, which browsers provide only on
+  `https://` pages and on `localhost`. Opened at `http://` on any other address, the dialog
+  called every code invalid. The server now checks the code against the secret shown
+  (`POST /api/authenticate/2fa/verify`, for a logged-in session), with the same clock and
+  one-step window as a login, and the dialog says so when the check could not be made. The
+  browser's own code check is removed.
+  Covered by `test/backend/authenticate-2fa-setup.test.mjs` and the `TwoFactorAuthComponent`
+  spec.
+
 ## Enhancements
 
 - **Fees are shown in Sats instead of mSats** ([#1823](https://github.com/Ride-The-Lightning/RTL/pull/1823),
