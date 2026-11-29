@@ -264,7 +264,7 @@ this release should add its entry under the appropriate section below.
   under a `Fees (mSats)` heading, which now says Sats. Channel policy values (base fee, fee
   rate, min/max HTLC) stay in mSats, the unit they are set in, and CSV downloads are unchanged.
 
-- **LND: an invoice can be cancelled from its information dialog** ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD),
+- **LND: an invoice can be cancelled from its information dialog** ([#1849](https://github.com/Ride-The-Lightning/RTL/pull/1849),
   closes [#1848](https://github.com/Ride-The-Lightning/RTL/issues/1848)). An invoice that was
   no longer wanted stayed open until it expired, unless it was cancelled with `lncli` on the
   node. The invoice information dialog now has a `Cancel Invoice` button next to the state of
