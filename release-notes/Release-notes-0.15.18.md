@@ -365,3 +365,8 @@ this release should add its entry under the appropriate section below.
   ([#1829](https://github.com/Ride-The-Lightning/RTL/pull/1829)).
 - `npm run test` runs the frontend specs in about a minute on macOS instead of several
   ([#1831](https://github.com/Ride-The-Lightning/RTL/pull/1831)).
+
+## Acknowledgements
+
+Thanks to the Bitcoin Red team, and to @ridhahmuh and @temantih, for their help with this
+release.
