@@ -46,6 +46,40 @@ describe('InvoiceInformationComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  // The dialog surface hides what does not fit (root.scss), so the block the details are in has
+  // to scroll. The specs make it short, so that there is something to scroll in any window.
+  const openAdvanced = (htlcs: any[]): HTMLElement => {
+    component.invoice = { r_hash: 'ab'.repeat(32), payment_request: 'lnbcrt10u1test', value: '1000', memo: 'coffee', creation_date: 1700000000, expiry: '3600', state: 'OPEN', htlcs: htlcs };
+    fixture.detectChanges();
+    const showAdvanced: HTMLElement = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('button')).find((button) => button.textContent.trim() === 'Show Advanced');
+    showAdvanced.click();
+    fixture.detectChanges();
+    const scrolled: HTMLElement = (<any>component).scrollContainer.nativeElement;
+    scrolled.style.maxHeight = '120px';
+    return scrolled;
+  };
+
+  [{ title: 'an invoice with HTLCs', htlcs: [{ chan_id: '123', amt_msat: '1000000', state: 'SETTLED' }] }, { title: 'an invoice without HTLCs', htlcs: [] }].forEach((invoiceCase) => {
+    it('should keep the details of ' + invoiceCase.title + ' inside a block that scrolls when Advanced is open', () => {
+      const scrolled = openAdvanced(invoiceCase.htlcs);
+
+      expect(fixture.nativeElement.textContent).toContain('Private Routing Hints');
+      expect(getComputedStyle(scrolled).overflowY).toBe('auto');
+      expect(scrolled.clientHeight).toBeLessThanOrEqual(120);
+      expect(scrolled.scrollHeight).toBeGreaterThan(scrolled.clientHeight);
+    });
+  });
+
+  it('should move the details down with the scroll-down button, and back up when the HTLCs are closed', () => {
+    const scrolled = openAdvanced([{ chan_id: '123', amt_msat: '1000000', state: 'SETTLED' }]);
+
+    component.onScrollDown();
+    expect(scrolled.scrollTop).toBeGreaterThan(0);
+
+    component.onExpansionClosed();
+    expect(scrolled.scrollTop).toBe(0);
+  });
+
   afterEach(() => {
     TestBed.resetTestingModule();
   });

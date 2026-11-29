@@ -24,7 +24,7 @@ import { ApiCallStatusPayload } from '../../../shared/models/apiCallsPayload';
 export class InvoiceInformationComponent implements OnInit, OnDestroy {
 
   private scrollContainer: ElementRef;
-  @ViewChild('scrollContainer') set container(containerContent: ElementRef) {
+  @ViewChild('scrollContainer', { read: ElementRef }) set container(containerContent: ElementRef) {
     if (containerContent) {
       this.scrollContainer = containerContent;
     }

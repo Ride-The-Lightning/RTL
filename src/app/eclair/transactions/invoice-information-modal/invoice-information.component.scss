@@ -1,0 +1,7 @@
+// The dialog surface hides overflow (root.scss), so the details scroll in here when they do not
+// fit the window, as they may with Advanced open. The buttons are part of what scrolls, so the
+// limit leaves room for the header of the dialog only.
+.info-scroll-y {
+  overflow-y: auto;
+  max-height: calc(100vh - 90px);
+}

@@ -264,6 +264,16 @@ this release should add its entry under the appropriate section below.
   Covered by `test/backend/authenticate-2fa-setup.test.mjs` and the `TwoFactorAuthComponent`
   spec.
 
+- **The invoice dialog scrolls with Show Advanced open**
+  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD), fixes
+  [#1852](https://github.com/Ride-The-Lightning/RTL/issues/1852)). In the LND dialog, the
+  details of an invoice with HTLCs were held to a fixed height in a block that did not scroll,
+  so they ran under the buttons and the HTLC list could not be reached; without HTLCs the
+  dialog grew past a short window and its buttons were cut off, as they were in the Core
+  Lightning and Eclair dialogs. The details now scroll inside the dialog, which stays within
+  the window, and the scroll-down arrow of the LND dialog works again. Covered by the three
+  invoice information specs.
+
 ## Enhancements
 
 - **Fees are shown in Sats instead of mSats** ([#1823](https://github.com/Ride-The-Lightning/RTL/pull/1823),

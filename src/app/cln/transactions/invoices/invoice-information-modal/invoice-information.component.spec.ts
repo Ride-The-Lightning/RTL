@@ -52,6 +52,19 @@ describe('CLNInvoiceInformationComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  // The dialog surface hides what does not fit (root.scss), so the details have to scroll.
+  it('should keep the details inside a block that scrolls when Advanced is open', () => {
+    const showAdvanced: HTMLElement = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('button')).find((button) => button.textContent.trim() === 'Show Advanced');
+    showAdvanced.click();
+    fixture.detectChanges();
+    const details: HTMLElement = fixture.nativeElement.querySelector('mat-card-content');
+    details.style.maxHeight = '120px';
+
+    expect(getComputedStyle(details).overflowY).toBe('auto');
+    expect(details.clientHeight).toBeLessThanOrEqual(120);
+    expect(details.scrollHeight).toBeGreaterThan(details.clientHeight);
+  });
+
   afterEach(() => {
     TestBed.resetTestingModule();
   });

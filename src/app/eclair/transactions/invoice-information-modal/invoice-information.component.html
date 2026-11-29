@@ -11,7 +11,7 @@
       </div>
       <button tabindex="3" fxFlex="5" fxLayoutAlign="center center" class="btn-close-x p-0" mat-button (click)="onClose()">X</button>
     </mat-card-header>
-    <mat-card-content class="padding-gap-x-large" [ngClass]="{'xs-scroll-y': screenSize === screenSizeEnum.XS}">
+    <mat-card-content class="padding-gap-x-large" [ngClass]="screenSize === screenSizeEnum.XS ? 'xs-scroll-y' : 'info-scroll-y'">
       <div fxLayout="column">
         <div fxFlex="30" class="modal-qr-code-container padding-gap" [fxLayoutAlign]="invoice?.serialized && invoice?.serialized !== '' ? 'center start' : 'center center'" [ngClass]="{'display-none': screenSize !== screenSizeEnum.XS && screenSize !== screenSizeEnum.SM}">
           <qr-code *ngIf="invoice?.serialized && invoice?.serialized !== ''" errorCorrectionLevel="L" [value]="invoice?.serialized" [size]="qrWidth" />

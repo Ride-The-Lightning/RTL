@@ -1,0 +1,9 @@
+// The dialog surface hides overflow (root.scss), so the details scroll in here when they do not
+// fit the window: with Advanced open, and more so with a list of HTLCs. The row of buttons below
+// asks for the full height of the column, so the details keep their own height up to the limit
+// instead of giving way to it.
+.info-scroll-y {
+  overflow-y: auto;
+  max-height: 80vh;
+  flex-shrink: 0;
+}
