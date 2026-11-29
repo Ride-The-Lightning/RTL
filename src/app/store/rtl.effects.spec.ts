@@ -378,6 +378,9 @@ describe('RTL Root Effects', () => {
       actions = new ReplaySubject(1);
     });
 
+    // An overridden selector keeps its result for every store made after this one.
+    afterEach(() => { (mockStore as any).resetSelectors(); });
+
     it('should give a tab that was logged in already its token back, and set its node up', () => {
       const sessionService = TestBed.inject(SessionService);
       spyOn(sessionService, 'getItem').and.callFake((key: string) => (key === 'earlierToken' ? 'token-of-the-earlier-login' : null));
