@@ -110,9 +110,10 @@ Apply "Every PR" always, and the `server/` or `src/` section when the diff touch
   the dummy-data branch). The status is an integer: Express 5 throws on anything else, so an
   error path that may carry no `statusCode` supplies one.
 - **2FA parameters match on both sides.** A code is verified with the `totpAuthenticator`
-  clone of `otplib` (`window: 1`). `src/app/shared/services/totp.service.ts` reimplements
-  the same algorithm in the browser, so a parameter changed on one side is changed on the
-  other.
+  clone of `otplib` (`window: 1`), for a login and for the setup dialog alike.
+  `src/app/shared/services/totp.service.ts` builds the secret and the `otpauth://` URI the
+  authenticator app reads, so its `keyuri` parameters (SHA1, 6 digits, 30 second step) stay
+  in line with otplib's authenticator defaults.
 - **Server-side validation.** Input is checked in the controller even when the Angular form
   already validates it; the browser is not trusted.
 - **Backend fixes have a regression test** in `test/backend/`. A security fix also tests the
@@ -168,7 +169,8 @@ Apply "Every PR" always, and the `server/` or `src/` section when the diff touch
   import them, which would move them into the main bundle.
 - **No Node built-ins in `src/`.** `src/polyfills.ts` provides `Buffer` and `process` only.
   An import of `crypto`, `fs`, `path` or `stream` needs a polyfill and is refused; browser
-  crypto uses WebCrypto, as `totp.service.ts` does.
+  crypto uses WebCrypto. `crypto.subtle` exists only on `https://` pages and on `localhost`,
+  so a check that has to work wherever RTL is opened runs on the server (#1850).
 - **Frontend fixes have a spec** (`*.spec.ts`) beside the component, service or effect.
 
 ## Do not flag
