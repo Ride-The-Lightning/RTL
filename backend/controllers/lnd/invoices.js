@@ -145,3 +145,24 @@ export const addInvoice = (req, res, next) => {
         return res.status(err.statusCode).json({ message: err.message, error: err.error });
     });
 };
+export const cancelInvoice = (req, res, next) => {
+    logger.log({ selectedNode: req.session.selectedNode, level: 'INFO', fileName: 'Invoice', msg: 'Cancelling Invoice..' });
+    // Not the module-level options: another request reassigns that one.
+    const requestOptions = common.getOptions(req);
+    if (requestOptions.error) {
+        return res.status(requestOptions.statusCode).json({ message: requestOptions.message, error: requestOptions.error });
+    }
+    const paymentHash = (req.body && typeof req.body.paymentHash === 'string') ? req.body.paymentHash.trim().toLowerCase() : '';
+    if (!(/^[0-9a-f]{64}$/).test(paymentHash)) {
+        logger.log({ selectedNode: req.session.selectedNode, level: 'WARN', fileName: 'Invoice', msg: 'Invalid paymentHash in cancel invoice request' });
+        return res.status(400).json({ message: 'paymentHash must be 64 hexadecimal characters', error: 'Invalid request body' });
+    }
+    // LND takes the hash as base64, and answers a cancel with an empty object.
+    request.post({ ...requestOptions, url: req.session.selectedNode.settings.lnServerUrl + '/v2/invoices/cancel', body: { payment_hash: Buffer.from(paymentHash, 'hex').toString('base64') } }).then((body) => {
+        logger.log({ selectedNode: req.session.selectedNode, level: 'INFO', fileName: 'Invoice', msg: 'Invoice Cancelled', data: body });
+        res.status(200).json({ r_hash: paymentHash, state: 'CANCELED' });
+    }).catch((errRes) => {
+        const err = common.handleError(errRes, 'Invoices', 'Cancel Invoice Error', req.session.selectedNode);
+        return res.status(err.statusCode).json({ message: err.message, error: err.error });
+    });
+};

@@ -19,7 +19,7 @@ import { WebSocketClientService } from '../../shared/services/web-socket.service
 import { UI_MESSAGES } from '../../shared/services/consts-enums-functions';
 
 import { LNDEffects } from './lnd.effects';
-import { backupChannels, channelLookup, closeChannel, detachPeer, fetchGraphNode, getQueryRoutes, initWallet, invoiceLookup, paymentLookup, peerLookup, restoreChannels, saveNewPeer, sendPayment, verifyChannel } from './lnd.actions';
+import { backupChannels, cancelInvoice, channelLookup, closeChannel, detachPeer, fetchGraphNode, getQueryRoutes, initWallet, invoiceLookup, paymentLookup, peerLookup, restoreChannels, saveNewPeer, sendPayment, updateInvoice, verifyChannel } from './lnd.actions';
 import { allAPIsCallStatus } from './lnd.selector';
 import { initLNDState } from './lnd.state';
 
@@ -269,5 +269,63 @@ describe('LND Effects: saveNewPeer', () => {
     const peers = [{ pub_key: keyOne, alias: 'one' }, { pub_key: keyTwo, alias: 'two' }];
     expect(connect(keyNew.toUpperCase(), peers).emitted.payload.peer).toEqual({ pub_key: keyNew });
     expect(connect(keyNew, []).emitted.payload.peer).toEqual({ pub_key: keyNew });
+  });
+});
+
+describe('LND Effects: cancelInvoice', () => {
+  const invoice = { r_hash: 'ab'.repeat(32), payment_request: 'lnbcrt10u1test', value: '1000', memo: 'test', state: 'OPEN' };
+  let actions: ReplaySubject<any>;
+  let effects: LNDEffects;
+  let dispatchSpy: jasmine.Spy;
+  let httpTestingController: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [BrowserAnimationsModule, SharedModule, RouterTestingModule, HttpClientTestingModule],
+      providers: [
+        LNDEffects, CommonService, HttpClient, WebSocketClientService,
+        { provide: SessionService, useClass: mockSessionService },
+        { provide: LoggerService, useClass: mockLoggerService },
+        { provide: DataService, useClass: mockDataService },
+        provideMockStore({ initialState: mockRTLStoreState, selectors: [{ selector: allAPIsCallStatus, value: initLNDState.apisCallStatus }] }),
+        provideMockActions(() => actions)
+      ]
+    });
+    effects = TestBed.inject(LNDEffects);
+    dispatchSpy = spyOn(TestBed.inject(Store), 'dispatch');
+    httpTestingController = TestBed.inject(HttpTestingController);
+    actions = new ReplaySubject(1);
+    actions.next(cancelInvoice({ payload: { invoice: invoice } }));
+  });
+
+  it('should post the payment hash of the invoice and mark the invoice as cancelled', () => {
+    const emitted: any[] = [];
+    const sub = effects.cancelInvoice.subscribe((action) => emitted.push(action));
+    const req = httpTestingController.expectOne((request) => request.url.endsWith('/lnd/invoices/cancel'));
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ paymentHash: invoice.r_hash });
+    req.flush({ r_hash: invoice.r_hash, state: 'CANCELED' });
+
+    expect(emitted).toEqual([updateInvoice({ payload: { ...invoice, state: 'CANCELED' } })]);
+    expect(dispatchSpy.calls.allArgs().map(([action]) => action.payload)).toContain('Invoice Cancelled Successfully.');
+    sub.unsubscribe();
+  });
+
+  it('should leave the invoice as it is and say why when the node does not cancel it', () => {
+    const emitted: any[] = [];
+    const sub = effects.cancelInvoice.subscribe((action) => emitted.push(action));
+    const req = httpTestingController.expectOne((request) => request.url.endsWith('/lnd/invoices/cancel'));
+    req.flush({ message: 'Cancel Invoice Error', error: 'invoice already settled' }, { status: 500, statusText: 'Internal Server Error' });
+
+    expect(emitted.map((action) => action.type)).toEqual(['VOID']);
+    const alert = dispatchSpy.calls.allArgs().map(([action]) => action).find((action) => action.payload?.data?.alertTitle === 'Cancel Invoice Failed');
+    expect(alert).toBeDefined();
+    expect(alert.payload.data.message.message.trim()).toBe('Invoice Already Settled');
+    sub.unsubscribe();
+  });
+
+  afterEach(() => {
+    httpTestingController.verify();
+    TestBed.resetTestingModule();
   });
 });

@@ -99,6 +99,8 @@ export const setInvoices = createAction(LNDActions.SET_INVOICES_LND, props<{ pay
 
 export const updateInvoice = createAction(LNDActions.UPDATE_INVOICE_LND, props<{ payload: Invoice }>());
 
+export const cancelInvoice = createAction(LNDActions.CANCEL_INVOICE_LND, props<{ payload: { invoice: Invoice } }>());
+
 export const updatePayment = createAction(LNDActions.UPDATE_PAYMENT_LND, props<{ payload: Payment }>());
 
 export const fetchTransactions = createAction(LNDActions.FETCH_TRANSACTIONS_LND);

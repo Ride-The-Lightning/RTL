@@ -264,6 +264,16 @@ this release should add its entry under the appropriate section below.
   under a `Fees (mSats)` heading, which now says Sats. Channel policy values (base fee, fee
   rate, min/max HTLC) stay in mSats, the unit they are set in, and CSV downloads are unchanged.
 
+- **LND: an invoice can be cancelled from its information dialog** ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD),
+  closes [#1848](https://github.com/Ride-The-Lightning/RTL/issues/1848)). An invoice that was
+  no longer wanted stayed open until it expired, unless it was cancelled with `lncli` on the
+  node. The invoice information dialog now has a `Cancel Invoice` button next to the state of
+  the invoice, under `Show Advanced`, while the invoice is `OPEN` or `ACCEPTED`. It asks for
+  confirmation, and the invoice then shows as `CANCELED` in the dialog and in the table. The
+  new route `POST /api/lnd/invoices/cancel` takes the payment hash and calls LND's
+  `/v2/invoices/cancel`. Covered by `test/backend/lnd-cancel-invoice.test.mjs` and by specs
+  for the dialog and the effect.
+
 - **The startup log states the address RTL is listening on, and `host` is documented**
   ([#1824](https://github.com/Ride-The-Lightning/RTL/pull/1824),
   closes [#731](https://github.com/Ride-The-Lightning/RTL/issues/731)). With no `host` in

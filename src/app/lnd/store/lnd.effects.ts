@@ -15,7 +15,7 @@ import { SessionService } from '../../shared/services/session.service';
 import { GetInfo, Fees, BlockchainBalance, NetworkInfo, GraphNode, Transaction, SwitchReq, ListInvoices,
   PendingChannelsSummary, UTXO, ListPayments, SavePeer, SaveInvoice, SaveChannel, CloseChannel, FetchInvoices, FetchPayments,
   SendPayment, LightningNode, GetNewAddress, ChannelsTransaction, GetQueryRoutes, QueryRoutes, InitWallet, ChannelLookup,
-  SetRestoreChannelsList, Peer } from '../../shared/models/lndModels';
+  SetRestoreChannelsList, Peer, Invoice } from '../../shared/models/lndModels';
 import { InvoiceInformationComponent } from '../transactions/invoice-information-modal/invoice-information.component';
 import { ErrorMessageComponent } from '../../shared/components/data-modal/error-message/error-message.component';
 import { API_URL, API_END_POINTS, RTLActions, LNDActions, AlertTypeEnum, APICallStatusEnum, FEE_LIMIT_TYPES, PAGE_SIZE, UI_MESSAGES, LNDWSEventTypeEnum, LND_DEFAULT_PAGE_SETTINGS, SortOrderEnum, getNoRouteMessage, msatToSat } from '../../shared/services/consts-enums-functions';
@@ -223,6 +223,26 @@ export class LNDEffects implements OnDestroy {
         }),
         catchError((err: any) => {
           this.handleErrorWithAlert('DetachPeer', UI_MESSAGES.DISCONNECT_PEER, 'Unable to Detach Peer. Try again later.', this.CHILD_API_URL + API_END_POINTS.PEERS_API + '/' + action.payload.pubkey, err);
+          return of({ type: RTLActions.VOID });
+        })
+      );
+    }))
+  );
+
+  cancelInvoice = createEffect(() => this.actions.pipe(
+    ofType(LNDActions.CANCEL_INVOICE_LND),
+    mergeMap((action: { type: string, payload: { invoice: Invoice } }) => {
+      this.store.dispatch(openSpinner({ payload: UI_MESSAGES.CANCEL_INVOICE }));
+      return this.httpClient.post(this.CHILD_API_URL + API_END_POINTS.INVOICES_API + '/cancel', { paymentHash: action.payload.invoice.r_hash }).pipe(
+        map((postRes: any) => {
+          this.logger.info(postRes);
+          this.store.dispatch(closeSpinner({ payload: UI_MESSAGES.CANCEL_INVOICE }));
+          this.store.dispatch(openSnackBar({ payload: 'Invoice Cancelled Successfully.' }));
+          // A cancel changes the state of the invoice and nothing else the list shows.
+          return updateInvoice({ payload: { ...action.payload.invoice, state: 'CANCELED' } });
+        }),
+        catchError((err: any) => {
+          this.handleErrorWithAlert('CancelInvoice', UI_MESSAGES.CANCEL_INVOICE, 'Cancel Invoice Failed', this.CHILD_API_URL + API_END_POINTS.INVOICES_API + '/cancel', err);
           return of({ type: RTLActions.VOID });
         })
       );
