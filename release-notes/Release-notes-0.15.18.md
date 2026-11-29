@@ -265,7 +265,7 @@ this release should add its entry under the appropriate section below.
   spec.
 
 - **The invoice dialog scrolls with Show Advanced open**
-  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD), fixes
+  ([#1853](https://github.com/Ride-The-Lightning/RTL/pull/1853), fixes
   [#1852](https://github.com/Ride-The-Lightning/RTL/issues/1852)). In the LND dialog, the
   details of an invoice with HTLCs were held to a fixed height in a block that did not scroll,
   so they ran under the buttons and the HTLC list could not be reached; without HTLCs the
