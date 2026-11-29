@@ -107,6 +107,15 @@ describe('TwoFactorAuthComponent: verifying the code while enabling 2FA', () => 
     expect(component.flgValidated).toBeFalse();
   });
 
+  it('should log out, as other requests do, when the session has ended by the time the code is sent', () => {
+    verify('123456').flush({ message: 'Authentication Error', error: 'Authentication Failed! Please Login First!' }, { status: 401, statusText: 'Unauthorized' });
+
+    const types = dispatchSpy.calls.allArgs().map(([action]) => action.type);
+    expect(types).toContain(RTLActions.CLOSE_ALL_DIALOGS);
+    expect(types).toContain(RTLActions.LOGOUT);
+    expect(settingsSaves().length).toBe(0);
+  });
+
   it('should send a code once while the answer is due, and again after it', () => {
     const first = verify('123456');
     component.onVerifyToken();
