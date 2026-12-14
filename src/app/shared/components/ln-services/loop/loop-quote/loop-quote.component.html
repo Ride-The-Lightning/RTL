@@ -34,8 +34,8 @@
         <span class="foreground-secondary-text">{{quote?.prepay_amt_sat | number}}</span>
       </div>
     </div>
-    <mat-divider class="w-100 my-1" />
-    <div fxLayout="row">
+    <mat-divider *ngIf="quote?.prepay_amt_sat" class="w-100 my-1" />
+    <div *ngIf="quote?.prepay_amt_sat" fxLayout="row">
       <div fxFlex="50">
         <h4 fxLayoutAlign="start center" class="font-bold-500">
           Max Off-chain Swap Routing Fee (Sats)

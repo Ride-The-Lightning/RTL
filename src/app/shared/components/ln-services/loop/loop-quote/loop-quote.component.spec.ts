@@ -51,6 +51,29 @@ describe('LoopQuoteComponent', () => {
     });
   });
 
+  describe('Off-chain routing fee limits', () => {
+    const headingsFor = (quote: any) => {
+      component.showPanel = false;
+      component.quote = quote;
+      fixture.detectChanges();
+      return Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('h4')).map((h4) => h4.textContent || '');
+    };
+    const has = (headings: string[], caption: string) => headings.some((heading) => heading.includes(caption));
+
+    it('should be shown for a Loop Out quote, which carries a prepay amount', () => {
+      const headings = headingsFor({ amount: 500000, swap_fee_sat: '600', htlc_sweep_fee_sat: '3793', prepay_amt_sat: '30000' });
+      expect(has(headings, 'Max Off-chain Swap Routing Fee')).toBeTrue();
+      expect(has(headings, 'Max Off-chain Prepay Routing Fee')).toBeTrue();
+    });
+
+    it('should not be shown for a Loop In quote, which pays nothing off-chain', () => {
+      const headings = headingsFor({ amount: 500000, swap_fee_sat: '600', htlc_publish_fee_sat: '3793' });
+      expect(has(headings, 'Swap Fee')).toBeTrue();
+      expect(has(headings, 'Max Off-chain Swap Routing Fee')).toBeFalse();
+      expect(has(headings, 'Max Off-chain Prepay Routing Fee')).toBeFalse();
+    });
+  });
+
   afterEach(() => {
     TestBed.resetTestingModule();
   });

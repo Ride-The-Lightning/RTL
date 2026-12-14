@@ -13,4 +13,5 @@ this release should add its entry under the appropriate section below.
   limit was too low for nodes without a cheap route to the Loop server, and the swap failed.
   The limit is now 10 Sats plus the "Max Routing Fee %" of the prepay amount in the quote
   (2% by default, the same as Loop's own client: 610 Sats for a prepay of 30,000), and the
-  quote step shows that value before the swap is started.
+  quote step shows that value before the swap is started. A Loop In quote no longer shows the
+  two off-chain routing fee limits, which apply to a Loop Out only.
