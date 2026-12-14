@@ -1405,6 +1405,15 @@ export function getFeeLimitSat(selFeeLimitTypeID: string, feeLimit: number | nul
   return ((amount || 0) <= DEFAULT_FEE_LIMIT_FULL_AMOUNT_SATS) ? Math.ceil(amount || 0) : Math.ceil(((amount || 0) * DEFAULT_FEE_LIMIT_PERCENT) / 100);
 }
 
+// The most a Loop Out may pay to route its prepayment: a base of 10 Sats plus a percentage of the
+// prepay amount the server quoted, which is how Loop's own client sets the limit (at its default of 2%).
+export const LOOP_ROUTING_FEE_BASE_SATS = 10;
+export const DEFAULT_LOOP_ROUTING_FEE_PERCENT = 2;
+
+export function getLoopOutPrepayRoutingFee(prepayAmtSat: number | string | null | undefined, routingFeePercent?: number | null) {
+  return LOOP_ROUTING_FEE_BASE_SATS + Math.floor((+(prepayAmtSat || 0) * (routingFeePercent || DEFAULT_LOOP_ROUTING_FEE_PERCENT)) / 100);
+}
+
 // LND reports 'No Route' both when every route costs more than the fee limit and when no route has
 // enough liquidity. Say that the limit stopped the payment, what the cheapest route would cost when
 // the server could find out, and how to raise the limit if the operator accepts that fee.

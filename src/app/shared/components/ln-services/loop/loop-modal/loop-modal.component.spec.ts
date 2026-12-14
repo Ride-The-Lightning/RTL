@@ -2,6 +2,7 @@ import { waitForAsync, ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { StoreModule } from '@ngrx/store';
+import { of } from 'rxjs';
 
 import { RootReducer } from '../../../../../store/rtl.reducers';
 import { LNDReducer } from '../../../../../lnd/store/lnd.reducers';
@@ -50,6 +51,31 @@ describe('LoopModalComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  describe('Loop Out prepay routing fee limit', () => {
+    const loopOutWith = (prepayAmtSat: string, routingFeePercent: number) => {
+      const loopOutSpy = spyOn(TestBed.inject(LoopService), 'loopOut').and.returnValue(<any>of({}));
+      component.quote = { amount: 500000, swap_fee_sat: '1250', htlc_sweep_fee_sat: '7000', prepay_amt_sat: prepayAmtSat };
+      component.inputFormGroup.patchValue({ amount: 500000, sweepConfTarget: 6, routingFeePercent: routingFeePercent });
+      component.onLoop();
+      expect(loopOutSpy).toHaveBeenCalledTimes(1);
+      const [, , , , , prepayRoutingFee, prepayAmt] = loopOutSpy.calls.mostRecent().args;
+      expect(prepayAmt).toBe(+prepayAmtSat);
+      return prepayRoutingFee;
+    };
+
+    it('should be 10 Sats plus the routing fee percentage of the quoted prepay amount', () => {
+      expect(loopOutWith('30000', 2)).toBe(610);
+    });
+
+    it('should follow a different quoted prepay amount', () => {
+      expect(loopOutWith('1337', 2)).toBe(36);
+    });
+
+    it('should follow the routing fee percentage entered on the form', () => {
+      expect(loopOutWith('30000', 5)).toBe(1510);
+    });
   });
 
   afterEach(() => {
