@@ -6,7 +6,7 @@ this release should add its entry under the appropriate section below.
 ## Bug Fixes
 
 - **Loop Out: the prepay routing fee limit follows the quoted prepay amount**
-  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD),
+  ([#1858](https://github.com/Ride-The-Lightning/RTL/pull/1858),
   fixes [#1857](https://github.com/Ride-The-Lightning/RTL/issues/1857)). RTL sent a fixed
   limit of 36 Sats for routing the prepayment of a Loop Out, a value that matched the prepay
   amount Loop servers quoted when Loop was first integrated. With today's larger prepay the
