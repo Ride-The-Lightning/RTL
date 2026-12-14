@@ -10,7 +10,7 @@ import { Store } from '@ngrx/store';
 import { faInfoCircle } from '@fortawesome/free-solid-svg-icons';
 
 import { opacityAnimation } from '../../../../animation/opacity-animation';
-import { ScreenSizeEnum, LoopTypeEnum } from '../../../../services/consts-enums-functions';
+import { ScreenSizeEnum, LoopTypeEnum, getLoopOutPrepayRoutingFee } from '../../../../services/consts-enums-functions';
 import { LoopQuote, LoopStatus } from '../../../../models/loopModels';
 import { LoopAlert } from '../../../../models/alertData';
 import { LoopService } from '../../../../services/loop.service';
@@ -44,7 +44,6 @@ export class LoopModalComponent implements OnInit, OnDestroy {
   public inputFormLabel = 'Amount to loop out';
   public quoteFormLabel = 'Confirm Quote';
   public addressFormLabel = 'Withdrawal Address';
-  public prepayRoutingFee = 36;
   public flgShowInfo = false;
   public stepNumber = 1;
   public screenSize = '';
@@ -157,11 +156,12 @@ export class LoopModalComponent implements OnInit, OnDestroy {
         });
     } else {
       const swapRoutingFee = Math.ceil(this.inputFormGroup.controls.amount.value * (this.inputFormGroup.controls.routingFeePercent.value / 100));
+      const prepayRoutingFee = getLoopOutPrepayRoutingFee(this.quote.prepay_amt_sat, this.inputFormGroup.controls.routingFeePercent.value);
       const destAddress = this.addressFormGroup.controls.addressType.value === 'external' ? this.addressFormGroup.controls.address.value : '';
       const swapPublicationDeadline = this.inputFormGroup.controls.fast.value ? 0 : new Date().getTime() + (30 * 60000);
       this.loopService.loopOut(
         this.inputFormGroup.controls.amount.value, (this.channel && this.channel.chan_id ? this.channel.chan_id : ''),
-        this.inputFormGroup.controls.sweepConfTarget.value, swapRoutingFee, +(this.quote.htlc_sweep_fee_sat || 0), this.prepayRoutingFee,
+        this.inputFormGroup.controls.sweepConfTarget.value, swapRoutingFee, +(this.quote.htlc_sweep_fee_sat || 0), prepayRoutingFee,
         +(this.quote.prepay_amt_sat || 0), +(this.quote.swap_fee_sat || 0), swapPublicationDeadline, destAddress).pipe(takeUntil(this.unSubs[1])).
         subscribe({
           next: (loopStatus: any) => {

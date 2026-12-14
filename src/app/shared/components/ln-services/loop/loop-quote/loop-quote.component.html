@@ -48,7 +48,7 @@
           Max Off-chain Prepay Routing Fee (Sats)
           <mat-icon matTooltip="Maximum off-chain fee that may be paid for routing the pre-payment amount to the server" matTooltipPosition="before" class="info-icon info-icon-text">info_outline</mat-icon>
         </h4>
-        <span class="foreground-secondary-text">36</span>
+        <span class="foreground-secondary-text">{{prepayRoutingFee | number}}</span>
       </div>
     </div>
     <mat-divider *ngIf="quote?.swap_payment_dest !== ''" class="w-100 my-1" />

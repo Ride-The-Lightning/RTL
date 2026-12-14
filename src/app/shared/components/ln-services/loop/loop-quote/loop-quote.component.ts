@@ -1,5 +1,6 @@
 import { Component, OnInit, Input } from '@angular/core';
 import { LoopQuote } from '../../../../models/loopModels';
+import { getLoopOutPrepayRoutingFee } from '../../../../services/consts-enums-functions';
 
 @Component({
   standalone: false,
@@ -16,6 +17,10 @@ export class LoopQuoteComponent implements OnInit {
   public flgShowPanel = false;
 
   constructor() { }
+
+  get prepayRoutingFee() {
+    return getLoopOutPrepayRoutingFee(this.quote?.prepay_amt_sat, this.quote?.off_chain_swap_routing_fee_percentage);
+  }
 
   ngOnInit() {
     setTimeout(() => {
