@@ -365,6 +365,7 @@ export interface Invoice {
   payment_addr?: string;
   is_amp?: boolean;
   amp_invoice_state?: any;
+  preimage_released?: boolean;
 }
 
 export interface ListInvoices {

@@ -92,7 +92,35 @@ const call = (options, method) => {
     const config = buildConfig(options, method);
     return axios.request(config).then((response) => response.data).catch((err) => Promise.reject(toRequestPromiseError(err, config)));
 };
+// The body of a failed streamed call arrives as a stream too; read it so the error carries the
+// node's message, as it does for a buffered call.
+const readBody = (stream) => new Promise((resolve) => {
+    let body = '';
+    stream.on('data', (chunk) => { body += chunk; });
+    stream.on('error', () => resolve(body));
+    stream.on('end', () => {
+        try {
+            resolve(JSON.parse(body));
+        }
+        catch (err) {
+            resolve(body);
+        }
+    });
+});
+// Resolves with the response body as a readable stream as soon as the headers arrive, for a long
+// poll whose updates are read while it is still open. Rejects like every other call.
+const stream = (options) => {
+    const config = { ...buildConfig(options, 'GET'), responseType: 'stream' };
+    delete config.transformResponse;
+    return axios.request(config).then((response) => response.data).catch((err) => {
+        if (err.response && err.response.data && typeof err.response.data.on === 'function') {
+            return readBody(err.response.data).then((data) => Promise.reject(toRequestPromiseError({ response: { status: err.response.status, data: data } }, config)));
+        }
+        return Promise.reject(toRequestPromiseError(err, config));
+    });
+};
 const request = (options) => call(options);
+request.stream = (options) => stream(options);
 request.get = (options) => call(options, 'GET');
 request.post = (options) => call(options, 'POST');
 request.put = (options) => call(options, 'PUT');

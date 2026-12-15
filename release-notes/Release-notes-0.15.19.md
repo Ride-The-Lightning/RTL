@@ -15,3 +15,14 @@ this release should add its entry under the appropriate section below.
   (2% by default, the same as Loop's own client: 610 Sats for a prepay of 30,000), and the
   quote step shows that value before the swap is started. A Loop In quote no longer shows the
   two off-chain routing fee limits, which apply to a Loop Out only.
+- **LND: an invoice is marked paid when the node reports states between open and settled**
+  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD),
+  fixes [#1856](https://github.com/Ride-The-Lightning/RTL/issues/1856)). RTL waited for an
+  invoice's subscription to finish and then took the second update in it as the result. That
+  is the settle only when nothing comes in between: an LND that reports `PENDING_SETTLE`
+  before `SETTLED` (lnd master, after v0.21) left the invoice without a status and without the
+  "paid" notice until the list was refreshed, and a hold invoice was shown as accepted only
+  once it had settled. Each update is now sent to the browser as it arrives, RTL also follows
+  the pending invoices it finds in the `ACCEPTED` and `PENDING_SETTLE` states after a restart,
+  and the invoice table, the invoice information and the invoice lookup show the new
+  `PENDING_SETTLE` state and the HTLC states `PENDING_SETTLE` and `FAILED`.
