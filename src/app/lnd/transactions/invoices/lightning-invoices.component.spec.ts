@@ -75,6 +75,19 @@ describe('LightningInvoicesComponent: cancelling an invoice', () => {
     });
   });
 
+  // LND reports PENDING_SETTLE while a paid invoice's HTLCs are still being collected.
+  it('should show a status for an invoice that is PENDING_SETTLE', () => {
+    TestBed.inject(Store).dispatch(setInvoices({ payload: { invoices: [{ ...invoice, state: 'PENDING_SETTLE' }], total_invoices: 1 } }));
+    fixture.detectChanges();
+    const dot: HTMLElement = fixture.nativeElement.querySelector('tr.mat-mdc-row td.mat-column-state .dot');
+    expect(dot).not.toBeNull();
+    expect(dot.classList).toContain('yellow');
+  });
+
+  it('should not offer to cancel an invoice that is PENDING_SETTLE', () => {
+    expect(rowActionsFor('PENDING_SETTLE')).toEqual(['View Info', 'Refresh']);
+  });
+
   it('should ask before it cancels the invoice, naming the invoice', () => {
     dispatchSpy = spyOn(TestBed.inject(Store), 'dispatch');
     component.onCancelInvoice(invoice);

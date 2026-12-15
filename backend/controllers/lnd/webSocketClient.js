@@ -43,7 +43,9 @@ export class LNDWebSocketClient {
                 this.logger.log({ selectedNode: selectedNode, level: 'INFO', fileName: 'WebSocketClient', msg: 'Unpaid Invoices Received', data: body });
                 if (body.invoices && body.invoices.length > 0) {
                     body.invoices.forEach((invoice) => {
-                        if (invoice.state === 'OPEN') {
+                        // Anything not yet final has updates to come: an OPEN invoice, a held one (ACCEPTED)
+                        // and one whose payment is still being collected (PENDING_SETTLE).
+                        if (invoice.state !== 'SETTLED' && invoice.state !== 'CANCELED') {
                             this.subscribeToInvoice(options, selectedNode, invoice.r_hash);
                         }
                     });
@@ -102,21 +104,86 @@ export class LNDWebSocketClient {
             // Copy the options: the caller may pass the session-cached object, and the
             // long poll needs an unbounded timeout without leaking it to other calls.
             options = { ...options, url: url + '/v2/invoices/subscribe/' + rHash, timeout: 0, signal: subscription.controller.signal };
-            request(options).then((msg) => {
-                ended();
-                this.logger.log({ selectedNode: selectedNode, level: 'INFO', fileName: 'WebSocketClient', msg: 'Invoice Information Received for ' + rHash });
-                if (typeof msg === 'string') {
-                    const results = msg.split('\n');
-                    msg = (results.length && results.length > 1) ? JSON.parse(results[1]) : JSON.parse(msg);
+            // The node sends one line per state the invoice goes through and closes the stream after a
+            // final one (SETTLED or CANCELED). Which states come in between depends on the invoice type
+            // and the LND version, so each update is sent on as it arrives instead of picking one out of
+            // the finished response.
+            request.stream(options).then((stream) => new Promise((resolve, reject) => {
+                let buffered = '';
+                // The stream opens with the invoice as it is now. For an invoice still OPEN the browser
+                // already has that, so it is only sent if the stream ends without anything newer.
+                let heldOpenUpdate = null;
+                const send = (msgStr) => {
+                    this.logger.log({ selectedNode: selectedNode, level: 'INFO', fileName: 'WebSocketClient', msg: 'Invoice Info Received', data: msgStr });
+                    this.wsServer.sendEventsToAllLNClients(msgStr, selectedNode);
+                };
+                let hasFailed = false;
+                const failed = (err) => {
+                    hasFailed = true;
+                    stream.destroy();
+                    reject(err);
+                };
+                const readUpdate = (line) => {
+                    if (line.trim() === '') {
+                        return;
+                    }
+                    const msg = JSON.parse(line);
+                    if (!msg.result) {
+                        failed({ message: msg.error?.message || 'Unexpected invoice update', error: msg.error || msg });
+                        return;
+                    }
+                    this.logger.log({ selectedNode: selectedNode, level: 'INFO', fileName: 'WebSocketClient', msg: 'Invoice Information Received for ' + rHash });
                     msg.result.r_preimage = msg.result.r_preimage ? Buffer.from(msg.result.r_preimage, 'base64').toString('hex') : '';
                     msg.result.r_hash = msg.result.r_hash ? Buffer.from(msg.result.r_hash, 'base64').toString('hex') : '';
                     msg.result.description_hash = msg.result.description_hash ? Buffer.from(msg.result.description_hash, 'base64').toString('hex') : null;
-                }
-                msg['type'] = 'invoice';
-                msg['source'] = 'LND';
-                const msgStr = JSON.stringify(msg);
-                this.logger.log({ selectedNode: selectedNode, level: 'INFO', fileName: 'WebSocketClient', msg: 'Invoice Info Received', data: msgStr });
-                this.wsServer.sendEventsToAllLNClients(msgStr, selectedNode);
+                    msg['type'] = 'invoice';
+                    msg['source'] = 'LND';
+                    const msgStr = JSON.stringify(msg);
+                    if (msg.result.state === 'OPEN') {
+                        heldOpenUpdate = msgStr;
+                    }
+                    else {
+                        heldOpenUpdate = null;
+                        send(msgStr);
+                    }
+                };
+                stream.setEncoding('utf8');
+                stream.on('data', (chunk) => {
+                    if (hasFailed) {
+                        return;
+                    }
+                    const lines = (buffered + chunk).split('\n');
+                    buffered = lines.pop();
+                    try {
+                        lines.forEach((line) => { if (!hasFailed) {
+                            readUpdate(line);
+                        } });
+                    }
+                    catch (err) {
+                        failed(err);
+                    }
+                });
+                stream.on('end', () => {
+                    if (hasFailed) {
+                        return;
+                    }
+                    try {
+                        readUpdate(buffered);
+                        if (hasFailed) {
+                            return;
+                        }
+                        if (heldOpenUpdate) {
+                            send(heldOpenUpdate);
+                        }
+                        resolve();
+                    }
+                    catch (err) {
+                        failed(err);
+                    }
+                });
+                stream.on('error', reject);
+            })).then(() => {
+                ended();
             }).catch((errRes) => {
                 ended();
                 // Aborted on purpose (replaced, or dropped as no longer pending): not an error to report.
