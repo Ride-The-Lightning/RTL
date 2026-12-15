@@ -16,7 +16,7 @@ this release should add its entry under the appropriate section below.
   quote step shows that value before the swap is started. A Loop In quote no longer shows the
   two off-chain routing fee limits, which apply to a Loop Out only.
 - **LND: an invoice is marked paid when the node reports states between open and settled**
-  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD),
+  ([#1859](https://github.com/Ride-The-Lightning/RTL/pull/1859),
   fixes [#1856](https://github.com/Ride-The-Lightning/RTL/issues/1856)). RTL waited for an
   invoice's subscription to finish and then took the second update in it as the result. That
   is the settle only when nothing comes in between: an LND that reports `PENDING_SETTLE`
