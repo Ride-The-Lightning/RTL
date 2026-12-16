@@ -87,6 +87,7 @@ const call = (options, method?: string) => {
 // node's message, as it does for a buffered call.
 const readBody = (stream) => new Promise((resolve) => {
   let body = '';
+  stream.setEncoding('utf8');
   stream.on('data', (chunk) => { body += chunk; });
   stream.on('error', () => resolve(body));
   stream.on('end', () => {
