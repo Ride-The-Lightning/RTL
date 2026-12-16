@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import test, { after, afterEach, beforeEach } from 'node:test';
+import test, { after, afterEach, beforeEach, mock } from 'node:test';
 
 import { getInfo } from '../../backend/controllers/lnd/getInfo.js';
 import { Common } from '../../backend/utils/common.js';
@@ -33,8 +33,8 @@ const PREIMAGE = Buffer.alloc(32, 9);
 const update = (state, extra = {}) => JSON.stringify({ result: { r_hash: HASH.toString('base64'), r_preimage: PREIMAGE.toString('base64'), payment_request: 'lnbcrt1', state, settled: state === 'SETTLED', ...extra } }) + '\n';
 
 // A fake LND with one pending invoice, in the given state, whose subscription stream the test
-// writes to.
-const startFakeLnd = async (listedState = 'OPEN') => {
+// writes to. With another status code the subscribe call fails, and the test writes its body.
+const startFakeLnd = async (listedState = 'OPEN', subscribeStatus = 200) => {
   const subscribes = [];
   const server = createServer((req, res) => {
     req.on('data', () => { });
@@ -43,6 +43,7 @@ const startFakeLnd = async (listedState = 'OPEN') => {
       res.setHeader('Content-Type', 'application/json');
       if (path.startsWith('/v2/invoices/subscribe/')) {
         subscribes.push(res);
+        res.statusCode = subscribeStatus;
         res.flushHeaders();
       } else if (path === '/v1/getinfo') {
         res.end(JSON.stringify({ version: '0.21.0-beta', alias: 'lnd' }));
@@ -88,8 +89,8 @@ const invoke = (handler, req) => new Promise((resolve, reject) => {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
 
 // Subscribes to the fake node's invoice and returns its stream and what the browser was sent.
-const subscribe = async (index, listedState) => {
-  const lnd = await startFakeLnd(listedState);
+const subscribe = async (index, listedState, subscribeStatus) => {
+  const lnd = await startFakeLnd(listedState, subscribeStatus);
   const sent = [];
   WSServer.webSocketServer = { clients: new Set([{ isAuthenticated: true, clientNodeIndex: index, send: (m) => sent.push(JSON.parse(m)) }]) };
   try {
@@ -170,6 +171,48 @@ test('an error the node sends on the stream reaches the browser as an error', { 
     assert.equal(typeof sent[0].error, 'string', JSON.stringify(sent[0]));
     assert.match(sent[0].error, /invoice registry shutting down/);
   } finally { await lnd.close(); }
+});
+
+// The body of a failed call is read from the stream too. It may arrive in pieces, and a piece
+// may end in the middle of a character.
+test('the message of a failed subscribe call reaches the browser intact', { timeout: 10000 }, async () => {
+  const { lnd, sent, stream } = await subscribe(38, 'OPEN', 500);
+  try {
+    const body = Buffer.from(JSON.stringify({ code: 2, message: 'caf\u00e9 closed' }));
+    const middleOfCharacter = body.indexOf(0xc3) + 1;
+    stream.write(body.subarray(0, middleOfCharacter));
+    await settle();
+    stream.end(body.subarray(middleOfCharacter));
+    await settle();
+    assert.equal(sent.length, 1, JSON.stringify(sent));
+    assert.match(sent[0].error, /^caf\u00e9 closed /);
+  } finally { await lnd.close(); }
+});
+
+// A subscription past the age limit is replaced on the next getinfo. Its stream ends because RTL
+// closed it, so there is neither an error nor an invoice update to report.
+test('replacing a subscription that has already sent OPEN tells the browser nothing', { timeout: 10000 }, async () => {
+  mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const { lnd, sent, stream, states } = await subscribe(39);
+  try {
+    let closed = false;
+    stream.on('close', () => { closed = true; });
+    stream.write(update('OPEN'));
+    await settle();
+    mock.timers.tick(11 * 60 * 1000);
+    await invoke(getInfo, { session: { selectedNode: makeNode(39, lnd.url) } });
+    await settle();
+    assert.equal(lnd.subscribes.length, 2, 'the subscription was not replaced');
+    assert.equal(closed, true, 'the old stream was left open');
+    assert.deepEqual(sent, [], 'replacing a stream was reported to the browser');
+    // The new subscription is the one that counts from here on.
+    lnd.subscribes[1].end(update('SETTLED'));
+    await settle();
+    assert.deepEqual(states(), ['SETTLED']);
+  } finally {
+    mock.timers.reset();
+    await lnd.close();
+  }
 });
 
 // After a restart RTL learns of unfinished invoices from the node's pending list. One that is
