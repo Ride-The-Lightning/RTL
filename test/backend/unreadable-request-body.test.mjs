@@ -114,15 +114,24 @@ const post = (body, contentType = 'application/json') => fetch(base + '/rtl/api/
   body
 });
 
+// Each unreadable body makes the server write one log line. They are counted so that the log
+// test can wait until every one of them has arrived, whichever test sent it.
+let unreadableBodiesSent = 0;
+const postUnreadable = (body) => {
+  unreadableBodiesSent++;
+  return post(body);
+};
+const LOG_LINE = /ERROR: App => Invalid Request: The request body is not valid JSON\./g;
+
 test('a body that is not valid JSON gets a 400 in the usual error shape', async () => {
-  const res = await post('{"authenticateWith": "PASSWORD", "authenticationValue": [1, 2');
+  const res = await postUnreadable('{"authenticateWith": "PASSWORD", "authenticationValue": [1, 2');
   assert.equal(res.status, 400);
   assert.match(res.headers.get('content-type'), /^application\/json/);
   assert.deepEqual(await res.json(), { message: 'Invalid Request', error: 'The request body is not valid JSON.' });
 });
 
 test('the 400 for an unreadable body does not carry the body', async () => {
-  const res = await post('{"' + MARKER + '": [1, 2');
+  const res = await postUnreadable('{"' + MARKER + '": [1, 2');
   assert.equal(res.status, 400);
   const text = await res.text();
   assert.ok(!text.includes(MARKER), 'the response repeats the request body: ' + text);
@@ -139,14 +148,14 @@ test('the log line for an unreadable body does not quote the body', async () => 
   // The parser's own message quotes the characters around an unexpected token
   // (Unexpected token 'z', ..."onValue": zqxjkvwpyh"... is not valid JSON), so this body puts
   // a recognisable run of characters there.
-  const before = childOutput.length;
-  const res = await post('{"authenticationValue": zqxjkvwpyh-0123456789}');
+  const res = await postUnreadable('{"authenticationValue": zqxjkvwpyh-0123456789}');
   assert.equal(res.status, 400);
-  let logged = '';
-  for (let i = 0; i < 100 && !(/ERROR: App => /).test(logged); i++) {
+  // The log arrives on a pipe, separately from the response, so wait for it: one line of the
+  // fixed text per unreadable body sent so far, this one's included.
+  const logLines = () => (childOutput.match(LOG_LINE) || []).length;
+  for (let i = 0; i < 100 && logLines() < unreadableBodiesSent; i++) {
     await new Promise((resolve) => setTimeout(resolve, 50));
-    logged = childOutput.slice(before);
   }
-  assert.match(logged, /ERROR: App => /, 'no log line was written for the refused body');
-  assert.ok(!logged.includes('zqxj'), 'the log line quotes the request body: ' + logged);
+  assert.equal(logLines(), unreadableBodiesSent, 'expected one fixed log line per unreadable body. Output: ' + childOutput);
+  assert.ok(!childOutput.includes('zqxj'), 'the log quotes the request body: ' + childOutput);
 });
