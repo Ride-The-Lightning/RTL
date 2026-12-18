@@ -27,7 +27,7 @@ this release should add its entry under the appropriate section below.
   and the invoice table, the invoice information and the invoice lookup show the new
   `PENDING_SETTLE` state and the HTLC states `PENDING_SETTLE` and `FAILED`.
 - **A request body that is not valid JSON gets RTL's usual error response**
-  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)). The body parser refuses such a
+  ([#1860](https://github.com/Ride-The-Lightning/RTL/pull/1860)). The body parser refuses such a
   body before any route runs, and the application's error handler answered by serialising the
   parser's error object, which is not the `{ message, error }` shape every other API error
   has and includes the body as it was received. The answer is now a 400 with
@@ -36,7 +36,7 @@ this release should add its entry under the appropriate section below.
 
 ## Dependencies
 
-- **Node.js 26 is supported from 26.15.1** ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)).
+- **Node.js 26 is supported from 26.15.1** ([#1860](https://github.com/Ride-The-Lightning/RTL/pull/1860)).
   Node.js 26.15.1 fixes a critical issue in `JSON.parse()`
   ([Node.js advisory](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability)),
   which RTL uses for every request body. Node.js 22 and 24 are not affected, so the Docker
