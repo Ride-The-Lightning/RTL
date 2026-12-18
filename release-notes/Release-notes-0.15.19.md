@@ -26,3 +26,22 @@ this release should add its entry under the appropriate section below.
   the pending invoices it finds in the `ACCEPTED` and `PENDING_SETTLE` states after a restart,
   and the invoice table, the invoice information and the invoice lookup show the new
   `PENDING_SETTLE` state and the HTLC states `PENDING_SETTLE` and `FAILED`.
+- **A request body that is not valid JSON gets RTL's usual error response**
+  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)). The body parser refuses such a
+  body before any route runs, and the application's error handler answered by serialising the
+  parser's error object, which is not the `{ message, error }` shape every other API error
+  has and includes the body as it was received. The answer is now a 400 with
+  `{ "message": "Invalid Request", "error": "The request body is not valid JSON." }`, and the
+  log line no longer contains the body. Covered by `test/backend/unreadable-request-body.test.mjs`.
+
+## Dependencies
+
+- **Node.js 26 is supported from 26.15.1** ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)).
+  Node.js 26.15.1 fixes a critical issue in `JSON.parse()`
+  ([Node.js advisory](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability)),
+  which RTL uses for every request body. Node.js 22 and 24 are not affected, so the Docker
+  image (Node.js 24, and 22 on 32-bit ARM) needs no change. **If you run RTL from source on
+  Node.js 26, upgrade Node.js to 26.15.1 or later and restart RTL.** `engines.node`, the README
+  and `CONTRIBUTING.md` now read 22.23.5 or later on the 22 line, 24.22.3 or later on the 24
+  line, or 26.15.1 or later; the odd-numbered lines (23, 25), which Node.js no longer
+  maintains, are outside the range.
