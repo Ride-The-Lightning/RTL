@@ -15,7 +15,7 @@
       runs-on: ubuntu-latest
       timeout-minutes: 20
       steps:
-        - uses: Ride-The-Lightning/rtlreviewbot-action@d364ae886fe4ea3ebc78b6b9376c7e35ee93e23c # v0.16.0
+        - uses: Ride-The-Lightning/rtlreviewbot-action@555aecda3264b1b72cdbf407fd192f5ffcfe0a5e # v0.16.1
           with:
             event_name:      ${{ github.event_name }}
             event_action:    ${{ github.event.action }}
