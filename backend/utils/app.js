@@ -133,6 +133,14 @@ export class ExpressApplication {
                     res.status(403).send('Invalid CSRF token, form tempered.');
                     break;
                 default:
+                    if (err.type === 'entity.parse.failed') {
+                        // The body parser could not read the body as JSON. Its error object carries the body
+                        // it was given; answer in the shape the API's other errors use and leave the body out
+                        // of the response and of the log.
+                        this.logger.log({ selectedNode: this.common.selectedNode, level: 'ERROR', fileName: 'App', msg: 'Invalid Request: The request body is not valid JSON.' });
+                        res.status(400).json({ message: 'Invalid Request', error: 'The request body is not valid JSON.' });
+                        break;
+                    }
                     this.logger.log({ selectedNode: this.common.selectedNode, level: 'ERROR', fileName: 'App', msg: 'DEFUALT ERROR', error: err });
                     res.status(400).send(JSON.stringify(err));
                     break;
