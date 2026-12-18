@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url';
 
 // A request body that is not valid JSON is refused by the body parser before any route runs,
 // and app.ts answers it from its error handler. The answer is RTL's usual error shape
-// ({ message, error }) and describes the problem; it does not carry the body that was sent.
+// ({ message, error }) and describes the problem; neither it nor the log line written for it
+// repeats any part of the body that was sent.
 // The parser and the handler are wired in the App constructor, so this boots rtl.js in a
 // child process and posts to it over HTTP.
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -18,6 +19,8 @@ const PASSWORD = 'password';
 
 let configDir;
 let child;
+// Everything the child prints, kept after startup: the logger writes ERROR lines to stderr.
+let childOutput = '';
 let base;
 
 const freePort = () => new Promise((resolve, reject) => {
@@ -74,9 +77,10 @@ const boot = (dir) => new Promise((resolve, reject) => {
   const timer = setTimeout(() => { proc.kill('SIGKILL'); reject(new Error('rtl.js did not start within 20s. stderr: ' + stderr)); }, 20000);
   proc.stdout.on('data', (chunk) => {
     stdout += chunk;
+    childOutput += chunk;
     if (/Server is up and running/.test(stdout)) { clearTimeout(timer); resolve(proc); }
   });
-  proc.stderr.on('data', (chunk) => { stderr += chunk; });
+  proc.stderr.on('data', (chunk) => { stderr += chunk; childOutput += chunk; });
   proc.on('error', (err) => { clearTimeout(timer); reject(err); });
   proc.on('exit', (code) => { clearTimeout(timer); reject(new Error('rtl.js exited with ' + code + ' before listening. stderr: ' + stderr)); });
 });
@@ -129,4 +133,20 @@ test('a valid JSON body still reaches the route', async () => {
   // body parser: a 403, not the parser's 400.
   const res = await post(JSON.stringify({ authenticateWith: 'PASSWORD', authenticationValue: 'x' }));
   assert.equal(res.status, 403);
+});
+
+test('the log line for an unreadable body does not quote the body', async () => {
+  // The parser's own message quotes the characters around an unexpected token
+  // (Unexpected token 'z', ..."onValue": zqxjkvwpyh"... is not valid JSON), so this body puts
+  // a recognisable run of characters there.
+  const before = childOutput.length;
+  const res = await post('{"authenticationValue": zqxjkvwpyh-0123456789}');
+  assert.equal(res.status, 400);
+  let logged = '';
+  for (let i = 0; i < 100 && !(/ERROR: App => /).test(logged); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    logged = childOutput.slice(before);
+  }
+  assert.match(logged, /ERROR: App => /, 'no log line was written for the refused body');
+  assert.ok(!logged.includes('zqxj'), 'the log line quotes the request body: ' + logged);
 });
