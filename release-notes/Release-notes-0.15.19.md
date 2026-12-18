@@ -32,7 +32,8 @@ this release should add its entry under the appropriate section below.
   parser's error object, which is not the `{ message, error }` shape every other API error
   has and includes the body as it was received. The answer is now a 400 with
   `{ "message": "Invalid Request", "error": "The request body is not valid JSON." }`, and the
-  log line no longer contains the body. Covered by `test/backend/unreadable-request-body.test.mjs`.
+  log line for it is the same fixed text in place of the parser's message, which could quote
+  the characters around the error. Covered by `test/backend/unreadable-request-body.test.mjs`.
 
 ## Dependencies
 
@@ -43,5 +44,5 @@ this release should add its entry under the appropriate section below.
   image (Node.js 24, and 22 on 32-bit ARM) needs no change. **If you run RTL from source on
   Node.js 26, upgrade Node.js to 26.15.1 or later and restart RTL.** `engines.node`, the README
   and `CONTRIBUTING.md` now read 22.23.5 or later on the 22 line, 24.22.3 or later on the 24
-  line, or 26.15.1 or later; the odd-numbered lines (23, 25), which Node.js no longer
-  maintains, are outside the range.
+  line, or 26.15.1 or later; Node.js 23 and 25, which Node.js no longer maintains, are outside
+  the range.

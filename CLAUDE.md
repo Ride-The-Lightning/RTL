@@ -131,7 +131,7 @@ frequently do, since the controllers were written in parallel.
   only does that for the default branch) — close it manually after the merge.
 - **Every PR adds its own release-note entry**, in the same PR as the change:
   `release-notes/Release-notes-<x.y.z>.md`, under `## Bug Fixes`, `## Enhancements`,
-  `## Code Health` or `## Developer Tooling`. Create the file if it doesn't exist yet.
+  `## Code Health`, `## Dependencies` or `## Developer Tooling`. Create the file if it doesn't exist yet.
   Link the PR and any issue, and state the root cause briefly. Because the PR number isn't
   known until the PR exists, commit the entry with `#TBD` and follow up with a
   `Fill in PR number in release note (#N)` commit.
