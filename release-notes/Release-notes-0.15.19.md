@@ -87,7 +87,7 @@ this release should add its entry under the appropriate section below.
 
 ## Developer Tooling
 
-- **The regtest fixture has an LND node with BOLT 12 offers** ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD),
+- **The regtest fixture has an LND node with BOLT 12 offers** ([#1865](https://github.com/Ride-The-Lightning/RTL/pull/1865),
   for [#1864](https://github.com/Ride-The-Lightning/RTL/issues/1864)). `docker/` gains `dave`, an
   LND 0.22.0 node on SQLite with `--protocol.bolt12-offers` and `--db.use-native-sql`, a channel
   to it from the Core Lightning node, and three seeded offers, two of them paid. RTL lists it as
