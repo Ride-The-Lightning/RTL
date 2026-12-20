@@ -25,6 +25,10 @@
           <th *matHeaderCellDef mat-header-cell mat-sort-header>State</th>
           <td *matCellDef="let swap" mat-cell>{{LoopStateEnum[swap?.state]}}</td>
         </ng-container>
+        <ng-container matColumnDef="started_by">
+          <th *matHeaderCellDef mat-header-cell mat-sort-header>Started By</th>
+          <td *matCellDef="let swap" mat-cell>{{swap?.started_by}}</td>
+        </ng-container>
         <ng-container matColumnDef="initiation_time">
           <th *matHeaderCellDef mat-header-cell mat-sort-header>Initiation Time</th>
           <td *matCellDef="let swap" mat-cell>{{(swap?.initiation_time/1000000) | date:'dd/MMM/y HH:mm'}}</td>

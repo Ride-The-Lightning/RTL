@@ -1,11 +1,11 @@
 import { Injectable, OnDestroy } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { BehaviorSubject, Subject, throwError, of } from 'rxjs';
-import { catchError, takeUntil, map } from 'rxjs/operators';
+import { catchError, takeUntil, map, tap } from 'rxjs/operators';
 import { Store } from '@ngrx/store';
 
 import { API_URL, API_END_POINTS, AlertTypeEnum, UI_MESSAGES } from '../../shared/services/consts-enums-functions';
-import { LoopSwapStatus } from '../models/loopModels';
+import { LoopAutoloop, LoopAutoloopState, LoopAutoloopUpdate, LoopSwapStatus } from '../models/loopModels';
 import { CommonService } from './common.service';
 import { LoggerService } from '../../shared/services/logger.service';
 import { ErrorMessageComponent } from '../../shared/components/data-modal/error-message/error-message.component';
@@ -19,6 +19,8 @@ export class LoopService implements OnDestroy {
   private loopUrl = '';
   private swaps: LoopSwapStatus[] = [];
   public swapsChanged = new BehaviorSubject<LoopSwapStatus[]>([]);
+  // null until the first answer; after that either the settings or the reason they could not be read.
+  public autoloopChanged = new BehaviorSubject<LoopAutoloopState | null>(null);
   private unSubs: Array<Subject<void>> = [new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject()];
 
   constructor(private httpClient: HttpClient, private logger: LoggerService, private store: Store<RTLState>, private commonService: CommonService) { }
@@ -136,6 +138,38 @@ export class LoopService implements OnDestroy {
   getSwap(id: string) {
     this.loopUrl = API_URL + API_END_POINTS.LOOP_API + '/swap/' + encodeURIComponent(id);
     return this.httpClient.get(this.loopUrl).pipe(catchError((err) => this.handleErrorWithoutAlert('Loop Get Swap for ID: ' + id, UI_MESSAGES.NO_SPINNER, err)));
+  }
+
+  // No alert on failure: the Loop page asks for this alongside the Loop info, which already
+  // reports an unreachable Loop server, and the Autoloop tab shows the reason in place.
+  fetchAutoloop() {
+    const autoloopUrl = API_URL + API_END_POINTS.LOOP_API + '/autoloop';
+    // The service outlives the Loop page, so what it holds may be another node's settings.
+    this.autoloopChanged.next(null);
+    this.httpClient.get<LoopAutoloop>(autoloopUrl).pipe(takeUntil(this.unSubs[5])).
+      subscribe({
+        next: (settings: LoopAutoloop) => this.autoloopChanged.next({ settings: settings, error: '' }),
+        error: (err) => {
+          this.logger.error('ERROR IN: Autoloop Settings\n' + JSON.stringify(err));
+          if (err.status === 401) {
+            this.store.dispatch(logout({ payload: 'Unauthorized User.' }));
+          } else {
+            this.autoloopChanged.next({ settings: null, error: this.commonService.extractErrorMessage(err, 'Unable to read the Autoloop settings.') });
+          }
+        }
+      });
+  }
+
+  updateAutoloop(update: LoopAutoloopUpdate) {
+    const autoloopUrl = API_URL + API_END_POINTS.LOOP_API + '/autoloop';
+    this.store.dispatch(openSpinner({ payload: UI_MESSAGES.UPDATE_AUTOLOOP }));
+    return this.httpClient.post<LoopAutoloop>(autoloopUrl, update).pipe(
+      tap((settings: LoopAutoloop) => {
+        this.store.dispatch(closeSpinner({ payload: UI_MESSAGES.UPDATE_AUTOLOOP }));
+        this.autoloopChanged.next({ settings: settings, error: '' });
+      }),
+      catchError((err) => this.handleErrorWithoutAlert('Autoloop Settings', UI_MESSAGES.UPDATE_AUTOLOOP, err))
+    );
   }
 
   handleErrorWithoutAlert(actionName: string, uiMessage: string, err: { status: number, error: any }) {

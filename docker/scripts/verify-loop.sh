@@ -257,5 +257,40 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -H "Authorization: Beare
 [ "$code" = "400" ] && ok "GET /loop/swap/not-a-swap-hash -> 400" || bad "GET /loop/swap/not-a-swap-hash -> $code (want 400)"
 
 echo
+echo "7. Easy Autoloop settings"
+# The target is far above any balance on this network, so switching on starts no
+# swap. Switching off leaves the target and budget as set here; both are inert
+# while autoloop is off.
+loop_param() {
+  docker compose --profile loop exec -T loopd loop --network=regtest getparams 2>/dev/null | jget "$1"
+}
+AUTOLOOP_TARGET=100000000000
+before=$(api_get /loop/autoloop)
+budget=$(echo "$before" | jget autoloop_budget_sat)
+period=$(echo "$before" | jget autoloop_budget_refresh_period_sec)
+[ -n "$budget" ] && [ -n "$period" ] && [ -n "$(echo "$before" | jget easy_autoloop)" ] \
+  && ok "GET /loop/autoloop -> budget $budget sats per ${period}s" \
+  || bad "GET /loop/autoloop: ${before:0:200}"
+rules_before=$(loop_param rules)
+on=$(api_post /loop/autoloop "{\"easyAutoloop\":true,\"localTargetSat\":$AUTOLOOP_TARGET,\"budgetSat\":${budget:-1},\"budgetRefreshPeriodSec\":${period:-1}}")
+[ "$(echo "$on" | jget easy_autoloop)" = "true" ] && [ "$(echo "$on" | jget autoloop)" = "true" ] \
+  && [ "$(echo "$on" | jget easy_autoloop_local_target_sat)" = "$AUTOLOOP_TARGET" ] \
+  && ok "POST /loop/autoloop switches Easy Autoloop on with the target" \
+  || bad "POST /loop/autoloop (on): ${on:0:300}"
+[ "$(loop_param easy_autoloop)" = "true" ] && [ "$(loop_param autoloop)" = "true" ] \
+  && [ "$(loop_param easy_autoloop_local_target_sat)" = "$AUTOLOOP_TARGET" ] && [ "$(loop_param rules)" = "$rules_before" ] \
+  && ok "loopd holds the new settings and its rules are unchanged" \
+  || bad "loop getparams after switching on: easy=$(loop_param easy_autoloop) autoloop=$(loop_param autoloop) target=$(loop_param easy_autoloop_local_target_sat)"
+off=$(api_post /loop/autoloop '{"easyAutoloop":false}')
+[ "$(echo "$off" | jget easy_autoloop)" = "false" ] && [ "$(echo "$off" | jget autoloop)" = "false" ] \
+  && [ "$(loop_param easy_autoloop)" = "false" ] && [ "$(loop_param autoloop)" = "false" ] \
+  && ok "POST /loop/autoloop switches it off again, in loopd too" \
+  || bad "POST /loop/autoloop (off): ${off:0:300}"
+code=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -X POST "$API/loop/autoloop" \
+  -H 'Content-Type: application/json' -H "X-XSRF-TOKEN: $xsrf" -H "Authorization: Bearer $token" \
+  -d '{"easyAutoloop":true,"localTargetSat":"1000000","budgetSat":1,"budgetRefreshPeriodSec":1}')
+[ "$code" = "400" ] && ok "POST /loop/autoloop with a target sent as text -> 400" || bad "POST /loop/autoloop with a text target -> $code (want 400)"
+
+echo
 echo "=== $pass passed, $fail failed ==="
 [ "$fail" -eq 0 ]

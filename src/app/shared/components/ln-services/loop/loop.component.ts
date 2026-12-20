@@ -7,7 +7,7 @@ import { faInfinity } from '@fortawesome/free-solid-svg-icons';
 
 import { LoopTypeEnum, UI_MESSAGES } from '../../../services/consts-enums-functions';
 import { LoopModalComponent } from './loop-modal/loop-modal.component';
-import { LoopQuote, LoopSwapStatus } from '../../../models/loopModels';
+import { LoopAutoloopState, LoopQuote, LoopSwapStatus } from '../../../models/loopModels';
 import { LoopService } from '../../../services/loop.service';
 
 import { RTLState } from '../../../../store/rtl.state';
@@ -32,9 +32,10 @@ export class LoopComponent implements OnInit, OnDestroy {
   public filteredSwaps: LoopSwapStatus[] = [];
   public emptyTableMessage = 'No swap data available.';
   public flgLoading: Array<Boolean | 'error'> = [true];
-  public links = [{ link: 'loopout', name: 'Loop Out' }, { link: 'loopin', name: 'Loop In' }];
+  public links = [{ link: 'loopout', name: 'Loop Out' }, { link: 'loopin', name: 'Loop In' }, { link: 'autoloop', name: 'Autoloop' }];
+  public autoloopOn = false;
   public activeTab = this.links[0];
-  private unSubs: Array<Subject<void>> = [new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject()];
+  private unSubs: Array<Subject<void>> = [new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject()];
 
   constructor(private router: Router, private loopService: LoopService, private store: Store<RTLState>) { }
 
@@ -55,6 +56,11 @@ export class LoopComponent implements OnInit, OnDestroy {
         }
       });
     this.loopService.listSwaps();
+    this.loopService.fetchAutoloop();
+    this.loopService.autoloopChanged.pipe(takeUntil(this.unSubs[6])).
+      subscribe((state: LoopAutoloopState | null) => {
+        this.autoloopOn = !!state?.settings && state.settings.easy_autoloop === true && state.settings.autoloop === true;
+      });
     const linkFound = this.links.find((link) => this.router.url.includes(link.link));
     this.activeTab = linkFound ? linkFound : this.links[0];
     this.selectedSwapType = linkFound && linkFound.link === 'loopin' ? LoopTypeEnum.LOOP_IN : LoopTypeEnum.LOOP_OUT;

@@ -1,0 +1,60 @@
+<div fxLayout="column" fxFlex="100" class="padding-gap-x-large mt-1">
+  <mat-progress-bar *ngIf="flgLoading" mode="indeterminate" />
+  <div *ngIf="loadError" fxFlex="100" class="alert alert-danger">
+    <fa-icon class="mr-1 alert-icon" [icon]="faExclamationTriangle" />
+    <span>{{loadError}}</span>
+  </div>
+  <form *ngIf="settings" fxLayout="column" class="autoloop-form" [formGroup]="autoloopForm" (ngSubmit)="onSave()">
+    <div fxFlex="100" class="alert alert-info">
+      <fa-icon class="mr-1 alert-icon" [icon]="faInfoCircle" />
+      <span>With Easy Autoloop on, Loop starts Loop Out swaps by itself whenever the total local balance of your channels is above the target you set. The fees of those swaps are paid from this node, up to the fee budget in each budget period.</span>
+    </div>
+    <div *ngIf="rulesRunning" fxFlex="100" class="alert alert-warn">
+      <fa-icon class="mr-1 alert-icon" [icon]="faExclamationTriangle" />
+      <span>Autoloop rules set outside RTL are in use on this Loop daemon. They are not changed from this screen, but Loop does not act on them while Easy Autoloop is on, and switching Easy Autoloop off again stops automatic swaps altogether.</span>
+    </div>
+    <div fxLayout="row" fxLayoutAlign="start center" class="mt-1 mb-2">
+      <mat-slide-toggle tabindex="1" color="primary" formControlName="easyAutoloop" fxFlex="none" (change)="setEnabled()">Easy Autoloop</mat-slide-toggle>
+    </div>
+    <div fxLayout="column" fxLayout.gt-sm="row wrap" fxLayoutAlign.gt-sm="space-between start">
+      <mat-form-field subscriptSizing="dynamic" fxFlex.gt-sm="48" class="mb-2">
+        <mat-label>Local Balance Target (Sats)</mat-label>
+        <input matInput type="number" tabindex="2" formControlName="localTarget" required [min]="1" [step]="100000">
+        <mat-hint *ngIf="localBalance >= 0">Total local balance now: {{localBalance | number}} Sats</mat-hint>
+        <mat-error *ngIf="autoloopForm.controls.localTarget.errors?.required">Local balance target is required.</mat-error>
+        <mat-error *ngIf="autoloopForm.controls.localTarget.errors?.min || autoloopForm.controls.localTarget.errors?.pattern">Local balance target must be a whole number of Sats above zero.</mat-error>
+      </mat-form-field>
+      <mat-form-field subscriptSizing="dynamic" fxFlex.gt-sm="48" class="mb-2">
+        <mat-label>Fee Limit per Swap (% of swap amount)</mat-label>
+        <input matInput type="number" tabindex="3" formControlName="feePercent" required [min]="0.0001" [max]="100" [step]="0.1">
+        <mat-hint *ngIf="!feeEditable">Fee limits per category are set outside RTL. Loop uses its default limit for Easy Autoloop swaps.</mat-hint>
+        <mat-error *ngIf="autoloopForm.controls.feePercent.errors?.required">Fee limit is required.</mat-error>
+        <mat-error *ngIf="autoloopForm.controls.feePercent.errors?.min || autoloopForm.controls.feePercent.errors?.max">Fee limit must be above 0 and at most 100.</mat-error>
+      </mat-form-field>
+      <mat-form-field subscriptSizing="dynamic" fxFlex.gt-sm="48" class="mb-2">
+        <mat-label>Fee Budget (Sats)</mat-label>
+        <input matInput type="number" tabindex="4" formControlName="budget" required [min]="1" [step]="1000">
+        <mat-hint>The most that automatic swaps may spend on fees in one budget period.</mat-hint>
+        <mat-error *ngIf="autoloopForm.controls.budget.errors?.required">Fee budget is required.</mat-error>
+        <mat-error *ngIf="autoloopForm.controls.budget.errors?.min || autoloopForm.controls.budget.errors?.pattern">Fee budget must be a whole number of Sats above zero.</mat-error>
+      </mat-form-field>
+      <mat-form-field subscriptSizing="dynamic" fxFlex.gt-sm="48" class="mb-2">
+        <mat-label>Budget Period (Days)</mat-label>
+        <input matInput type="number" tabindex="5" formControlName="budgetDays" required [min]="0" [step]="1">
+        <mat-hint>The fee budget is available again after each period.</mat-hint>
+        <mat-error *ngIf="autoloopForm.controls.budgetDays.errors?.required">Budget period is required.</mat-error>
+        <mat-error *ngIf="autoloopForm.controls.budgetDays.errors?.min">Budget period must be above zero.</mat-error>
+      </mat-form-field>
+    </div>
+    <div *ngIf="saveError" fxFlex="100" class="alert alert-danger mt-1">
+      <fa-icon class="mr-1 alert-icon" [icon]="faExclamationTriangle" />
+      <span>{{saveError}}</span>
+    </div>
+    <div fxLayout="column" fxLayoutAlign="start start" class="mt-1 mb-2">
+      <div fxLayout="row">
+        <button class="mr-1" mat-stroked-button color="primary" type="button" tabindex="6" [disabled]="autoloopForm.pristine" (click)="onReset()">Reset</button>
+        <button mat-flat-button color="primary" type="submit" tabindex="7" [disabled]="autoloopForm.pristine">Save Settings</button>
+      </div>
+    </div>
+  </form>
+</div>

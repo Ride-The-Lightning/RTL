@@ -41,6 +41,36 @@ this release should add its entry under the appropriate section below.
   so the item never appeared. The table now reads `settings.swapServerUrl`, as the dashboard and
   the side navigation do. Covered by `channel-open-table.component.spec.ts`.
 
+## Enhancements
+
+- **LND: Easy Autoloop can be switched on and set up from the Loop page**
+  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD),
+  [#697](https://github.com/Ride-The-Lightning/RTL/issues/697)). The Loop page has a third tab,
+  Autoloop, for the Easy Autoloop mode of the Loop daemon: with it on, Loop starts Loop Out swaps
+  by itself whenever the total local balance of the node's channels is above a target. The tab
+  shows the values the Loop daemon holds and lets you set the local balance target, the fee
+  limit per swap, the fee budget and the budget period. Saving with the switch on always asks
+  for confirmation and lists those four values first, because the swaps that follow are paid
+  for without asking again; switching off does not ask. While it is on, "Easy Autoloop On" is
+  shown beside the Loop page title, and the swap history has a "Started By" column (Manual,
+  Easy Autoloop or Autoloop) that is part of the default columns; if you have customised the
+  Loop table, add it under Node Config > Page Layout. Things to know:
+  - Switching on also sets the Loop daemon's general autoloop switch, which Easy Autoloop needs,
+    and switching off clears both, so no automatic swaps remain. Autoloop rules set with the
+    `loop` command line are never changed, but Loop does not act on them while Easy Autoloop is
+    on; the tab says so when such rules are in use.
+  - The fee budget and its period are the Loop daemon's one autoloop budget, shared with those
+    rules.
+  - When fee limits per category were set with the command line, the fee limit field is locked
+    and Loop applies its default limit to Easy Autoloop swaps.
+  - Setting up the rules themselves is not part of this change.
+
+  RTL's API gains `GET` and `POST /api/loop/autoloop`; the update reads the Loop daemon's
+  parameters and sends them back with only these fields changed. Tested against loopd 0.35.4;
+  a Loop daemon without Easy Autoloop gets a message saying so in place of the form. Covered by
+  `test/backend/loop-autoloop.test.mjs`, `autoloop.component.spec.ts` and a new section of
+  `docker/scripts/verify-loop.sh`.
+
 ## Dependencies
 
 - **Node.js 26 is supported from 26.15.1** ([#1860](https://github.com/Ride-The-Lightning/RTL/pull/1860)).
