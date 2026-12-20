@@ -35,7 +35,7 @@ this release should add its entry under the appropriate section below.
   log line for it is the same fixed text in place of the parser's message, which could quote
   the characters around the error. Covered by `test/backend/unreadable-request-body.test.mjs`.
 - **LND: Loop Out is back in the Actions menu of an open channel**
-  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)). The menu item is shown for a
+  ([#1862](https://github.com/Ride-The-Lightning/RTL/pull/1862)). The menu item is shown for a
   node with a swap server configured, but the channels table looked for `swapServerUrl` on the
   node itself, where it has not been since the node settings moved under `settings` in 0.15.1,
   so the item never appeared. The table now reads `settings.swapServerUrl`, as the dashboard and
