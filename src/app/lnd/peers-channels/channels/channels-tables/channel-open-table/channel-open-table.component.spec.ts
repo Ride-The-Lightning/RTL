@@ -1,6 +1,7 @@
 import { waitForAsync, ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
-import { StoreModule } from '@ngrx/store';
+import { Store, StoreModule } from '@ngrx/store';
+import { OverlayContainer } from '@angular/cdk/overlay';
 
 import { RootReducer } from '../../../../../store/rtl.reducers';
 import { LNDReducer } from '../../../../../lnd/store/lnd.reducers';
@@ -18,6 +19,10 @@ import { LNDEffects } from '../../../../store/lnd.effects';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { DataService } from '../../../../../shared/services/data.service';
 import { Router } from '@angular/router';
+import { RTLState } from '../../../../../store/rtl.state';
+import { setSelectedNodeSettings } from '../../../../../store/rtl.actions';
+import { setChannels } from '../../../../store/lnd.actions';
+import { mockRTLStoreState } from '../../../../../shared/test-helpers/test-data';
 
 describe('ChannelOpenTableComponent', () => {
   let component: ChannelOpenTableComponent;
@@ -30,7 +35,7 @@ describe('ChannelOpenTableComponent', () => {
         BrowserAnimationsModule,
         SharedModule,
         RouterTestingModule,
-        StoreModule.forRoot({ root: RootReducer, lnd: LNDReducer, cln: CLNReducer, ecl: ECLReducer })
+        StoreModule.forRoot({ root: RootReducer, lnd: LNDReducer, cln: CLNReducer, ecl: ECLReducer }, { runtimeChecks: { strictStateImmutability: false, strictActionImmutability: false } })
       ],
       providers: [
         CommonService, LoopService,
@@ -52,6 +57,37 @@ describe('ChannelOpenTableComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  describe('the Actions menu of a channel row', () => {
+    const openRowActions = (swapServerUrl: string): string[] => {
+      const store: Store<RTLState> = TestBed.inject(Store);
+      const selNode = JSON.parse(JSON.stringify(mockRTLStoreState.root.selNode));
+      selNode.settings.swapServerUrl = swapServerUrl;
+      store.dispatch(setSelectedNodeSettings({ payload: selNode }));
+      store.dispatch(setChannels({ payload: [{ chan_id: '1', channel_point: 'txid:0', remote_alias: 'bob', active: true, capacity: 1000, local_balance: 600, remote_balance: 400 }] }));
+      fixture.detectChanges();
+      fixture.nativeElement.querySelector('tr.mat-mdc-row td.mat-column-actions .mat-mdc-select-trigger').click();
+      fixture.detectChanges();
+      const overlay: HTMLElement = TestBed.inject(OverlayContainer).getContainerElement();
+      return Array.from(overlay.querySelectorAll('mat-option')).map((option) => option.textContent?.trim() || '');
+    };
+
+    it('should offer Loop Out when the node has a swap server', () => {
+      expect(openRowActions('https://127.0.0.1:8081')).toContain('Loop Out');
+    });
+
+    it('should not offer Loop Out when the node has no swap server', () => {
+      const actions = openRowActions('');
+      expect(actions).toContain('Close Channel');
+      expect(actions).not.toContain('Loop Out');
+    });
+
+    it('should not offer Loop Out when the swap server is only blanks', () => {
+      const actions = openRowActions('   ');
+      expect(actions).toContain('Close Channel');
+      expect(actions).not.toContain('Loop Out');
+    });
   });
 
   afterEach(() => {

@@ -54,6 +54,7 @@ export class ChannelOpenTableComponent implements OnInit, AfterViewInit, OnDestr
   public timeUnit = 'mins:secs';
   public userPersonaEnum = UserPersonaEnum;
   public selNode: Node | null;
+  public showLoop = false;
   public totalBalance = 0;
   public displayedColumns: any[] = [];
   public channelsData: Channel[] = [];
@@ -95,6 +96,7 @@ export class ChannelOpenTableComponent implements OnInit, AfterViewInit, OnDestr
     this.store.select(rootSelectedNode).pipe(takeUntil(this.unSubs[0])).
       subscribe((nodeSettings) => {
         this.selNode = nodeSettings;
+        this.showLoop = !!(nodeSettings?.settings?.swapServerUrl && nodeSettings.settings.swapServerUrl.trim() !== '');
       });
     this.store.select(lndNodeInformation).pipe(takeUntil(this.unSubs[1])).
       subscribe((nodeInfo: GetInfo) => {
