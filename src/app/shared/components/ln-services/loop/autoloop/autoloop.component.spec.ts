@@ -234,9 +234,26 @@ describe('AutoloopComponent', () => {
     // What the service does on that read: nothing held, then loopd's answer, which has it on.
     loopService.autoloopChanged.next(null);
     load(ON);
-    expect(fixture.nativeElement.querySelector('form .alert-danger')?.textContent).toContain('The Settings Were Sent');
+    expect(fixture.nativeElement.querySelector('.alert-danger')?.textContent).toContain('The Settings Were Sent');
+    expect(fixture.nativeElement.querySelector('form')).not.toBeNull();
     expect(component.isOn).toBeTrue();
     expect(component.autoloopForm.controls.easyAutoloop.value).toBeTrue();
+  });
+
+  // The read after a failed save is likely to fail when the save's own read-back did, and that is
+  // when the operator most needs to be told the settings were sent.
+  it('should keep the reason of a failed save on screen when the read after it fails too', () => {
+    load(OFF);
+    spyOn(loopService, 'updateAutoloop').and.returnValue(throwError(() => new Error('The Settings Were Sent, But They Could Not Be Read Back From Loop.')));
+    switchTo(true);
+    set('localTarget', 2000000);
+    component.onSave();
+    loopService.autoloopChanged.next(null);
+    loopService.autoloopChanged.next({ settings: null, error: 'Unable To Connect To Loop Server.' });
+    fixture.detectChanges();
+    const shown = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.alert-danger')).map((alert) => alert.textContent?.trim());
+    expect(shown).toEqual(['Unable To Connect To Loop Server.', 'The Settings Were Sent, But They Could Not Be Read Back From Loop.']);
+    expect(fixture.nativeElement.querySelector('form')).toBeNull();
   });
 
   it('should clear the message of a failed save on the next save or Reset', () => {

@@ -211,7 +211,7 @@ export const updateAutoloop = (req, res, next) => {
             }
             logger.log({ selectedNode: req.session.selectedNode, level: 'INFO', fileName: 'Loop', msg: 'Autoloop Settings Updated', data: saved });
             return res.status(200).json(autoloopView(saved));
-        }).catch((readErr) => savedButNotReadBack(req, res, 'Update Autoloop Settings Error', 'error: ' + describeReply(readErr?.message || readErr))));
+        }).catch((readErr) => savedButNotReadBack(req, res, 'Update Autoloop Settings Error', 'error: ' + describeReply(readErr?.message || readErr?.statusCode || 'no error message'))));
     }).catch((errRes) => {
         const err = common.handleError(errRes, 'Loop', 'Update Autoloop Settings Error', req.session.selectedNode);
         return res.status(err.statusCode).json({ message: err.message, error: err.error });
