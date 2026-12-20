@@ -52,7 +52,7 @@
     </div>
     <div fxLayout="column" fxLayoutAlign="start start" class="mt-1 mb-2">
       <div fxLayout="row">
-        <button class="mr-1" mat-stroked-button color="primary" type="button" tabindex="6" [disabled]="autoloopForm.pristine" (click)="onReset()">Reset</button>
+        <button class="mr-1" mat-stroked-button color="primary" type="button" tabindex="6" [disabled]="autoloopForm.pristine && !saveError" (click)="onReset()">Reset</button>
         <button mat-flat-button color="primary" type="submit" tabindex="7" [disabled]="autoloopForm.pristine">Save Settings</button>
       </div>
     </div>

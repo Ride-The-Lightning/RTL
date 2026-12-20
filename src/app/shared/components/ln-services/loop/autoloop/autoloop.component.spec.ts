@@ -1,7 +1,7 @@
 import { waitForAsync, ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { Store, StoreModule } from '@ngrx/store';
-import { of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 
 import { RootReducer } from '../../../../../store/rtl.reducers';
 import { LNDReducer } from '../../../../../lnd/store/lnd.reducers';
@@ -29,7 +29,7 @@ describe('AutoloopComponent', () => {
   let loopService: mockLoopService;
   let store: Store;
   // What the confirmation dialog answers: true for its confirm button, false for Cancel.
-  const effects = { closeConfirm: of<any>(true) };
+  const effects: { closeConfirm: Observable<any> } = { closeConfirm: of<any>(true) };
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
@@ -205,14 +205,54 @@ describe('AutoloopComponent', () => {
     expect(fixture.nativeElement.querySelector('form')).toBeNull();
   });
 
-  it('should show a failed save on the screen and keep what was entered', () => {
+  // The dialog's answer stream is stubbed as one that stays open across dialogs, so the component
+  // cannot rely on it ending by itself.
+  it('should save only the values confirmed, not ones from a confirmation that was cancelled', () => {
+    const answers = new Subject<any>();
+    effects.closeConfirm = answers;
     load(ON);
-    spyOn(loopService, 'updateAutoloop').and.returnValue(throwError(() => new Error('Fee Budget Too Low')));
+    const update = spyOn(loopService, 'updateAutoloop').and.returnValue(of(ON));
+    set('budget', 111111);
+    component.onSave();
+    answers.next(false);
+    set('budget', 222222);
+    component.onSave();
+    answers.next(true);
+    expect(update).toHaveBeenCalledOnceWith({ easyAutoloop: true, localTargetSat: 2000000, budgetSat: 222222, budgetRefreshPeriodSec: 604800, feePpm: 20000 });
+  });
+
+  // A save can fail after loopd has taken it, so what the screen shows afterwards is read from
+  // loopd again; it is not left at what was typed or at what was shown before.
+  it('should show a failed save on the screen and read the settings again', () => {
+    load(OFF);
+    spyOn(loopService, 'updateAutoloop').and.returnValue(throwError(() => new Error('The Settings Were Sent, But They Could Not Be Read Back From Loop.')));
+    const fetch = spyOn(loopService, 'fetchAutoloop');
+    switchTo(true);
+    set('localTarget', 2000000);
+    component.onSave();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    // What the service does on that read: nothing held, then loopd's answer, which has it on.
+    loopService.autoloopChanged.next(null);
+    load(ON);
+    expect(fixture.nativeElement.querySelector('form .alert-danger')?.textContent).toContain('The Settings Were Sent');
+    expect(component.isOn).toBeTrue();
+    expect(component.autoloopForm.controls.easyAutoloop.value).toBeTrue();
+  });
+
+  it('should clear the message of a failed save on the next save or Reset', () => {
+    load(ON);
+    spyOn(loopService, 'updateAutoloop').and.returnValues(throwError(() => new Error('Refused')), of(ON), of(ON));
     set('budget', 1);
     component.onSave();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('form .alert-danger')?.textContent).toContain('Fee Budget Too Low');
-    expect(component.autoloopForm.controls.budget.value).toBe(1);
+    expect(component.saveError).toBe('Refused');
+    component.onReset();
+    expect(component.saveError).toBe('');
+    set('budget', 2);
+    component.onSave();
+    component.saveError = 'stale';
+    set('budget', 3);
+    component.onSave();
+    expect(component.saveError).toBe('');
   });
 
   it('should show neither the form nor an error while the settings are being read again', () => {

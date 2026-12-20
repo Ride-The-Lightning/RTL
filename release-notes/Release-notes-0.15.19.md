@@ -67,7 +67,9 @@ this release should add its entry under the appropriate section below.
 
   RTL's API gains `GET` and `POST /api/loop/autoloop`; the update reads the Loop daemon's
   parameters and sends them back with only these fields changed. Tested against loopd 0.35.4;
-  a Loop daemon without Easy Autoloop gets a message saying so in place of the form. Covered by
+  a Loop daemon without Easy Autoloop gets a message saying so in place of the form. If a save
+  fails, the tab shows the reason and reads the settings from the Loop daemon again, so it always
+  shows what is in force. Covered by
   `test/backend/loop-autoloop.test.mjs`, `autoloop.component.spec.ts` and a new section of
   `docker/scripts/verify-loop.sh`.
 

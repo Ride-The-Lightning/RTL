@@ -1,4 +1,4 @@
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 
 import { LoopService } from './loop.service';
 import { LoggerService } from './logger.service';
@@ -48,6 +48,53 @@ describe('LoopService', () => {
       loopService.getSwap('ab/../cd?e=f#g').subscribe();
       expect(gets.length).toBe(1);
       expect(new URL(gets[0], 'http://localhost:3000/rtl/').pathname).toBe('/rtl/api/loop/swap/' + encodeURIComponent('ab/../cd?e=f#g'));
+    });
+  });
+
+  describe('fetchAutoloop', () => {
+    // Each call's reply is held back until the spec releases it.
+    let replies: Array<Subject<any>>;
+    let service: LoopService;
+    const NODE_A = { easy_autoloop: true, autoloop: true, easy_autoloop_local_target_sat: '1000000' };
+    const NODE_B = { easy_autoloop: false, autoloop: false, easy_autoloop_local_target_sat: '0' };
+
+    beforeEach(() => {
+      replies = [];
+      const httpClient = {
+        get: () => {
+          const reply = new Subject<any>();
+          replies.push(reply);
+          return reply;
+        }
+      };
+      service = new LoopService(httpClient as any, { error: () => undefined, info: () => undefined } as any, { dispatch: () => undefined } as any, { extractErrorMessage: () => 'Failed' } as any);
+    });
+
+    it('should hold nothing while the settings are being read, then what was read', () => {
+      service.autoloopChanged.next({ settings: NODE_A, error: '' });
+      service.fetchAutoloop();
+      expect(service.autoloopChanged.value).toBeNull();
+      replies[0].next(NODE_B);
+      expect(service.autoloopChanged.value).toEqual({ settings: NODE_B, error: '' });
+    });
+
+    // Leaving and re-entering the Loop page, or switching node, starts a second read while the
+    // first is still out; the first may answer last, and for the other node.
+    it('should ignore the reply to an earlier read that arrives after a later one', () => {
+      service.fetchAutoloop();
+      service.fetchAutoloop();
+      replies[1].next(NODE_B);
+      replies[0].next(NODE_A);
+      expect(service.autoloopChanged.value).toEqual({ settings: NODE_B, error: '' });
+    });
+
+    it('should ignore the failure of an earlier read once a later one has started', () => {
+      service.fetchAutoloop();
+      service.fetchAutoloop();
+      replies[0].error({ status: 500 });
+      expect(service.autoloopChanged.value).toBeNull();
+      replies[1].next(NODE_B);
+      expect(service.autoloopChanged.value).toEqual({ settings: NODE_B, error: '' });
     });
   });
 });

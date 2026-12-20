@@ -49,13 +49,11 @@ const describeReply = (body) => {
     }
     return text.length > 1000 ? text.substring(0, 1000) + '... (' + text.length + ' characters)' : text;
 };
-const invalidLoopReply = (req, res, errTitle, body, swapMayHaveStarted = false, settingsMayBeSaved = false) => {
+const invalidLoopReply = (req, res, errTitle, body, swapMayHaveStarted = false) => {
     // Worded without identifiers or acronyms: the UI title-cases error text word by word.
-    const errMsg = settingsMayBeSaved ?
-        'The settings were sent, but the address configured for Loop did not answer like a Loop server when they were read back. Reload this screen to see what is saved.' :
-        swapMayHaveStarted ?
-            'The address configured for Loop did not answer like a Loop server, but the swap may have started. Check the swap history before trying again, and check that the address points at loopd, port 8081 by default.' :
-            'The address configured for Loop did not answer like a Loop server. Check that it points at loopd, port 8081 by default, and not at another service.';
+    const errMsg = swapMayHaveStarted ?
+        'The address configured for Loop did not answer like a Loop server, but the swap may have started. Check the swap history before trying again, and check that the address points at loopd, port 8081 by default.' :
+        'The address configured for Loop did not answer like a Loop server. Check that it points at loopd, port 8081 by default, and not at another service.';
     logger.log({ selectedNode: req.session.selectedNode, level: 'ERROR', fileName: 'Loop', msg: errTitle, error: errMsg + ' (swapServerUrl: ' + req.session.selectedNode.settings.swapServerUrl + ', reply: ' + describeReply(body) + ')' });
     return res.status(502).json({ message: errTitle, error: errMsg });
 };
@@ -138,6 +136,14 @@ export const autoloop = (req, res, next) => {
         return res.status(err.statusCode).json({ message: err.message, error: err.error });
     });
 };
+// loopd has accepted the save by the time the settings are read back, so they are in force
+// whether that read fails or answers something unreadable. It is not answered as a failed save:
+// the operator would be left believing nothing changed.
+const savedButNotReadBack = (req, res, errTitle, detail) => {
+    const errMsg = 'The settings were sent, but they could not be read back from Loop. Reload this screen to see what is saved.';
+    logger.log({ selectedNode: req.session.selectedNode, level: 'ERROR', fileName: 'Loop', msg: errTitle, error: errMsg + ' (' + detail + ')' });
+    return res.status(502).json({ message: errTitle, error: errMsg });
+};
 // A whole number of at least `min` sent as a JSON number. Strings are refused: the values decide
 // how much loopd may spend unattended, so nothing is coerced.
 const isCount = (value, min, max = Number.MAX_SAFE_INTEGER) => typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
@@ -198,15 +204,14 @@ export const updateAutoloop = (req, res, next) => {
             parameters.fee_ppm = String(feePpm);
         }
         logger.log({ selectedNode: req.session.selectedNode, level: 'DEBUG', fileName: 'Loop', msg: 'Autoloop Settings Body', data: parameters });
-        return request.post({ ...options, body: { parameters } }).then(() => request({ ...options })).then((saved) => {
-            // loopd has accepted the save by now, so a second reply that cannot be read is not a
-            // failed save.
+        // A failure of the save itself goes to the catch at the end; the read after it has its own.
+        return request.post({ ...options, body: { parameters } }).then(() => request({ ...options }).then((saved) => {
             if (!isLoopReply(saved, PARAMS_FIELDS.concat(EASY_FIELDS))) {
-                return invalidLoopReply(req, res, 'Update Autoloop Settings Error', saved, false, true);
+                return savedButNotReadBack(req, res, 'Update Autoloop Settings Error', 'reply: ' + describeReply(saved));
             }
             logger.log({ selectedNode: req.session.selectedNode, level: 'INFO', fileName: 'Loop', msg: 'Autoloop Settings Updated', data: saved });
             return res.status(200).json(autoloopView(saved));
-        });
+        }).catch((readErr) => savedButNotReadBack(req, res, 'Update Autoloop Settings Error', 'error: ' + describeReply(readErr?.message || readErr))));
     }).catch((errRes) => {
         const err = common.handleError(errRes, 'Loop', 'Update Autoloop Settings Error', req.session.selectedNode);
         return res.status(err.statusCode).json({ message: err.message, error: err.error });
