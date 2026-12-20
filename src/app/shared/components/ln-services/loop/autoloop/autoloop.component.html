@@ -4,6 +4,11 @@
     <fa-icon class="mr-1 alert-icon" [icon]="faExclamationTriangle" />
     <span>{{loadError}}</span>
   </div>
+  <!-- Outside the form: the form is not shown when the read that follows a failed save fails too. -->
+  <div *ngIf="saveError" fxFlex="100" class="alert alert-danger">
+    <fa-icon class="mr-1 alert-icon" [icon]="faExclamationTriangle" />
+    <span>{{saveError}}</span>
+  </div>
   <form *ngIf="settings" fxLayout="column" class="autoloop-form" [formGroup]="autoloopForm" (ngSubmit)="onSave()">
     <div fxFlex="100" class="alert alert-info">
       <fa-icon class="mr-1 alert-icon" [icon]="faInfoCircle" />
@@ -45,10 +50,6 @@
         <mat-error *ngIf="autoloopForm.controls.budgetDays.errors?.required">Budget period is required.</mat-error>
         <mat-error *ngIf="autoloopForm.controls.budgetDays.errors?.min">Budget period must be above zero.</mat-error>
       </mat-form-field>
-    </div>
-    <div *ngIf="saveError" fxFlex="100" class="alert alert-danger mt-1">
-      <fa-icon class="mr-1 alert-icon" [icon]="faExclamationTriangle" />
-      <span>{{saveError}}</span>
     </div>
     <div fxLayout="column" fxLayoutAlign="start start" class="mt-1 mb-2">
       <div fxLayout="row">
