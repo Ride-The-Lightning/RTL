@@ -12,6 +12,7 @@ import newAddressRoutes from './newAddress.js';
 import transactionsRoutes from './transactions.js';
 import paymentsRoutes from './payments.js';
 import invoiceRoutes from './invoices.js';
+import offersRoutes from './offers.js';
 import switchRoutes from './switch.js';
 import messageRoutes from './message.js';
 const router = Router();
@@ -28,6 +29,7 @@ const lndRoutes = [
     { path: '/transactions', route: transactionsRoutes },
     { path: '/payments', route: paymentsRoutes },
     { path: '/invoices', route: invoiceRoutes },
+    { path: '/offers', route: offersRoutes },
     { path: '/switch', route: switchRoutes },
     { path: '/message', route: messageRoutes }
 ];
