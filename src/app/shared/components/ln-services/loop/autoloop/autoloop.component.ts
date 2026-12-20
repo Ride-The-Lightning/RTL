@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { UntypedFormBuilder, UntypedFormGroup, Validators } from '@angular/forms';
 import { Observable, Subject } from 'rxjs';
-import { filter, switchMap, takeUntil } from 'rxjs/operators';
+import { filter, switchMap, take, takeUntil } from 'rxjs/operators';
 import { Store } from '@ngrx/store';
 import { faInfoCircle, faExclamationTriangle } from '@fortawesome/free-solid-svg-icons';
 
@@ -72,7 +72,6 @@ export class AutoloopComponent implements OnInit, OnDestroy {
   }
 
   setForm(settings: LoopAutoloop) {
-    this.saveError = '';
     this.autoloopForm.reset({
       easyAutoloop: this.isOn,
       // loopd reports 0 for a target that was never set; Easy Autoloop needs one above zero.
@@ -137,8 +136,9 @@ export class AutoloopComponent implements OnInit, OnDestroy {
         }
       }
     }));
-    // Nothing is sent unless the dialog is closed with its confirm button.
-    this.save(update, this.rtlEffects.closeConfirm.pipe(filter((confirmRes) => !!confirmRes), switchMap(() => this.loopService.updateAutoloop(update))));
+    // Nothing is sent unless the dialog is closed with its confirm button, and only this dialog's
+    // answer counts: a later confirmation must not send these values.
+    this.save(update, this.rtlEffects.closeConfirm.pipe(take(1), filter((confirmRes) => !!confirmRes), switchMap(() => this.loopService.updateAutoloop(update))));
   }
 
   save(update: LoopAutoloopUpdate, saved: Observable<any>) {
@@ -148,11 +148,17 @@ export class AutoloopComponent implements OnInit, OnDestroy {
         next: () => {
           this.store.dispatch(openSnackBar({ payload: update.easyAutoloop ? (wasOn ? 'Easy Autoloop settings saved.' : 'Easy Autoloop switched on.') : 'Easy Autoloop switched off.' }));
         },
-        error: (err) => { this.saveError = err.message ? err.message : 'Unable to save the Autoloop settings.'; }
+        // loopd may have taken the save even so (the read after it can fail), so the screen is
+        // filled again from what loopd holds; the message stays until the next save or Reset.
+        error: (err) => {
+          this.saveError = err.message ? err.message : 'Unable to save the Autoloop settings.';
+          this.loopService.fetchAutoloop();
+        }
       });
   }
 
   onReset() {
+    this.saveError = '';
     if (this.settings) { this.setForm(this.settings); }
   }
 

@@ -1,6 +1,6 @@
 import { Injectable, OnDestroy } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { BehaviorSubject, Subject, throwError, of } from 'rxjs';
+import { BehaviorSubject, Subject, Subscription, throwError, of } from 'rxjs';
 import { catchError, takeUntil, map, tap } from 'rxjs/operators';
 import { Store } from '@ngrx/store';
 
@@ -21,6 +21,7 @@ export class LoopService implements OnDestroy {
   public swapsChanged = new BehaviorSubject<LoopSwapStatus[]>([]);
   // null until the first answer; after that either the settings or the reason they could not be read.
   public autoloopChanged = new BehaviorSubject<LoopAutoloopState | null>(null);
+  private autoloopFetch: Subscription | null = null;
   private unSubs: Array<Subject<void>> = [new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject()];
 
   constructor(private httpClient: HttpClient, private logger: LoggerService, private store: Store<RTLState>, private commonService: CommonService) { }
@@ -146,7 +147,9 @@ export class LoopService implements OnDestroy {
     const autoloopUrl = API_URL + API_END_POINTS.LOOP_API + '/autoloop';
     // The service outlives the Loop page, so what it holds may be another node's settings.
     this.autoloopChanged.next(null);
-    this.httpClient.get<LoopAutoloop>(autoloopUrl).pipe(takeUntil(this.unSubs[5])).
+    // A read still out is dropped: it may answer after this one, and for another node.
+    if (this.autoloopFetch) { this.autoloopFetch.unsubscribe(); }
+    this.autoloopFetch = this.httpClient.get<LoopAutoloop>(autoloopUrl).pipe(takeUntil(this.unSubs[5])).
       subscribe({
         next: (settings: LoopAutoloop) => this.autoloopChanged.next({ settings: settings, error: '' }),
         error: (err) => {

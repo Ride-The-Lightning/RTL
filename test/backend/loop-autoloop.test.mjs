@@ -21,8 +21,10 @@ const PARAMS = {
 };
 
 // A loopd that keeps its parameters in memory: GET returns them, POST replaces them.
-const startFakeLoop = async (initial = PARAMS, postReply = null) => {
-  const state = { params: structuredClone(initial) };
+// `readBack` decides what a GET answers once a POST has been accepted: 'ok' (the parameters),
+// 'error' (a 500) or 'drop' (the connection is closed without an answer).
+const startFakeLoop = async (initial = PARAMS, postReply = null, readBack = 'ok') => {
+  const state = { params: structuredClone(initial), saved: false };
   const seen = [];
   const server = createServer((req, res) => {
     let raw = '';
@@ -33,9 +35,12 @@ const startFakeLoop = async (initial = PARAMS, postReply = null) => {
       if (req.method === 'POST') {
         if (postReply) { res.writeHead(postReply[0], { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(postReply[1])); }
         state.params = JSON.parse(raw).parameters;
+        state.saved = true;
         res.writeHead(200, { 'Content-Type': 'application/json' });
         return res.end('{}');
       }
+      if (state.saved && readBack === 'drop') { return req.socket.destroy(); }
+      if (state.saved && readBack === 'error') { res.writeHead(500, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ code: 2, message: 'unavailable', details: [] })); }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(typeof state.params === 'string' ? state.params : JSON.stringify(state.params));
     });
@@ -212,5 +217,31 @@ test('updateAutoloop: a first reply that is not a set of parameters stops the sa
     const res = await run(loop.updateAutoloop, buildRequest(fake.url, ENABLE));
     assert.equal(res.statusCode, 502);
     assert.equal(posts(fake).length, 0);
+  } finally { await fake.close(); }
+});
+
+// Once loopd has accepted the save the new settings are in force, whatever happens to the read
+// that follows it. Answering as for a refused save would leave the operator believing nothing
+// changed.
+for (const readBack of ['error', 'drop']) {
+  test('updateAutoloop: a read-back that fails (' + readBack + ') after an accepted save is not reported as a failed save', async () => {
+    const fake = await startFakeLoop(PARAMS, null, readBack);
+    try {
+      const res = await run(loop.updateAutoloop, buildRequest(fake.url, ENABLE));
+      assert.equal(fake.state.params.easy_autoloop, true);
+      assert.equal(res.statusCode, 502);
+      assert.match(res.body.error, /^The settings were sent, but /);
+      assert.match(res.body.error, /Reload this screen to see what is saved/);
+    } finally { await fake.close(); }
+  });
+}
+
+test('updateAutoloop: a save that loopd does not answer is still reported as a failed save', async () => {
+  const fake = await startFakeLoop(PARAMS, [500, { code: 2, message: 'unavailable', details: [] }]);
+  try {
+    const res = await run(loop.updateAutoloop, buildRequest(fake.url, ENABLE));
+    assert.equal(res.statusCode, 500);
+    assert.doesNotMatch(JSON.stringify(res.body), /settings were sent/);
+    assert.equal(fake.state.params.easy_autoloop, false);
   } finally { await fake.close(); }
 });
