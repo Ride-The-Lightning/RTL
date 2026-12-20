@@ -378,6 +378,7 @@ export const UI_MESSAGES = {
   LEASE_UTXO: 'Leasing UTXO...',
   GET_LOOP_INFO: 'Getting Loop Info...',
   GET_LOOP_SWAPS: 'Getting List Swaps...',
+  UPDATE_AUTOLOOP: 'Saving Autoloop Settings...',
   GET_FORWARDING_HISTORY: 'Getting Forwarding History...',
   GET_LOOKUP_DETAILS: 'Getting Lookup Details...',
   GET_RTL_CONFIG: 'Getting RTL Config...',
@@ -997,7 +998,7 @@ export const LND_DEFAULT_PAGE_SETTINGS: PageSettings[] = [
   { pageId: 'loop', tables: [
     { tableId: 'loop', recordsPerPage: PAGE_SIZE, sortBy: 'initiation_time', sortOrder: SortOrderEnum.DESCENDING,
       columnSelectionSM: ['state', 'amt'],
-      columnSelection: ['state', 'initiation_time', 'amt', 'cost_server', 'cost_offchain', 'cost_onchain'] }
+      columnSelection: ['state', 'started_by', 'initiation_time', 'amt', 'cost_server', 'cost_offchain', 'cost_onchain'] }
   ] }
 ];
 
@@ -1125,7 +1126,7 @@ export const LND_PAGE_DEFS: LNDPageDefinitions = {
   loop: {
     loop: {
       maxColumns: 8,
-      allowedColumns: [{ column:'state' }, { column:'initiation_time' }, { column:'last_update_time' }, { column:'amt', label: 'Amount' }, { column:'cost_server' },
+      allowedColumns: [{ column:'state' }, { column:'started_by' }, { column:'initiation_time' }, { column:'last_update_time' }, { column:'amt', label: 'Amount' }, { column:'cost_server' },
       { column:'cost_offchain' }, { column:'cost_onchain' }, { column:'htlc_address' }, { column:'id' }, { column:'id_bytes', label: 'ID (Bytes)' }]
     }
   }

@@ -126,12 +126,20 @@ export class SwapsComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
     };
   }
 
+  // loopd labels the swaps it starts by itself: '[reserved]: easy-autoloop-out' for Easy
+  // Autoloop, '[reserved]: autoloop-out' or '-in' for its threshold rules.
+  startedBy(swap: LoopSwapStatus) {
+    const label = swap?.label || '';
+    return label.startsWith('[reserved]: easy-autoloop') ? 'Easy Autoloop' : label.startsWith('[reserved]: autoloop') ? 'Autoloop' : 'Manual';
+  }
+
   onSwapClick(selSwap: LoopSwapStatus, event: any) {
     this.loopService.getSwap(selSwap.id_bytes?.replace(/\//g, '_')?.replace(/\+/g, '-') || '').pipe(takeUntil(this.unSubs[1])).
       subscribe((fetchedSwap: LoopSwapStatus) => {
         const reorderedSwap: MessageDataField[][] = [
           [{ key: 'state', value: LoopStateEnum[fetchedSwap.state || ''], title: 'Status', width: 50, type: DataTypeEnum.STRING },
           { key: 'amt', value: fetchedSwap.amt, title: 'Amount (Sats)', width: 50, type: DataTypeEnum.NUMBER }],
+          [{ key: 'started_by', value: this.startedBy(fetchedSwap), title: 'Started By', width: 100, type: DataTypeEnum.STRING }],
           [{ key: 'initiation_time', value: (fetchedSwap.initiation_time || 0) / 1000000000, title: 'Initiation Time', width: 50, type: DataTypeEnum.DATE_TIME },
           { key: 'last_update_time', value: (fetchedSwap.last_update_time || 0) / 1000000000, title: 'Last Update Time', width: 50, type: DataTypeEnum.DATE_TIME }],
           [{ key: 'cost_server', value: fetchedSwap.cost_server, title: 'Server Cost (Sats)', width: 33, type: DataTypeEnum.NUMBER },
@@ -154,7 +162,7 @@ export class SwapsComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
   }
 
   loadSwapsTable(swaps) {
-    this.listSwaps = new MatTableDataSource<LoopSwapStatus>([...swaps]);
+    this.listSwaps = new MatTableDataSource<LoopSwapStatus>(swaps.map((swap: LoopSwapStatus) => ({ ...swap, started_by: this.startedBy(swap) })));
     this.listSwaps.sort = this.sort;
     this.listSwaps.sortingDataAccessor = (data: any, sortHeaderId: string) => ((data[sortHeaderId] && isNaN(data[sortHeaderId])) ? data[sortHeaderId].toLocaleLowerCase() : data[sortHeaderId] ? +data[sortHeaderId] : null);
     this.listSwaps.paginator = this.paginator;

@@ -176,9 +176,9 @@ entering at `/rtl/` got a 403 on its first POST (issue #1710), and
 
 A **Loop harness** sits behind a second profile (`docker compose --profile loop up -d`): a
 regtest Loop server on `bob`, `loopd` on `alice`, and a second RTL on port 3002 with Loop
-enabled. Run `docker/scripts/verify-loop.sh` (18 assertions, exits non-zero) after touching
+enabled. Run `docker/scripts/verify-loop.sh` (23 assertions, exits non-zero) after touching
 `server/controllers/shared/loop.ts` or `setSwapServerOptions`; it takes a Loop Out and a
-Loop In to `SUCCESS` through RTL's API.
+Loop In to `SUCCESS` through RTL's API, and switches Easy Autoloop on and off.
 
 Backend regression tests live in `test/backend/` (plain `node:test`, run against the
 compiled `backend/`). `npm run test` compiles the backend, then runs them

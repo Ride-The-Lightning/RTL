@@ -184,6 +184,9 @@ export class mockSessionService {
 export class mockLoopService {
 
   public swapsChanged = new BehaviorSubject<any[]>([]);
+  public autoloopChanged = new BehaviorSubject<any>(null);
+  fetchAutoloop() { };
+  updateAutoloop(update: any) { return of({}); };
   getLoopInfo() { return new Observable<any>(null); };
   getSwapsList() { };
   listSwaps() { };

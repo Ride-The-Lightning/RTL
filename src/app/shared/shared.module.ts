@@ -80,6 +80,7 @@ import { LoginTokenComponent } from './components/data-modal/login-2fa-token/log
 import { LNServicesComponent } from './components/ln-services/ln-services.component';
 import { LoopComponent } from '../shared/components/ln-services/loop/loop.component';
 import { SwapsComponent } from '../shared/components/ln-services/loop/swaps/swaps.component';
+import { AutoloopComponent } from '../shared/components/ln-services/loop/autoloop/autoloop.component';
 import { LoopModalComponent } from '../shared/components/ln-services/loop/loop-modal/loop-modal.component';
 import { LoopQuoteComponent } from '../shared/components/ln-services/loop/loop-quote/loop-quote.component';
 import { LoopStatusComponent } from '../shared/components/ln-services/loop/loop-status/loop-status.component';
@@ -246,6 +247,7 @@ export const DEFAULT_DATE_FORMAT: MatDateFormats = {
     LNServicesComponent,
     LoopComponent,
     SwapsComponent,
+    AutoloopComponent,
     LoopModalComponent,
     LoopQuoteComponent,
     LoopStatusComponent,
@@ -294,6 +296,7 @@ export const DEFAULT_DATE_FORMAT: MatDateFormats = {
     LNServicesComponent,
     LoopComponent,
     SwapsComponent,
+    AutoloopComponent,
     LoopModalComponent,
     LoopQuoteComponent,
     LoopStatusComponent,

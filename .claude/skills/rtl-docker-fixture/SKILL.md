@@ -50,7 +50,7 @@ also behind a profile:
 
 ```bash
 docker compose --profile loop up -d
-./scripts/verify-loop.sh      # 18 assertions incl. a Loop Out and a Loop In to SUCCESS
+./scripts/verify-loop.sh      # 23 assertions incl. a Loop Out and a Loop In to SUCCESS
 bin/loop-cli listswaps        # the loop CLI against loopd
 ```
 

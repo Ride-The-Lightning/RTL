@@ -1,7 +1,7 @@
 import exprs from 'express';
 const { Router } = exprs;
 import { isAuthenticated } from '../../utils/authCheck.js';
-import { loopInfo, loopInTerms, loopInQuote, loopInTermsAndQuotes, loopIn, loopOutTerms, loopOutQuote, loopOutTermsAndQuotes, loopOut, swaps, swap } from '../../controllers/shared/loop.js';
+import { loopInfo, loopInTerms, loopInQuote, loopInTermsAndQuotes, loopIn, loopOutTerms, loopOutQuote, loopOutTermsAndQuotes, loopOut, swaps, swap, autoloop, updateAutoloop } from '../../controllers/shared/loop.js';
 
 const router = Router();
 
@@ -16,5 +16,7 @@ router.get('/out/termsAndQuotes', isAuthenticated, loopOutTermsAndQuotes);
 router.post('/out', isAuthenticated, loopOut);
 router.get('/swaps', isAuthenticated, swaps);
 router.get('/swap/:id', isAuthenticated, swap);
+router.get('/autoloop', isAuthenticated, autoloop);
+router.post('/autoloop', isAuthenticated, updateAutoloop);
 
 export default router;

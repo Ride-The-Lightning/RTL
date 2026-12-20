@@ -35,4 +35,33 @@ export interface LoopSwapStatus {
   id_bytes?: string;
   last_update_time?: number;
   id?: string;
+  label?: string;
+  // Set by the swaps table from `label`: Manual, Easy Autoloop or Autoloop.
+  started_by?: string;
+}
+
+// The part of loopd's liquidity parameters that the Autoloop tab reads. Amounts and periods
+// come as strings, as loopd's REST gateway sends 64-bit numbers.
+export interface LoopAutoloop {
+  easy_autoloop?: boolean;
+  easy_autoloop_local_target_sat?: string;
+  autoloop_budget_sat?: string;
+  autoloop_budget_refresh_period_sec?: string;
+  fee_ppm?: string;
+  fee_categories_set?: boolean;
+  autoloop?: boolean;
+  rules_count?: number;
+}
+
+export interface LoopAutoloopUpdate {
+  easyAutoloop: boolean;
+  localTargetSat?: number;
+  budgetSat?: number;
+  budgetRefreshPeriodSec?: number;
+  feePpm?: number;
+}
+
+export interface LoopAutoloopState {
+  settings: LoopAutoloop | null;
+  error: string;
 }

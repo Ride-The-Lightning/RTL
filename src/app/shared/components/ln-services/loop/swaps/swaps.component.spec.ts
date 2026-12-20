@@ -61,6 +61,28 @@ describe('SwapsComponent', () => {
     expect(getComputedStyle(wrapper).alignItems).toBe('center');
   });
 
+  it('should say who started a swap from the label loopd gives it', () => {
+    expect(component.startedBy({ label: '[reserved]: easy-autoloop-out' })).toBe('Easy Autoloop');
+    expect(component.startedBy({ label: '[reserved]: autoloop-out' })).toBe('Autoloop');
+    expect(component.startedBy({ label: '[reserved]: autoloop-in' })).toBe('Autoloop');
+    expect(component.startedBy({ label: '' })).toBe('Manual');
+    expect(component.startedBy({ label: 'my autoloop note' })).toBe('Manual');
+    expect(component.startedBy({})).toBe('Manual');
+  });
+
+  it('should show who started each swap in the Started By column and filter on it', () => {
+    component.displayedColumns = ['state', 'started_by', 'actions'];
+    component.loadSwapsTable([{ state: 'SUCCESS', label: '[reserved]: easy-autoloop-out' }, { state: 'SUCCESS', label: '' }]);
+    fixture.detectChanges();
+    const cells = () => Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('td.mat-column-started_by')).map((cell) => cell.textContent?.trim());
+    expect(cells()).toEqual(['Easy Autoloop', 'Manual']);
+    component.selFilterBy = 'started_by';
+    component.selFilter = 'manual';
+    component.applyFilter();
+    fixture.detectChanges();
+    expect(cells()).toEqual(['Manual']);
+  });
+
   afterEach(() => {
     TestBed.resetTestingModule();
   });

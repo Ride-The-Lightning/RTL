@@ -48,11 +48,13 @@ const describeReply = (body) => {
   return text.length > 1000 ? text.substring(0, 1000) + '... (' + text.length + ' characters)' : text;
 };
 
-const invalidLoopReply = (req, res, errTitle, body, swapMayHaveStarted = false) => {
+const invalidLoopReply = (req, res, errTitle, body, swapMayHaveStarted = false, settingsMayBeSaved = false) => {
   // Worded without identifiers or acronyms: the UI title-cases error text word by word.
-  const errMsg = swapMayHaveStarted ?
-    'The address configured for Loop did not answer like a Loop server, but the swap may have started. Check the swap history before trying again, and check that the address points at loopd, port 8081 by default.' :
-    'The address configured for Loop did not answer like a Loop server. Check that it points at loopd, port 8081 by default, and not at another service.';
+  const errMsg = settingsMayBeSaved ?
+    'The settings were sent, but the address configured for Loop did not answer like a Loop server when they were read back. Reload this screen to see what is saved.' :
+    swapMayHaveStarted ?
+      'The address configured for Loop did not answer like a Loop server, but the swap may have started. Check the swap history before trying again, and check that the address points at loopd, port 8081 by default.' :
+      'The address configured for Loop did not answer like a Loop server. Check that it points at loopd, port 8081 by default, and not at another service.';
   logger.log({ selectedNode: req.session.selectedNode, level: 'ERROR', fileName: 'Loop', msg: errTitle, error: errMsg + ' (swapServerUrl: ' + req.session.selectedNode.settings.swapServerUrl + ', reply: ' + describeReply(body) + ')' });
   return res.status(502).json({ message: errTitle, error: errMsg });
 };
@@ -74,6 +76,105 @@ const quoteAmount = (req, res) => {
   const amount = common.parseQueryInt(req.params.amount);
   if (amount === undefined || amount === null) { common.invalidQueryParam(res, 'amount', 'a non-negative integer'); return null; }
   return amount;
+};
+
+// Easy Autoloop. loopd keeps one set of liquidity parameters, and those cover more than the
+// screen shows: threshold rules, per-category fee limits, the destination address and so on.
+// Only the fields below are read for the UI or changed by it.
+const PARAMS_FIELDS = ['autoloop_budget_sat', 'autoloop_budget_refresh_period_sec', 'fee_ppm'];
+const EASY_FIELDS = ['easy_autoloop', 'easy_autoloop_local_target_sat'];
+const FEE_CATEGORY_FIELDS = ['max_swap_fee_ppm', 'max_routing_fee_ppm', 'max_prepay_routing_fee_ppm', 'max_prepay_sat', 'max_miner_fee_sat'];
+const MAX_FEE_PPM = 1000000;
+
+const autoloopView = (params) => ({
+  easy_autoloop: params.easy_autoloop === true,
+  easy_autoloop_local_target_sat: params.easy_autoloop_local_target_sat,
+  autoloop_budget_sat: params.autoloop_budget_sat,
+  autoloop_budget_refresh_period_sec: params.autoloop_budget_refresh_period_sec,
+  fee_ppm: params.fee_ppm,
+  // loopd takes either one overall fee limit (fee_ppm) or a limit per category, never both.
+  fee_categories_set: FEE_CATEGORY_FIELDS.some((field) => !!params[field] && +params[field] !== 0),
+  autoloop: params.autoloop === true,
+  rules_count: Array.isArray(params.rules) ? params.rules.length : 0
+});
+
+// Answers the client and returns false unless `params` is a set of liquidity parameters from a
+// loopd that has Easy Autoloop.
+const checkLiquidityParams = (req, res, errTitle, params) => {
+  if (!isLoopReply(params, PARAMS_FIELDS)) { invalidLoopReply(req, res, errTitle, params); return false; }
+  if (!isLoopReply(params, EASY_FIELDS)) {
+    const errMsg = 'The connected Loop daemon does not support Easy Autoloop. Upgrade it to use this screen.';
+    logger.log({ selectedNode: req.session.selectedNode, level: 'ERROR', fileName: 'Loop', msg: errTitle, error: errMsg });
+    res.status(501).json({ message: errTitle, error: errMsg });
+    return false;
+  }
+  return true;
+};
+
+export const autoloop = (req, res, next) => {
+  logger.log({ selectedNode: req.session.selectedNode, level: 'INFO', fileName: 'Loop', msg: 'Getting Autoloop Settings..' });
+  const options = swapOptions(req, res, 'Get Autoloop Settings Error');
+  if (!options) { return; }
+  options.uri = '/v1/liquidity/params';
+  request(options).then((params) => {
+    if (!checkLiquidityParams(req, res, 'Get Autoloop Settings Error', params)) { return; }
+    logger.log({ selectedNode: req.session.selectedNode, level: 'INFO', fileName: 'Loop', msg: 'Autoloop Settings Received', data: params });
+    res.status(200).json(autoloopView(params));
+  }).catch((errRes) => {
+    const err = common.handleError(errRes, 'Loop', 'Get Autoloop Settings Error', req.session.selectedNode);
+    return res.status(err.statusCode).json({ message: err.message, error: err.error });
+  });
+};
+
+// A whole number of at least `min` sent as a JSON number. Strings are refused: the values decide
+// how much loopd may spend unattended, so nothing is coerced.
+const isCount = (value, min, max = Number.MAX_SAFE_INTEGER) => typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
+const invalidAutoloopField = (res, name, expected) => res.status(400).json({ message: name + ' must be ' + expected, error: 'Invalid request body' });
+
+export const updateAutoloop = (req, res, next) => {
+  const { easyAutoloop, localTargetSat, budgetSat, budgetRefreshPeriodSec, feePpm } = req.body || {};
+  logger.log({ selectedNode: req.session.selectedNode, level: 'INFO', fileName: 'Loop', msg: 'Updating Autoloop Settings..' });
+  if (typeof easyAutoloop !== 'boolean') { return invalidAutoloopField(res, 'easyAutoloop', 'true or false'); }
+  // Switching on needs the target, the budget and its period stated in the same request, so that
+  // what was confirmed on screen is what is saved. Switching off may leave them out.
+  const needed = (value) => (easyAutoloop || value !== undefined);
+  if (needed(localTargetSat) && !isCount(localTargetSat, 1)) { return invalidAutoloopField(res, 'localTargetSat', 'a whole number of Sats greater than zero'); }
+  if (needed(budgetSat) && !isCount(budgetSat, 1)) { return invalidAutoloopField(res, 'budgetSat', 'a whole number of Sats greater than zero'); }
+  if (needed(budgetRefreshPeriodSec) && !isCount(budgetRefreshPeriodSec, 1)) { return invalidAutoloopField(res, 'budgetRefreshPeriodSec', 'a whole number of seconds greater than zero'); }
+  if (feePpm !== undefined && !isCount(feePpm, 1, MAX_FEE_PPM)) { return invalidAutoloopField(res, 'feePpm', 'a whole number from 1 to ' + MAX_FEE_PPM); }
+  const options = swapOptions(req, res, 'Update Autoloop Settings Error');
+  if (!options) { return; }
+  options.uri = '/v1/liquidity/params';
+  // loopd replaces the whole set on save, so the current set is read first and sent back with
+  // only these fields changed. Rules and limits set elsewhere stay as they are.
+  request({ ...options }).then((params) => {
+    if (!checkLiquidityParams(req, res, 'Update Autoloop Settings Error', params)) { return null; }
+    // loopd dispatches Easy Autoloop swaps only while its general autoloop switch is on too, so
+    // switching on sets both. With that switch on and Easy Autoloop off, loopd acts on its
+    // threshold rules instead, so switching Easy Autoloop off clears both; when it was not on
+    // in the first place the general switch is not this screen's to change.
+    const parameters = { ...params, easy_autoloop: easyAutoloop };
+    if (easyAutoloop) {
+      parameters.autoloop = true;
+    } else if (params.easy_autoloop === true) {
+      parameters.autoloop = false;
+    }
+    if (localTargetSat !== undefined) { parameters.easy_autoloop_local_target_sat = String(localTargetSat); }
+    if (budgetSat !== undefined) { parameters.autoloop_budget_sat = String(budgetSat); }
+    if (budgetRefreshPeriodSec !== undefined) { parameters.autoloop_budget_refresh_period_sec = String(budgetRefreshPeriodSec); }
+    if (feePpm !== undefined) { parameters.fee_ppm = String(feePpm); }
+    logger.log({ selectedNode: req.session.selectedNode, level: 'DEBUG', fileName: 'Loop', msg: 'Autoloop Settings Body', data: parameters });
+    return request.post({ ...options, body: { parameters } }).then(() => request({ ...options })).then((saved) => {
+      // loopd has accepted the save by now, so a second reply that cannot be read is not a
+      // failed save.
+      if (!isLoopReply(saved, PARAMS_FIELDS.concat(EASY_FIELDS))) { return invalidLoopReply(req, res, 'Update Autoloop Settings Error', saved, false, true); }
+      logger.log({ selectedNode: req.session.selectedNode, level: 'INFO', fileName: 'Loop', msg: 'Autoloop Settings Updated', data: saved });
+      return res.status(200).json(autoloopView(saved));
+    });
+  }).catch((errRes) => {
+    const err = common.handleError(errRes, 'Loop', 'Update Autoloop Settings Error', req.session.selectedNode);
+    return res.status(err.statusCode).json({ message: err.message, error: err.error });
+  });
 };
 
 export const loopOut = (req, res, next) => {

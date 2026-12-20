@@ -265,7 +265,7 @@ It is behind a compose profile, so a plain `docker compose up -d` does not start
 ```bash
 docker compose --profile loop up -d
 ./scripts/seed.sh                # once, on a fresh network
-./scripts/verify-loop.sh         # 18 assertions, two real swaps
+./scripts/verify-loop.sh         # 23 assertions, two real swaps
 ```
 
 Then open <http://localhost:3002> — password `rtldev` — for an RTL on `alice` with Loop
