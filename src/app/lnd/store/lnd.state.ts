@@ -1,6 +1,6 @@
 import { ApiCallsListLND } from '../../shared/models/apiCallsPayload';
 import { APICallStatusEnum, LND_DEFAULT_PAGE_SETTINGS } from '../../shared/services/consts-enums-functions';
-import { GetInfo, Peer, Fees, NetworkInfo, BlockchainBalance, Channel, ListInvoices, PendingChannels, ClosedChannel, Transaction, SwitchRes, PendingChannelsSummary, UTXO, ListPayments, LightningBalance, ChannelsSummary } from '../../shared/models/lndModels';
+import { GetInfo, Peer, Fees, NetworkInfo, BlockchainBalance, Channel, ListInvoices, ListOffers, PendingChannels, ClosedChannel, Transaction, SwitchRes, PendingChannelsSummary, UTXO, ListPayments, LightningBalance, ChannelsSummary } from '../../shared/models/lndModels';
 import { PageSettings } from '../../shared/models/pageSettings';
 
 export interface LNDState {
@@ -21,6 +21,7 @@ export interface LNDState {
   utxos: UTXO[];
   listPayments: ListPayments;
   listInvoices: ListInvoices;
+  listOffers: ListOffers;
   allLightningTransactions: { listPaymentsAll: ListPayments, listInvoicesAll: ListInvoices };
   forwardingHistory: SwitchRes;
 }
@@ -41,6 +42,7 @@ export const initLNDState: LNDState = {
     FetchUTXOs: { status: APICallStatusEnum.UN_INITIATED },
     FetchTransactions: { status: APICallStatusEnum.UN_INITIATED },
     FetchLightningTransactions: { status: APICallStatusEnum.UN_INITIATED },
+    FetchOffers: { status: APICallStatusEnum.UN_INITIATED },
     FetchNetwork: { status: APICallStatusEnum.UN_INITIATED }
   },
   pageSettings: LND_DEFAULT_PAGE_SETTINGS,
@@ -68,6 +70,7 @@ export const initLNDState: LNDState = {
   utxos: [],
   listPayments: { payments: [] },
   listInvoices: { invoices: [] },
+  listOffers: { offers: [], unavailable: '' },
   allLightningTransactions: {
     listPaymentsAll: {
       payments: [],

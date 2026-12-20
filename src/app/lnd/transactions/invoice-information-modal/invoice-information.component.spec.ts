@@ -46,6 +46,29 @@ describe('InvoiceInformationComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  const dialogText = () => (fixture.nativeElement.textContent || '').replace(/\s+/g, '');
+  const offerInvoice = (detail: any) => ({ r_hash: 'cd'.repeat(32), payment_request: '', value: '21000', memo: 'beans', creation_date: 1700000000, state: 'SETTLED', bolt12_detail: { offer_hash: 'aa'.repeat(32), invreq_payer_id: '03' + 'ef'.repeat(32), quantity: '0', payer_note: '', ...detail } });
+
+  it('should name the offer an invoice was paid to, without opening Show Advanced', () => {
+    component.invoice = offerInvoice({});
+    fixture.detectChanges();
+    expect(dialogText()).toContain('PaidToOffer(OfferHash)' + 'aa'.repeat(32));
+    expect(dialogText()).not.toContain('Quantity');
+  });
+
+  it('should show the quantity and the payer\'s note of an offer invoice that has them', () => {
+    component.invoice = offerInvoice({ quantity: '3', payer_note: 'for the office' });
+    fixture.detectChanges();
+    expect(dialogText()).toContain('Quantity3');
+    expect(dialogText()).toContain('PayerNotefortheoffice');
+  });
+
+  it('should show no offer for an invoice that was not paid to one', () => {
+    component.invoice = { r_hash: 'ab'.repeat(32), payment_request: 'lnbcrt10u1test', value: '1000', memo: 'coffee', creation_date: 1700000000, state: 'OPEN' };
+    fixture.detectChanges();
+    expect(dialogText()).not.toContain('PaidToOffer');
+  });
+
   // The dialog surface hides what does not fit (root.scss), so the block the details are in has
   // to scroll. The specs make it short, so that there is something to scroll in any window.
   const openAdvanced = (htlcs: any[]): HTMLElement => {

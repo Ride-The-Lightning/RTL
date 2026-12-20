@@ -75,6 +75,26 @@
               <span class="overflow-wrap foreground-secondary-text">{{invoice?.r_hash || ''}}</span>
             </div>
           </div>
+          <ng-container *ngIf="invoice?.bolt12_detail">
+            <mat-divider class="my-1" [inset]="true" />
+            <div fxLayout="row">
+              <div fxFlex="100">
+                <h4 fxLayoutAlign="start" class="font-bold-500">Paid To Offer (Offer Hash)</h4>
+                <span class="overflow-wrap foreground-secondary-text">{{invoice.bolt12_detail.offer_hash}}</span>
+              </div>
+            </div>
+            <mat-divider *ngIf="+invoice.bolt12_detail.quantity > 0 || invoice.bolt12_detail.payer_note" class="my-1" [inset]="true" />
+            <div *ngIf="+invoice.bolt12_detail.quantity > 0 || invoice.bolt12_detail.payer_note" fxLayout="row">
+              <div fxFlex="50">
+                <h4 fxLayoutAlign="start" class="font-bold-500">Quantity</h4>
+                <span class="overflow-wrap foreground-secondary-text">{{+invoice.bolt12_detail.quantity > 0 ? (invoice.bolt12_detail.quantity | number) : 'N/A'}}</span>
+              </div>
+              <div fxFlex="50">
+                <h4 fxLayoutAlign="start" class="font-bold-500">Payer Note</h4>
+                <span class="overflow-wrap foreground-secondary-text">{{invoice.bolt12_detail.payer_note || 'N/A'}}</span>
+              </div>
+            </div>
+          </ng-container>
           <div *ngIf="showAdvanced">
             <ng-container *ngTemplateOutlet="advancedBlock" />
           </div>

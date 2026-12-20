@@ -41,6 +41,13 @@ this release should add its entry under the appropriate section below.
   so the item never appeared. The table now reads `settings.swapServerUrl`, as the dashboard and
   the side navigation do. Covered by `channel-open-table.component.spec.ts`.
 
+- **Core Lightning: Export QR code downloads the offer's PDF again**
+  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)). The export passed its fonts to
+  pdfmake the way version 0.2 took them; with pdfmake 0.3 no file was produced. The fonts are now
+  registered the 0.3 way, and the PDF template is shared with the new LND offers table. An offer
+  without an amount now reads "Pay Any Amount" on the card, in place of "Open amount". Covered by
+  `offer-qr-pdf.spec.ts`, which builds a document.
+
 ## Enhancements
 
 - **LND: Easy Autoloop can be switched on and set up from the Loop page**
@@ -72,6 +79,40 @@ this release should add its entry under the appropriate section below.
   shows what is in force. Covered by
   `test/backend/loop-autoloop.test.mjs`, `autoloop.component.spec.ts` and a new section of
   `docker/scripts/verify-loop.sh`.
+
+- **LND: create BOLT 12 offers and receive payments to them**
+  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD),
+  [#1864](https://github.com/Ride-The-Lightning/RTL/issues/1864)). LND 0.22.0 can receive
+  payments to its own BOLT 12 offers. On such a node, Lightning > Transactions has an Offers tab
+  between Invoices and Lookup:
+  - **Create Offer** takes a description, an amount (leave it blank to let the payer choose), an
+    expiry in days, and Multiple Items with an optional Maximum Items, which lets a payer buy
+    more than one item in a single payment. Everything is optional, except that an offer with an
+    amount needs a description. Blinded Path is on by default: the offer then does not carry the
+    node's ID and is reached through a channel peer, so it needs a channel with a peer that
+    relays onion messages. Switched off, the offer contains the node's ID, and the dialog says
+    so. The new offer is shown as text and QR code.
+  - The table lists each offer with its status (active, disabled or expired). The Actions menu of
+    a row has View Info, Copy Offer, View Payments, Export QR code (a PDF, for an active offer),
+    and Disable Offer or Enable Offer. Disabling asks first: a disabled offer gives payers no new
+    invoice and takes no payment.
+  - A payment to an offer is an invoice in the Invoices tab, marked with a tag before its memo;
+    its details name the offer, the quantity and the payer's note. View Payments opens the
+    Invoices tab filtered to one offer, among the invoices loaded there. When an offer is paid
+    while RTL is open, a message says so and the invoice appears in the list.
+
+  Things to know:
+  - LND needs `protocol.bolt12-offers` and `db.use-native-sql`, on a SQLite or Postgres database.
+    Without them the tab says what the node needs in place of the table. On LND older than 0.22.0
+    the tab is not shown.
+  - LND 0.22.0 cannot pay an offer, so there is nothing for that here.
+  - To hear about paid offers, RTL keeps one invoice stream open to each LND node on 0.22.0 or
+    later.
+
+  RTL's API gains `GET` and `POST /api/lnd/offers`, `POST /api/lnd/offers/disable` and
+  `POST /api/lnd/offers/enable`; hashes are hex. Covered by `test/backend/lnd-offers.test.mjs`,
+  `lnd-invoices-bolt12.test.mjs`, `lnd-offer-invoice-stream.test.mjs` and the specs beside the new
+  components.
 
 ## Dependencies
 

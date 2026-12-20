@@ -3,7 +3,8 @@ import { createReducer, on } from '@ngrx/store';
 import { initLNDState } from './lnd.state';
 import { addInvoice, removeChannel, removePeer, resetLNDStore, setChannels, setAllLightningTransactions, setBalanceBlockchain,
   setClosedChannels, setFees, setForwardingHistory, setInfo, setInvoices, setNetwork, setPayments, setPeers,
-  setPendingChannels, setTransactions, setUTXOs, updateLNDAPICallStatus, updateInvoice, updatePayment, setPageSettings } from './lnd.actions';
+  setPendingChannels, setTransactions, setUTXOs, updateLNDAPICallStatus, updateInvoice, updatePayment, setPageSettings,
+  setOffers, addOffer, updateOffer, saveOfferInvoice } from './lnd.actions';
 import { Channel, ClosedChannel, SetAllLightningTransactions } from '../../shared/models/lndModels';
 import { PageSettings } from '../../shared/models/pageSettings';
 import { LND_DEFAULT_PAGE_SETTINGS } from '../../shared/services/consts-enums-functions';
@@ -64,6 +65,20 @@ export const LNDReducer = createReducer(initLNDState,
     return {
       ...state,
       listInvoices: modifiedListInvoices
+    };
+  }),
+  // An offer's invoice arrives when it is paid: new to the list the first time, then matched by
+  // its hash, as it has no payment request.
+  on(saveOfferInvoice, (state, { payload }) => {
+    const invoices = state.listInvoices.invoices || [];
+    const known = invoices.some((invoice) => invoice.r_hash === payload.r_hash);
+    return {
+      ...state,
+      listInvoices: {
+        ...state.listInvoices,
+        invoices: known ? invoices.map((invoice) => ((invoice.r_hash === payload.r_hash) ? payload : invoice)) : [payload, ...invoices],
+        total_invoices: known ? state.listInvoices.total_invoices : (+(state.listInvoices.total_invoices || 0) + 1)
+      }
     };
   }),
   on(updatePayment, (state, { payload }) => {
@@ -143,6 +158,18 @@ export const LNDReducer = createReducer(initLNDState,
   on(setNetwork, (state, { payload }) => ({
     ...state,
     networkInfo: payload
+  })),
+  on(setOffers, (state, { payload }) => ({
+    ...state,
+    listOffers: { offers: payload.offers || [], unavailable: payload.unavailable || '' }
+  })),
+  on(addOffer, (state, { payload }) => ({
+    ...state,
+    listOffers: { ...state.listOffers, offers: [payload, ...state.listOffers.offers] }
+  })),
+  on(updateOffer, (state, { payload }) => ({
+    ...state,
+    listOffers: { ...state.listOffers, offers: state.listOffers.offers.map((offer) => ((offer.offer_hash === payload.offer_hash) ? { ...offer, disabled: payload.disabled } : offer)) }
   })),
   on(setInvoices, (state, { payload }) => {
     if (!payload.total_invoices) {

@@ -54,6 +54,9 @@ import { ChannelCapacityInfoComponent } from './home/channel-capacity-info/chann
 import { ChannelLiquidityInfoComponent } from './home/channel-liquidity-info/channel-liquidity-info.component';
 import { NetworkInfoComponent } from './network-info/network-info.component';
 import { InvoiceInformationComponent } from './transactions/invoice-information-modal/invoice-information.component';
+import { LNDOffersTableComponent } from './transactions/offers/offers-table/offers-table.component';
+import { LNDCreateOfferComponent } from './transactions/offers/create-offer-modal/create-offer.component';
+import { LNDOfferInformationComponent } from './transactions/offers/offer-information-modal/offer-information.component';
 import { ChannelRebalanceComponent } from './peers-channels/channels/channel-rebalance-modal/channel-rebalance.component';
 import { ChannelRebalanceInfographicsComponent } from './peers-channels/channels/channel-rebalance-infographics/channel-rebalance-infographics.component';
 import { CloseChannelComponent } from './peers-channels/channels/close-channel-modal/close-channel.component';
@@ -125,6 +128,9 @@ import { LNDUnlockedGuard } from '../shared/services/auth.guard';
     ChannelLiquidityInfoComponent,
     NetworkInfoComponent,
     InvoiceInformationComponent,
+    LNDOffersTableComponent,
+    LNDCreateOfferComponent,
+    LNDOfferInformationComponent,
     ChannelRebalanceComponent,
     ChannelRebalanceInfographicsComponent,
     OpenChannelComponent,

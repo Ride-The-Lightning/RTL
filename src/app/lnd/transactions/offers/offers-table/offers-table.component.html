@@ -1,0 +1,113 @@
+<div fxLayout="column" fxFlex="100" fxLayoutAlign="start stretch" class="padding-gap">
+  <div *ngIf="unavailableMessage !== ''" fxLayout="row" fxLayoutAlign="start center" class="alert alert-info">
+    <fa-icon class="mr-1 alert-icon" [icon]="faInfoCircle" />
+    <span>{{unavailableMessage}}</span>
+  </div>
+  <div *ngIf="unavailableMessage === ''" fxLayout="row">
+    <button mat-flat-button color="primary" tabindex="1" (click)="openCreateOfferModal()">Create Offer</button>
+  </div>
+  <div fxLayout="column" fxLayoutAlign="start stretch" [ngClass]="{'display-none': unavailableMessage !== ''}">
+    <div fxLayout="column" fxLayoutAlign="start stretch" fxLayout.gt-sm="row wrap" class="page-sub-title-container mt-1">
+      <div fxFlex="70" fxLayoutAlign="start start" fxLayoutAlign.gt-sm="start center">
+        <fa-icon class="page-title-img mr-1" [icon]="faHistory" />
+        <span class="page-title">Offers History</span>
+      </div>
+      <div fxFlex.gt-xs="30" fxLayoutAlign.gt-xs="space-between center" fxLayout="row" fxLayoutAlign="space-between stretch">
+        <mat-form-field fxLayout="column" fxFlex="49">
+          <mat-label>Filter By</mat-label>
+          <mat-select tabindex="1" name="filterBy" [(ngModel)]="selFilterBy" (selectionChange)="selFilter=''; applyFilter()">
+            <perfect-scrollbar><mat-option *ngFor="let column of filterColumns" [value]="column.column">{{column.label}}</mat-option></perfect-scrollbar>
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field fxLayout="column" fxFlex="49">
+          <mat-label>Filter</mat-label>
+          <input matInput name="filter" [(ngModel)]="selFilter" (input)="applyFilter()" (keyup)="applyFilter()">
+        </mat-form-field>
+      </div>
+    </div>
+    <div fxLayout="column" fxFlex="100" class="table-container" [perfectScrollbar]>
+      <mat-progress-bar *ngIf="apiCallStatus?.status === apiCallStatusEnum.INITIATED" mode="indeterminate" />
+      <table #table mat-table fxFlex="100" matSort [matSortActive]="tableSetting.sortBy" [matSortDirection]="tableSetting.sortOrder" [dataSource]="offers" [ngClass]="{'error-border': errorMessage !== ''}">
+        <ng-container matColumnDef="status_dot">
+          <th *matHeaderCellDef mat-header-cell matTooltip="Status"></th>
+          <td *matCellDef="let offer" mat-cell>
+            <span class="dot" matTooltipPosition="right" [matTooltip]="offer.status" [ngClass]="{'green': offer.status === offerStatus.ACTIVE, 'red': offer.status === offerStatus.DISABLED, 'yellow': offer.status === offerStatus.EXPIRED, 'mr-0': screenSize === screenSizeEnum.XS}"></span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="creation_date">
+          <th *matHeaderCellDef mat-header-cell mat-sort-header>Date Created</th>
+          <td *matCellDef="let offer" mat-cell>{{(offer.creation_date * 1000) | date:'dd/MMM/y HH:mm'}}</td>
+        </ng-container>
+        <ng-container matColumnDef="description">
+          <th *matHeaderCellDef mat-header-cell mat-sort-header>Description</th>
+          <td *matCellDef="let offer" mat-cell>
+            <div class="ellipsis-parent" [ngStyle]="{'width': (screenSize === screenSizeEnum.XS) ? '6rem' : colWidth}">
+              <span class="ellipsis-child">{{offer.description}}</span>
+            </div>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="amount_sat">
+          <th *matHeaderCellDef mat-header-cell mat-sort-header arrowPosition="before"><span fxLayoutAlign="end center">Amount (Sats)</span></th>
+          <td *matCellDef="let offer" mat-cell><span fxLayoutAlign="end center">{{!offer.decoded ? 'N/K' : offer.amount_sat ? (offer.amount_sat | number) : 'Any'}}</span></td>
+        </ng-container>
+        <ng-container matColumnDef="absolute_expiry">
+          <th *matHeaderCellDef mat-header-cell mat-sort-header>Expiry</th>
+          <td *matCellDef="let offer" mat-cell>{{!offer.decoded ? 'N/K' : +offer.absolute_expiry > 0 ? ((offer.absolute_expiry * 1000) | date:'dd/MMM/y HH:mm') : 'Never'}}</td>
+        </ng-container>
+        <ng-container matColumnDef="quantity_max">
+          <th *matHeaderCellDef mat-header-cell mat-sort-header>Maximum Quantity</th>
+          <td *matCellDef="let offer" mat-cell>{{!offer.decoded ? 'N/K' : offer.quantity_max === null ? 'Not Offered' : offer.quantity_max === '0' ? 'No Limit' : (offer.quantity_max | number)}}</td>
+        </ng-container>
+        <ng-container matColumnDef="blinded">
+          <th *matHeaderCellDef mat-header-cell mat-sort-header>Blinded</th>
+          <td *matCellDef="let offer" mat-cell>{{!offer.decoded ? 'N/K' : offer.blinded ? 'Yes' : 'No'}}</td>
+        </ng-container>
+        <ng-container matColumnDef="offer_hash">
+          <th *matHeaderCellDef mat-header-cell mat-sort-header>Offer Hash</th>
+          <td *matCellDef="let offer" mat-cell>
+            <div class="ellipsis-parent" [ngStyle]="{'width': (screenSize === screenSizeEnum.XS) ? '6rem' : colWidth}">
+              <span class="ellipsis-child">{{offer.offer_hash}}</span>
+            </div>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="offer">
+          <th *matHeaderCellDef mat-header-cell mat-sort-header>Offer</th>
+          <td *matCellDef="let offer" mat-cell>
+            <div class="ellipsis-parent" [ngStyle]="{'width': (screenSize === screenSizeEnum.XS) ? '6rem' : colWidth}">
+              <span class="ellipsis-child">{{offer.offer}}</span>
+            </div>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="actions">
+          <th *matHeaderCellDef mat-header-cell><span fxLayoutAlign="end center" class="mr-1">Actions</span></th>
+          <td *matCellDef="let offer" mat-cell>
+            <span fxLayoutAlign="end center">
+              <div class="bordered-box table-actions-select" fxLayoutAlign="center center">
+                <mat-select placeholder="Actions" tabindex="4" class="mr-0">
+                  <mat-select-trigger />
+                  <mat-option (click)="onOfferClick(offer)">View Info</mat-option>
+                  <mat-option rtlClipboard [payload]="offer.offer" (copied)="onCopyOffer($event)">Copy Offer</mat-option>
+                  <mat-option (click)="onViewPayments(offer)">View Payments</mat-option>
+                  <mat-option *ngIf="offer.status === offerStatus.ACTIVE" (click)="onPrintOffer(offer)">Export QR code</mat-option>
+                  <mat-option *ngIf="!offer.disabled" (click)="onDisableOffer(offer)">Disable Offer</mat-option>
+                  <mat-option *ngIf="offer.disabled" (click)="onEnableOffer(offer)">Enable Offer</mat-option>
+                </mat-select>
+              </div>
+            </span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="no_offer">
+          <td *matFooterCellDef mat-footer-cell colspan="4">
+            <p *ngIf="(!offers?.data || offers?.data?.length<1) && apiCallStatus?.status === apiCallStatusEnum.COMPLETED">No offer available.</p>
+            <p *ngIf="(!offers?.data || offers?.data?.length<1) && apiCallStatus?.status === apiCallStatusEnum.INITIATED">Getting offers...</p>
+            <p *ngIf="(!offers?.data || offers?.data?.length<1) && apiCallStatus?.status === apiCallStatusEnum.ERROR">{{errorMessage}}</p>
+          </td>
+        </ng-container>
+        <tr *matFooterRowDef="['no_offer']" mat-footer-row [ngClass]="{'display-none': offers?.data && offers?.data?.length>0}"></tr>
+        <tr *matHeaderRowDef="displayedColumns" mat-header-row></tr>
+        <tr *matRowDef="let row; columns: displayedColumns;" mat-row></tr>
+      </table>
+    </div>
+    <mat-paginator class="mb-1" [pageSize]="pageSize" [pageSizeOptions]="pageSizeOptions" [showFirstLastButtons]="screenSize === screenSizeEnum.XS ? false : true" />
+  </div>
+</div>

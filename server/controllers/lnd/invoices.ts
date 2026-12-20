@@ -2,6 +2,7 @@ import request from '../../utils/request.js';
 import { Logger, LoggerService } from '../../utils/logger.js';
 import { Common, CommonService } from '../../utils/common.js';
 import { LNDWSClient, LNDWebSocketClient } from './webSocketClient.js';
+import { hexOfferDetail } from './offerInvoice.js';
 
 let options = null;
 const logger: LoggerService = Logger;
@@ -41,6 +42,7 @@ export const invoiceLookup = (req, res, next) => {
     body.r_hash = body.r_hash ? Buffer.from(body.r_hash, 'base64').toString('hex') : '';
     body.description_hash = body.description_hash ? Buffer.from(body.description_hash, 'base64').toString('hex') : null;
     body.memo = extractKeysendMessage(body);
+    hexOfferDetail(body);
     logger.log({ selectedNode: req.session.selectedNode, level: 'INFO', fileName: 'Invoice', msg: 'Invoice Information Received', data: body });
     res.status(200).json(body);
   }).catch((errRes) => {
@@ -100,6 +102,7 @@ export const listInvoices = (req, res, next) => {
         invoice.r_hash = invoice.r_hash ? Buffer.from(invoice.r_hash, 'base64').toString('hex') : '';
         invoice.description_hash = invoice.description_hash ? Buffer.from(invoice.description_hash, 'base64').toString('hex') : null;
         invoice.memo = extractKeysendMessage(invoice);
+        hexOfferDetail(invoice);
       });
     }
     logger.log({ selectedNode: req.session.selectedNode, level: 'INFO', fileName: 'Invoice', msg: 'Sorted Invoices List Received', data: body });

@@ -39,6 +39,7 @@ export interface ApiCallsListLND {
   FetchTransactions: ApiCallStatusPayload;
   FetchNetwork: ApiCallStatusPayload;
   FetchLightningTransactions: ApiCallStatusPayload;
+  FetchOffers: ApiCallStatusPayload;
 }
 
 export interface ApiCallsListCL {

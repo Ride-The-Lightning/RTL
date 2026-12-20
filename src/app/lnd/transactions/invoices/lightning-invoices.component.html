@@ -90,7 +90,7 @@
           <th *matHeaderCellDef mat-header-cell mat-sort-header>Memo</th>
           <td *matCellDef="let invoice" mat-cell>
             <div class="ellipsis-parent" [ngStyle]="{'width': (screenSize === screenSizeEnum.XS) ? '6rem' : colWidth}">
-              <span class="ellipsis-child">{{invoice?.memo}}</span>
+              <span class="ellipsis-child"><fa-icon *ngIf="invoice?.bolt12_detail" class="mr-1" matTooltip="Paid to a BOLT 12 offer" matTooltipPosition="right" [icon]="faTag" />{{invoice?.memo}}</span>
             </div>
           </td>
         </ng-container>

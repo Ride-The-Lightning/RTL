@@ -6,6 +6,7 @@ import { Logger, LoggerService } from '../../utils/logger.js';
 import { Common, CommonService } from '../../utils/common.js';
 import { WSServer } from '../../utils/webSocketServer.js';
 import { SelectedNode } from '../../models/config.model.js';
+import { hexOfferDetail } from './offerInvoice.js';
 
 export class LNDWebSocketClient {
 
@@ -25,6 +26,14 @@ export class LNDWebSocketClient {
   // The pending invoices are listed one page at a time; ask for this many explicitly so a full
   // page can be told apart from a complete list.
   private pendingInvoicesPageSize = 100;
+
+  // LND can receive payments to its own BOLT 12 offers from this version.
+  private offersMinVersion = '0.22.0';
+  // The node-wide invoice stream followed for each such node, keyed by node index, and the
+  // highest add and settle index each has delivered, so that a stream opened again continues
+  // after the last invoice instead of missing what came in between.
+  private openOfferInvoiceStreams = new Map<number, { openedAt: number, controller: AbortController, url: string }>();
+  private offerInvoiceIndexes = new Map<number, { url: string, add: number, settle: number }>();
 
   private invoiceSubscriptionKey = (selectedNode: SelectedNode, rHash: string) => selectedNode.index + ':' + rHash?.replace(/\+/g, '-')?.replace(/[/]/g, '_');
 
@@ -189,6 +198,85 @@ export class LNDWebSocketClient {
     });
   };
 
+  // The invoice of a BOLT 12 offer is written only once it is paid, so it is never among the
+  // pending invoices subscribed to above. The node's invoice stream delivers it; only invoices
+  // that belong to an offer are sent on, the others have their own subscription. The stream has
+  // no end of its own: one that ends or fails is opened again by the next getinfo.
+  public subscribeToOfferInvoices = (options: any, selectedNode: SelectedNode) => {
+    const nodeIndex = +selectedNode.index;
+    const url = selectedNode.settings.lnServerUrl;
+    const open = this.openOfferInvoiceStreams.get(nodeIndex);
+    if (open) {
+      if (open.url === url && Date.now() - open.openedAt < this.invoiceSubscriptionMaxAgeMs) { return; }
+      // Too old to trust, or opened against a server URL the node no longer uses.
+      this.logger.log({ selectedNode: selectedNode, level: 'INFO', fileName: 'WebSocketClient', msg: 'Replacing Offer Invoices Stream' });
+      open.controller.abort();
+    }
+    let indexes = this.offerInvoiceIndexes.get(nodeIndex);
+    if (!indexes || indexes.url !== url) {
+      indexes = { url: url, add: 0, settle: 0 };
+      this.offerInvoiceIndexes.set(nodeIndex, indexes);
+    }
+    const seen = indexes;
+    const stream = { openedAt: Date.now(), controller: new AbortController(), url: url };
+    this.openOfferInvoiceStreams.set(nodeIndex, stream);
+    const ended = () => {
+      if (this.openOfferInvoiceStreams.get(nodeIndex) === stream) { this.openOfferInvoiceStreams.delete(nodeIndex); }
+    };
+    // Without an index the node sends new invoices only; with one, also those after it.
+    const resumeFrom = (seen.add > 0 || seen.settle > 0) ? ('?add_index=' + seen.add + '&settle_index=' + seen.settle) : '';
+    this.logger.log({ selectedNode: selectedNode, level: 'INFO', fileName: 'WebSocketClient', msg: 'Following Invoices for Offers ' + resumeFrom + ' ..' });
+    options = { ...options, url: url + '/v1/invoices/subscribe' + resumeFrom, timeout: 0, signal: stream.controller.signal };
+    request.stream(options).then((res) => new Promise<void>((resolve, reject) => {
+      let buffered = '';
+      let hasFailed = false;
+      const failed = (err) => {
+        hasFailed = true;
+        res.destroy();
+        reject(err);
+      };
+      const readUpdate = (line: string) => {
+        if (line.trim() === '') { return; }
+        const msg = JSON.parse(line);
+        if (!msg.result) {
+          failed({ message: msg.error?.message || 'Unexpected invoice update', error: msg.error || msg });
+          return;
+        }
+        if (+msg.result.add_index > seen.add) { seen.add = +msg.result.add_index; }
+        if (+msg.result.settle_index > seen.settle) { seen.settle = +msg.result.settle_index; }
+        if (!msg.result.bolt12_detail) { return; }
+        msg.result.r_preimage = msg.result.r_preimage ? Buffer.from(msg.result.r_preimage, 'base64').toString('hex') : '';
+        msg.result.r_hash = msg.result.r_hash ? Buffer.from(msg.result.r_hash, 'base64').toString('hex') : '';
+        msg.result.description_hash = msg.result.description_hash ? Buffer.from(msg.result.description_hash, 'base64').toString('hex') : null;
+        hexOfferDetail(msg.result);
+        msg['type'] = 'invoice';
+        msg['source'] = 'LND';
+        const msgStr = JSON.stringify(msg);
+        this.logger.log({ selectedNode: selectedNode, level: 'INFO', fileName: 'WebSocketClient', msg: 'Offer Invoice Received', data: msgStr });
+        this.wsServer.sendEventsToAllLNClients(msgStr, selectedNode);
+      };
+      res.setEncoding('utf8');
+      res.on('data', (chunk: string) => {
+        if (hasFailed) { return; }
+        const lines = (buffered + chunk).split('\n');
+        buffered = lines.pop();
+        try {
+          lines.forEach((line) => { if (!hasFailed) { readUpdate(line); } });
+        } catch (err) { failed(err); }
+      });
+      res.on('end', () => { if (!hasFailed) { resolve(); } });
+      res.on('error', reject);
+    })).then(() => {
+      ended();
+    }).catch((errRes) => {
+      ended();
+      if (stream.controller.signal.aborted) { return; }
+      // Logged, and not shown in the browser: nothing the operator did has failed, and the next
+      // getinfo follows the stream again.
+      this.common.handleError(errRes, 'Invoices', 'Offer Invoices Stream Error', selectedNode);
+    });
+  };
+
   public subscribeToPayment = (options: any, selectedNode: SelectedNode, paymentHash: string) => {
     this.logger.log({ selectedNode: selectedNode, level: 'INFO', fileName: 'WebSocketClient', msg: 'Subscribing to Payment ' + paymentHash + ' ..' });
     // Copy the options: the long poll needs an unbounded timeout without
@@ -235,6 +323,10 @@ export class LNDWebSocketClient {
     this.webSocketClients[clientIdx] = newClient;
     if (this.webSocketClients[clientIdx].selectedNode.lnVersion === '' || !this.webSocketClients[clientIdx].selectedNode.lnVersion || this.common.isVersionCompatible(this.webSocketClients[clientIdx].selectedNode.lnVersion, '0.11.0')) {
       this.fetchUnpaidInvoices(this.webSocketClients[clientIdx].selectedNode);
+    }
+    const offersNode = this.webSocketClients[clientIdx].selectedNode;
+    if (offersNode.lnVersion && this.common.isVersionCompatible(offersNode.lnVersion, this.offersMinVersion)) {
+      this.subscribeToOfferInvoices(this.setOptionsForSelNode(offersNode), offersNode);
     }
   };
 
