@@ -44,7 +44,7 @@ this release should add its entry under the appropriate section below.
 ## Enhancements
 
 - **LND: Easy Autoloop can be switched on and set up from the Loop page**
-  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD),
+  ([#1863](https://github.com/Ride-The-Lightning/RTL/pull/1863),
   [#697](https://github.com/Ride-The-Lightning/RTL/issues/697)). The Loop page has a third tab,
   Autoloop, for the Easy Autoloop mode of the Loop daemon: with it on, Loop starts Loop Out swaps
   by itself whenever the total local balance of the node's channels is above a target. The tab
