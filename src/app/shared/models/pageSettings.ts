@@ -54,6 +54,7 @@ export class LNDPageDefinitions {
   transactions: {
     payments: TableDefinition;
     invoices: TableDefinition;
+    offers: TableDefinition;
   };
   routing: {
     forwarding_history: TableDefinition;

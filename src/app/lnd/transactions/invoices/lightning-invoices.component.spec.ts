@@ -118,3 +118,71 @@ describe('LightningInvoicesComponent: cancelling an invoice', () => {
     TestBed.resetTestingModule();
   });
 });
+
+describe('LightningInvoicesComponent: invoices paid to an offer', () => {
+  const OFFER_HASH = 'b15a9c5b9465fca4c2228f5a633bce716ce52c985ef5e3646839879ef8f46ae1';
+  const offerInvoice = {
+    r_hash: 'cd'.repeat(32), payment_request: '', value: '21000', memo: 'beans', creation_date: 1700000100, state: 'SETTLED',
+    bolt12_detail: { offer_hash: OFFER_HASH, invreq_payer_id: '03' + 'ef'.repeat(32), quantity: '0', payer_note: '' }
+  };
+  const otherOfferInvoice = { ...offerInvoice, r_hash: 'ce'.repeat(32), memo: 'tea', creation_date: 1700000050, bolt12_detail: { ...offerInvoice.bolt12_detail, offer_hash: 'aa'.repeat(32) } };
+  const plainInvoice = { r_hash: 'ab'.repeat(32), payment_request: 'lnbcrt10u1test', value: '1000', memo: 'coffee', creation_date: 1700000000, state: 'OPEN' };
+  let fixture: ComponentFixture<LightningInvoicesComponent>;
+  let component: LightningInvoicesComponent;
+  let stateBefore: any;
+
+  beforeEach(waitForAsync(() => {
+    stateBefore = window.history.state;
+    TestBed.configureTestingModule({
+      declarations: [LightningInvoicesComponent],
+      imports: [
+        BrowserAnimationsModule,
+        SharedModule,
+        StoreModule.forRoot({ root: RootReducer, lnd: LNDReducer, cln: CLNReducer, ecl: ECLReducer }),
+        EffectsModule.forRoot([mockRTLEffects, mockLNDEffects, mockCLEffects, mockECLEffects])
+      ],
+      providers: [
+        CommonService,
+        { provide: LoggerService, useClass: mockLoggerService },
+        { provide: DataService, useClass: mockDataService },
+        { provide: RTLEffects, useClass: mockRTLEffects }
+      ]
+    }).
+      compileComponents();
+  }));
+
+  const open = () => {
+    fixture = TestBed.createComponent(LightningInvoicesComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    TestBed.inject(Store).dispatch(setInvoices({ payload: { invoices: [offerInvoice, otherOfferInvoice, plainInvoice], total_invoices: 3 } }));
+    fixture.detectChanges();
+  };
+  const memoCells = () => Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('tr.mat-mdc-row td.mat-column-memo'));
+
+  it('should mark an invoice paid to an offer in its memo cell, and no other', () => {
+    open();
+    const marked = memoCells().map((cell) => (cell.textContent || '').trim() + ':' + (cell.querySelector('fa-icon') ? 'offer' : 'plain'));
+    expect(marked).toEqual(['beans:offer', 'tea:offer', 'coffee:plain']);
+  });
+
+  it('should show only an offer\'s invoices when it is opened with that offer\'s hash', () => {
+    window.history.replaceState({ filterColumn: 'all', filterValue: OFFER_HASH }, '');
+    open();
+    expect(component.selFilter).toBe(OFFER_HASH);
+    expect(memoCells().map((cell) => (cell.textContent || '').trim())).toEqual(['beans']);
+  });
+
+  it('should show every invoice when it is opened without a filter', () => {
+    window.history.replaceState({}, '');
+    open();
+    expect(component.selFilter).toBe('');
+    expect(memoCells().length).toBe(3);
+  });
+
+  afterEach(() => {
+    window.history.replaceState(stateBefore, '');
+    TestBed.resetTestingModule();
+  });
+});
+

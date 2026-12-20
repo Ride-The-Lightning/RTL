@@ -16,10 +16,11 @@ import { SessionService } from '../../shared/services/session.service';
 import { LoggerService } from '../../shared/services/logger.service';
 import { DataService } from '../../shared/services/data.service';
 import { WebSocketClientService } from '../../shared/services/web-socket.service';
-import { UI_MESSAGES } from '../../shared/services/consts-enums-functions';
+import { RTLActions, UI_MESSAGES } from '../../shared/services/consts-enums-functions';
 
 import { LNDEffects } from './lnd.effects';
-import { backupChannels, cancelInvoice, channelLookup, closeChannel, detachPeer, fetchGraphNode, getQueryRoutes, initWallet, invoiceLookup, paymentLookup, peerLookup, restoreChannels, saveNewPeer, sendPayment, updateInvoice, verifyChannel } from './lnd.actions';
+import { backupChannels, cancelInvoice, channelLookup, closeChannel, detachPeer, fetchGraphNode, getQueryRoutes, initWallet, invoiceLookup, paymentLookup, peerLookup, restoreChannels, saveNewPeer, sendPayment, updateInvoice, verifyChannel,
+  fetchOffers, saveNewOffer, saveOfferInvoice, setOfferDisabled } from './lnd.actions';
 import { allAPIsCallStatus } from './lnd.selector';
 import { initLNDState } from './lnd.state';
 
@@ -329,3 +330,176 @@ describe('LND Effects: cancelInvoice', () => {
     TestBed.resetTestingModule();
   });
 });
+
+describe('LND Effects: offers', () => {
+  let actions: ReplaySubject<any>;
+  let effects: LNDEffects;
+  let dispatchSpy: jasmine.Spy;
+  let httpTestingController: HttpTestingController;
+  const OFFER = { offer: 'lno1abc', offer_hash: 'aa', disabled: false, decoded: true, description: 'Coffee' };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [BrowserAnimationsModule, SharedModule, RouterTestingModule, HttpClientTestingModule],
+      providers: [
+        LNDEffects, CommonService, HttpClient, WebSocketClientService,
+        { provide: SessionService, useClass: mockSessionService },
+        { provide: LoggerService, useClass: mockLoggerService },
+        { provide: DataService, useClass: mockDataService },
+        provideMockStore({ initialState: mockRTLStoreState, selectors: [{ selector: allAPIsCallStatus, value: initLNDState.apisCallStatus }] }),
+        provideMockActions(() => actions)
+      ]
+    });
+    effects = TestBed.inject(LNDEffects);
+    dispatchSpy = spyOn(TestBed.inject(Store), 'dispatch');
+    httpTestingController = TestBed.inject(HttpTestingController);
+    actions = new ReplaySubject(1);
+  });
+
+  // Run one effect for one action, answer its request, and give back what the effect emitted,
+  // what it dispatched on the way, and the request.
+  const run = (action, effect: string, reply: any, options?: { status: number, statusText: string }) => {
+    const emitted: any[] = [];
+    actions.next(action);
+    const sub = effects[effect].subscribe((result) => emitted.push(result));
+    const req = httpTestingController.expectOne(() => true);
+    if (options) { req.flush(reply, options); } else { req.flush(reply); }
+    sub.unsubscribe();
+    return { emitted, dispatched: dispatchSpy.calls.allArgs().map(([dispatchedAction]) => dispatchedAction), request: req.request };
+  };
+  const statusOf = (dispatched: any[], action: string) => dispatched.filter((item) => item.payload?.action === action).map((item) => item.payload.status);
+
+  it('stores the offers the server lists', () => {
+    const { emitted, dispatched, request } = run(fetchOffers(), 'offersFetch', { offers: [OFFER] });
+    expect(request.method).toBe('GET');
+    expect(request.url.endsWith('/offers')).toBeTrue();
+    expect(emitted[0].payload).toEqual({ offers: [OFFER], unavailable: '' });
+    expect(statusOf(dispatched, 'FetchOffers')).toEqual(['INITIATED', 'COMPLETED']);
+  });
+
+  it('stores why a node has no offers, as a finished call and not an error', () => {
+    ['OFFERS_DISABLED', 'OFFERS_UNSUPPORTED'].forEach((code) => {
+      dispatchSpy.calls.reset();
+      const { emitted, dispatched } = run(fetchOffers(), 'offersFetch', { message: 'Fetching Offers Failed.', error: 'not available', code }, { status: 501, statusText: 'Not Implemented' });
+      expect(emitted[0].payload).toEqual({ offers: [], unavailable: code });
+      expect(statusOf(dispatched, 'FetchOffers')).toEqual(['INITIATED', 'COMPLETED']);
+    });
+  });
+
+  it('reports any other failure to list offers as an error', () => {
+    const { emitted, dispatched } = run(fetchOffers(), 'offersFetch', { message: 'Fetching Offers Failed.', error: 'connection refused' }, { status: 500, statusText: 'Internal Server Error' });
+    expect(emitted[0].type).toBe('VOID');
+    expect(statusOf(dispatched, 'FetchOffers')).toEqual(['INITIATED', 'ERROR']);
+  });
+
+  it('reports a 501 without a known code as an error', () => {
+    const { emitted, dispatched } = run(fetchOffers(), 'offersFetch', { message: 'Fetching Offers Failed.', error: 'not implemented' }, { status: 501, statusText: 'Not Implemented' });
+    expect(emitted[0].type).toBe('VOID');
+    expect(statusOf(dispatched, 'FetchOffers')).toEqual(['INITIATED', 'ERROR']);
+  });
+
+  it('posts a new offer as entered and adds the created offer to the list', () => {
+    const payload = { description: 'Coffee', amountMsat: 15000000, publicNodeId: true };
+    const { emitted, dispatched, request } = run(saveNewOffer({ payload }), 'saveNewOffer', OFFER);
+    expect(request.method).toBe('POST');
+    expect(request.url.endsWith('/offers')).toBeTrue();
+    expect(request.body).toEqual(payload);
+    expect(emitted[0].payload).toEqual(OFFER);
+    expect(statusOf(dispatched, 'SaveNewOffer')).toEqual(['INITIATED', 'COMPLETED']);
+  });
+
+  it('gives the create dialog the node\'s reason when the offer is refused', () => {
+    const { emitted, dispatched } = run(saveNewOffer({ payload: {} }), 'saveNewOffer', { message: 'Create Offer Failed.', error: 'could not find any routes to self' }, { status: 500, statusText: 'Internal Server Error' });
+    expect(emitted[0].type).toBe('VOID');
+    const failed = dispatched.find((item) => item.payload?.action === 'SaveNewOffer' && item.payload?.status === 'ERROR');
+    expect(failed.payload.message.toLowerCase()).toContain('could not find any routes to self');
+  });
+
+  it('posts the offer hash to the disable route and stores the state the server answers', () => {
+    const { emitted, request } = run(setOfferDisabled({ payload: { offerHash: 'aa', disabled: true } }), 'setOfferDisabled', { offer_hash: 'aa', disabled: true });
+    expect(request.method).toBe('POST');
+    expect(request.url.endsWith('/offers/disable')).toBeTrue();
+    expect(request.body).toEqual({ offerHash: 'aa' });
+    expect(emitted[0].payload).toEqual({ offer_hash: 'aa', disabled: true });
+  });
+
+  it('posts the offer hash to the enable route', () => {
+    const { emitted, request } = run(setOfferDisabled({ payload: { offerHash: 'aa', disabled: false } }), 'setOfferDisabled', { offer_hash: 'aa', disabled: false });
+    expect(request.url.endsWith('/offers/enable')).toBeTrue();
+    expect(emitted[0].payload).toEqual({ offer_hash: 'aa', disabled: false });
+  });
+
+  it('leaves the offer as it is and shows the error when the change fails', () => {
+    const { emitted, dispatched } = run(setOfferDisabled({ payload: { offerHash: 'aa', disabled: true } }), 'setOfferDisabled', { message: 'Disable Offer Failed.', error: 'offer not found' }, { status: 404, statusText: 'Not Found' });
+    expect(emitted[0].type).toBe('VOID');
+    expect(dispatched.some((item) => item.payload?.data?.alertTitle === 'Disable Offer Failed')).toBeTrue();
+  });
+
+  afterEach(() => {
+    httpTestingController.verify();
+    TestBed.resetTestingModule();
+  });
+});
+
+// The invoice of an offer exists only once it is paid, so it arrives as a new invoice and
+// without a payment request.
+describe('LND Effects: an invoice update from the node', () => {
+  let dispatchSpy: jasmine.Spy;
+  let wsService: WebSocketClientService;
+  const offerInvoice = (state: string) => ({
+    r_hash: 'cd'.repeat(32), payment_request: '', value: '21000', amt_paid_sat: state === 'SETTLED' ? '21000' : '0', memo: 'beans', state,
+    bolt12_detail: { offer_hash: 'aa'.repeat(32), invreq_payer_id: '03' + 'ef'.repeat(32), quantity: '0', payer_note: '' }
+  });
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [BrowserAnimationsModule, SharedModule, RouterTestingModule, HttpClientTestingModule],
+      providers: [
+        LNDEffects, CommonService, HttpClient, WebSocketClientService,
+        { provide: SessionService, useClass: mockSessionService },
+        { provide: LoggerService, useClass: mockLoggerService },
+        { provide: DataService, useClass: mockDataService },
+        provideMockStore({ initialState: mockRTLStoreState, selectors: [{ selector: allAPIsCallStatus, value: initLNDState.apisCallStatus }] }),
+        provideMockActions(() => new ReplaySubject(1))
+      ]
+    });
+    TestBed.inject(LNDEffects);
+    wsService = TestBed.inject(WebSocketClientService);
+    dispatchSpy = spyOn(TestBed.inject(Store), 'dispatch');
+  });
+
+  const receive = (result: any) => {
+    dispatchSpy.calls.reset();
+    wsService.lndWSMessages.next({ type: 'invoice', source: 'LND', result });
+    return dispatchSpy.calls.allArgs().map(([action]) => action);
+  };
+
+  it('saves an offer\'s settled invoice and says the offer was paid', () => {
+    const dispatched = receive(offerInvoice('SETTLED'));
+    expect(dispatched.find((action) => action.type === saveOfferInvoice.type).payload).toEqual(offerInvoice('SETTLED'));
+    expect(dispatched.find((action) => action.type === RTLActions.OPEN_SNACK_BAR).payload).toBe('Offer paid: beans (21,000 Sats).');
+    expect(dispatched.some((action) => action.type === updateInvoice.type)).toBeFalse();
+  });
+
+  it('saves an offer\'s invoice that is not settled yet without saying it was paid', () => {
+    const dispatched = receive(offerInvoice('OPEN'));
+    expect(dispatched.find((action) => action.type === saveOfferInvoice.type).payload).toEqual(offerInvoice('OPEN'));
+    expect(dispatched.some((action) => action.type === RTLActions.OPEN_SNACK_BAR)).toBeFalse();
+  });
+
+  it('updates an invoice that has a payment request as before', () => {
+    const invoice = { r_hash: 'ab'.repeat(32), payment_request: 'lnbcrt10u1test', value: '1000', state: 'SETTLED' };
+    const dispatched = receive(invoice);
+    expect(dispatched.map((action) => action.type)).toEqual([updateInvoice.type]);
+    expect(dispatched[0].payload).toEqual(invoice);
+  });
+
+  it('ignores an invoice with neither a payment request nor an offer', () => {
+    expect(receive({ r_hash: 'ab'.repeat(32), payment_request: '', value: '1000', state: 'SETTLED' })).toEqual([]);
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+});
+

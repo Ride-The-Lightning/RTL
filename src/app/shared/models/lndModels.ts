@@ -337,7 +337,51 @@ export interface RouteHint {
   hop_hints?: HopHint[];
 }
 
+// What an invoice issued for a BOLT 12 offer carries about that offer.
+export interface OfferInvoiceDetail {
+  offer_hash?: string;
+  invreq_payer_id?: string;
+  quantity?: string;
+  payer_note?: string;
+}
+
+// A BOLT 12 offer of this node, as RTL's API answers it: LND's stored entry plus, when
+// `decoded` is true, what decoding the offer gives.
+export interface Offer {
+  index?: string;
+  offer?: string;
+  offer_hash?: string;
+  disabled?: boolean;
+  creation_date?: string;
+  decoded?: boolean;
+  description?: string;
+  amount_msat?: string;
+  absolute_expiry?: string;
+  quantity_max?: string | null;
+  issuer_id?: string;
+  blinded?: boolean;
+  // Set by the offers table for display and sorting.
+  amount_sat?: number;
+  status?: string;
+}
+
+export interface SaveOffer {
+  description?: string;
+  amountMsat?: number;
+  absoluteExpiry?: number;
+  quantityMax?: number;
+  publicNodeId?: boolean;
+}
+
+// The node's offers, or why it has none to show: 'OFFERS_DISABLED' when LND runs without the
+// offer options, 'OFFERS_UNSUPPORTED' when it is older than 0.22.0.
+export interface ListOffers {
+  offers: Offer[];
+  unavailable?: string;
+}
+
 export interface Invoice {
+  bolt12_detail?: OfferInvoiceDetail;
   memo?: string;
   r_preimage?: string;
   r_hash?: string;

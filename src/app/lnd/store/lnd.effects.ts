@@ -15,8 +15,9 @@ import { SessionService } from '../../shared/services/session.service';
 import { GetInfo, Fees, BlockchainBalance, NetworkInfo, GraphNode, Transaction, SwitchReq, ListInvoices,
   PendingChannelsSummary, UTXO, ListPayments, SavePeer, SaveInvoice, SaveChannel, CloseChannel, FetchInvoices, FetchPayments,
   SendPayment, LightningNode, GetNewAddress, ChannelsTransaction, GetQueryRoutes, QueryRoutes, InitWallet, ChannelLookup,
-  SetRestoreChannelsList, Peer, Invoice } from '../../shared/models/lndModels';
+  SetRestoreChannelsList, Peer, Invoice, Offer, SaveOffer } from '../../shared/models/lndModels';
 import { InvoiceInformationComponent } from '../transactions/invoice-information-modal/invoice-information.component';
+import { LNDOfferInformationComponent } from '../transactions/offers/offer-information-modal/offer-information.component';
 import { ErrorMessageComponent } from '../../shared/components/data-modal/error-message/error-message.component';
 import { API_URL, API_END_POINTS, RTLActions, LNDActions, AlertTypeEnum, APICallStatusEnum, FEE_LIMIT_TYPES, PAGE_SIZE, UI_MESSAGES, LNDWSEventTypeEnum, LND_DEFAULT_PAGE_SETTINGS, SortOrderEnum, getNoRouteMessage, msatToSat } from '../../shared/services/consts-enums-functions';
 import { closeAllDialogs, closeSpinner, logout, openAlert, openSnackBar, openSpinner, setApiUrl, setNodeData } from '../../store/rtl.actions';
@@ -24,7 +25,7 @@ import { RTLState } from '../../store/rtl.state';
 
 import { backupChannels, fetchBalanceBlockchain, fetchClosedChannels, fetchFees, fetchInfoLND, fetchInvoices, fetchNetwork, fetchPayments,
   fetchPeers, fetchPendingChannels, fetchTransactions, setForwardingHistory, setPeers, setQueryRoutes, setRestoreChannelsList,
-  updateLNDAPICallStatus, updateInvoice, fetchChannels, updatePayment } from './lnd.actions';
+  updateLNDAPICallStatus, updateInvoice, saveOfferInvoice, fetchChannels, updatePayment, setOffers, addOffer, updateOffer } from './lnd.actions';
 import { allAPIsCallStatus, lndNodeInformation } from './lnd.selector';
 import { ApiCallsListLND } from '../../shared/models/apiCallsPayload';
 import { WebSocketClientService } from '../../shared/services/web-socket.service';
@@ -74,6 +75,14 @@ export class LNDEffects implements OnDestroy {
               this.logger.info(newMessage);
               if (newMessage && newMessage.result && newMessage.result.payment_request) {
                 this.store.dispatch(updateInvoice({ payload: newMessage.result }));
+              } else if (newMessage && newMessage.result && newMessage.result.bolt12_detail && newMessage.result.r_hash) {
+                // The invoice of an offer: it exists only once it is paid, so it is new to the
+                // list, and it has no payment request to be matched by.
+                this.store.dispatch(saveOfferInvoice({ payload: newMessage.result }));
+                if (newMessage.result.state === 'SETTLED') {
+                  const paidSats = new Intl.NumberFormat('en-US').format(+(newMessage.result.amt_paid_sat || newMessage.result.value || 0));
+                  this.store.dispatch(openSnackBar({ payload: 'Offer paid: ' + (newMessage.result.memo ? newMessage.result.memo + ' ' : '') + '(' + paidSats + ' Sats).' }));
+                }
               }
               break;
             default:
@@ -612,6 +621,75 @@ export class LNDEffects implements OnDestroy {
         }),
         catchError((err: any) => {
           this.handleErrorWithoutAlert('FetchClosedChannels', UI_MESSAGES.NO_SPINNER, 'Fetching Closed Channels Failed.', err);
+          return of({ type: RTLActions.VOID });
+        }));
+    }))
+  );
+
+  // A node that cannot have offers (LND before 0.22.0, or one started without the offer
+  // options) answers 501 with a code. That is a state of the node, not a failed call, so it is
+  // stored with the offers and the tab says what the node needs.
+  offersFetch = createEffect(() => this.actions.pipe(
+    ofType(LNDActions.FETCH_OFFERS_LND),
+    mergeMap(() => {
+      this.store.dispatch(updateLNDAPICallStatus({ payload: { action: 'FetchOffers', status: APICallStatusEnum.INITIATED } }));
+      return this.httpClient.get<{ offers: Offer[] }>(this.CHILD_API_URL + API_END_POINTS.OFFERS_API).pipe(
+        map((res: { offers: Offer[] }) => {
+          this.logger.info(res);
+          this.store.dispatch(updateLNDAPICallStatus({ payload: { action: 'FetchOffers', status: APICallStatusEnum.COMPLETED } }));
+          return setOffers({ payload: { offers: (res && Array.isArray(res.offers)) ? res.offers : [], unavailable: '' } });
+        }),
+        catchError((err: any) => {
+          const code = (err.status === 501 && err.error && typeof err.error.code === 'string') ? err.error.code : '';
+          if (code === 'OFFERS_DISABLED' || code === 'OFFERS_UNSUPPORTED') {
+            this.store.dispatch(updateLNDAPICallStatus({ payload: { action: 'FetchOffers', status: APICallStatusEnum.COMPLETED } }));
+            return of(setOffers({ payload: { offers: [], unavailable: code } }));
+          }
+          this.handleErrorWithoutAlert('FetchOffers', UI_MESSAGES.NO_SPINNER, 'Fetching Offers Failed.', err);
+          return of({ type: RTLActions.VOID });
+        }));
+    }))
+  );
+
+  saveNewOffer = createEffect(() => this.actions.pipe(
+    ofType(LNDActions.SAVE_NEW_OFFER_LND),
+    mergeMap((action: { type: string, payload: SaveOffer }) => {
+      this.store.dispatch(openSpinner({ payload: UI_MESSAGES.CREATE_OFFER }));
+      this.store.dispatch(updateLNDAPICallStatus({ payload: { action: 'SaveNewOffer', status: APICallStatusEnum.INITIATED } }));
+      return this.httpClient.post<Offer>(this.CHILD_API_URL + API_END_POINTS.OFFERS_API, action.payload).pipe(
+        map((postRes: Offer) => {
+          this.logger.info(postRes);
+          this.store.dispatch(updateLNDAPICallStatus({ payload: { action: 'SaveNewOffer', status: APICallStatusEnum.COMPLETED } }));
+          this.store.dispatch(closeSpinner({ payload: UI_MESSAGES.CREATE_OFFER }));
+          // After the create dialog has closed on the COMPLETED status above.
+          setTimeout(() => {
+            this.store.dispatch(openAlert({ payload: { data: { offer: postRes, newlyAdded: true, component: LNDOfferInformationComponent } } }));
+          }, 100);
+          return addOffer({ payload: postRes });
+        }),
+        catchError((err: any) => {
+          this.handleErrorWithoutAlert('SaveNewOffer', UI_MESSAGES.CREATE_OFFER, 'Create Offer Failed.', err);
+          return of({ type: RTLActions.VOID });
+        }));
+    }))
+  );
+
+  setOfferDisabled = createEffect(() => this.actions.pipe(
+    ofType(LNDActions.SET_OFFER_DISABLED_LND),
+    mergeMap((action: { type: string, payload: { offerHash: string, disabled: boolean } }) => {
+      const uiMessage = action.payload.disabled ? UI_MESSAGES.DISABLE_OFFER : UI_MESSAGES.ENABLE_OFFER;
+      const url = this.CHILD_API_URL + API_END_POINTS.OFFERS_API + (action.payload.disabled ? '/disable' : '/enable');
+      this.store.dispatch(openSpinner({ payload: uiMessage }));
+      return this.httpClient.post<{ offer_hash: string, disabled: boolean }>(url, { offerHash: action.payload.offerHash }).pipe(
+        map((postRes: { offer_hash: string, disabled: boolean }) => {
+          this.logger.info(postRes);
+          this.store.dispatch(closeSpinner({ payload: uiMessage }));
+          this.store.dispatch(openSnackBar({ payload: action.payload.disabled ? 'Offer Disabled Successfully.' : 'Offer Enabled Successfully.' }));
+          // What the node answered, so the row shows the state that is in force.
+          return updateOffer({ payload: { offer_hash: postRes.offer_hash, disabled: postRes.disabled === true } });
+        }),
+        catchError((err: any) => {
+          this.handleErrorWithAlert(action.payload.disabled ? 'DisableOffer' : 'EnableOffer', uiMessage, action.payload.disabled ? 'Disable Offer Failed' : 'Enable Offer Failed', url, err);
           return of({ type: RTLActions.VOID });
         }));
     }))

@@ -4,7 +4,7 @@ import { LNDActions } from '../../shared/services/consts-enums-functions';
 import { ApiCallStatusPayload } from '../../shared/models/apiCallsPayload';
 import { Node } from '../../shared/models/RTLconfig';
 import {
-  GetInfo, Peer, NetworkInfo, Fees, Channel, Invoice, ListInvoices, ChannelsTransaction, ClosedChannel, Transaction, SwitchReq,
+  GetInfo, Peer, NetworkInfo, Fees, Channel, Invoice, ListInvoices, Offer, ListOffers, SaveOffer, ChannelsTransaction, ClosedChannel, Transaction, SwitchReq,
   SwitchRes, QueryRoutes, LightningNode, UTXO, ListPayments, SavePeer, SaveInvoice, SaveChannel, CloseChannel, FetchInvoices,
   FetchPayments, SendPayment, GetNewAddress, GetQueryRoutes, InitWallet, ChannelLookup, SetRestoreChannelsList, NewlyAddedPeer,
   BlockchainBalance, SetPendingChannels, BackupChannels, SetAllLightningTransactions, Payment
@@ -99,6 +99,8 @@ export const setInvoices = createAction(LNDActions.SET_INVOICES_LND, props<{ pay
 
 export const updateInvoice = createAction(LNDActions.UPDATE_INVOICE_LND, props<{ payload: Invoice }>());
 
+export const saveOfferInvoice = createAction(LNDActions.SAVE_OFFER_INVOICE_LND, props<{ payload: Invoice }>());
+
 export const cancelInvoice = createAction(LNDActions.CANCEL_INVOICE_LND, props<{ payload: { invoice: Invoice } }>());
 
 export const updatePayment = createAction(LNDActions.UPDATE_PAYMENT_LND, props<{ payload: Payment }>());
@@ -162,3 +164,15 @@ export const setQueryRoutes = createAction(LNDActions.SET_QUERY_ROUTES_LND, prop
 export const getAllLightningTransactions = createAction(LNDActions.GET_ALL_LIGHTNING_TRANSATIONS_LND);
 
 export const setAllLightningTransactions = createAction(LNDActions.SET_ALL_LIGHTNING_TRANSATIONS_LND, props<{ payload: SetAllLightningTransactions }>());
+
+export const fetchOffers = createAction(LNDActions.FETCH_OFFERS_LND);
+
+export const setOffers = createAction(LNDActions.SET_OFFERS_LND, props<{ payload: ListOffers }>());
+
+export const saveNewOffer = createAction(LNDActions.SAVE_NEW_OFFER_LND, props<{ payload: SaveOffer }>());
+
+export const addOffer = createAction(LNDActions.ADD_OFFER_LND, props<{ payload: Offer }>());
+
+export const setOfferDisabled = createAction(LNDActions.SET_OFFER_DISABLED_LND, props<{ payload: { offerHash: string, disabled: boolean } }>());
+
+export const updateOffer = createAction(LNDActions.UPDATE_OFFER_LND, props<{ payload: { offer_hash: string, disabled: boolean } }>());

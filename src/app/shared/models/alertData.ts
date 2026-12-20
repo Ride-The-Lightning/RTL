@@ -1,6 +1,6 @@
 import { DataTypeEnum, LoopTypeEnum, PaymentTypes } from '../services/consts-enums-functions';
 import { GetInfoRoot, RTLConfiguration } from './RTLconfig';
-import { GetInfo, Invoice, Channel, Peer, PendingOpenChannel, UTXO, Transaction } from './lndModels';
+import { GetInfo, Invoice, Channel, Peer, PendingOpenChannel, UTXO, Transaction, Offer as OfferLND } from './lndModels';
 import { Invoice as InvoiceCLN, GetInfo as GetInfoCLN, Peer as PeerCLN, Channel as ChannelCLN, UTXO as UTXOCLN, Offer as OfferCLN, LookupNode as LookupNodeCLN } from './clnModels';
 import { GetInfo as GetInfoECL, Peer as PeerECL, Channel as ChannelECL, Invoice as InvoiceECL, PaymentSent as PaymentSentECL } from './eclModels';
 import { LoopQuote } from './loopModels';
@@ -116,6 +116,12 @@ export interface CLNPaymentInformation {
   pubkeyKeysend?: string;
   bolt12?: string;
   offerTitle?: string;
+  newlyAdded?: boolean;
+  component?: any;
+}
+
+export interface LNDOfferInformation {
+  offer: OfferLND;
   newlyAdded?: boolean;
   component?: any;
 }
@@ -238,7 +244,7 @@ export interface DialogConfig {
   maxWidth?: string;
   minHeight?: string;
   data: AlertData | ConfirmationData | ErrorData | ChannelRebalanceAlert | ECLChannelRebalanceAlert | OpenChannelAlert | CLNOpenChannelAlert | InvoiceInformation |
-  CLNPaymentInformation | CLNInvoiceInformation | CLNOfferInformation | ECLInvoiceInformation | ECLPaymentInformation | ChannelInformation | CLNChannelInformation |
+  CLNPaymentInformation | CLNInvoiceInformation | CLNOfferInformation | LNDOfferInformation | ECLInvoiceInformation | ECLPaymentInformation | ChannelInformation | CLNChannelInformation |
   BumpFeeInformation | OnChainAddressInformation | ShowPubkeyData | LoopAlert | AuthConfig |
   OnChainLabelUTXO | OnChainSendFunds | CLNOnChainSendFunds | ECLChannelInformation | ECLOpenChannelAlert;
 }

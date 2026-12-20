@@ -1,0 +1,62 @@
+<div fxLayout="row">
+  <div fxFlex="100">
+    <mat-card-header fxLayout="row" fxLayoutAlign="space-between center" class="modal-info-header">
+      <div fxFlex="95" fxLayoutAlign="start start">
+        <span class="page-title">Create Offer</span>
+      </div>
+      <button tabindex="9" fxFlex="5" fxLayoutAlign="center center" class="btn-close-x p-0" default mat-button [mat-dialog-close]="false">X</button>
+    </mat-card-header>
+    <mat-card-content class="padding-gap-x-large">
+      <form #addOfferForm="ngForm" fxLayout="row wrap" fxLayoutAlign="start space-between" fxFlex="100">
+        <mat-form-field fxLayout="column" fxFlex="100" fxLayoutAlign="start end" subscriptSizing="dynamic" class="mb-2">
+          <mat-label>Description</mat-label>
+          <input #descriptionField="ngModel" matInput autoFocus tabindex="1" name="description" [maxlength]="maxDescriptionLength" [required]="offerValue !== null" [(ngModel)]="description">
+          <mat-hint>Shown to the payer. Required when an amount is set.</mat-hint>
+          <mat-error *ngIf="descriptionField.errors?.required">Description is required when an amount is set.</mat-error>
+        </mat-form-field>
+        <div fxLayout="column" fxLayout.gt-xs="row" fxLayoutAlign="space-between stretch" fxLayoutAlign.gt-xs="space-between start" fxFlex="100">
+          <mat-form-field fxLayout="column" fxFlex.gt-xs="49" floatLabel="always" subscriptSizing="dynamic" class="mb-2">
+            <mat-label>Amount (Sats)</mat-label>
+            <input #offerValueField="ngModel" matInput type="number" tabindex="2" name="offerValue" placeholder="Any Amount" pattern="[0-9]+" [step]="100" [min]="1" [(ngModel)]="offerValue" (ngModelChange)="onOfferValueChange()">
+            <mat-hint>{{offerValueHint !== '' ? offerValueHint : 'Leave blank to let the payer choose the amount.'}}</mat-hint>
+            <mat-error *ngIf="offerValueField.invalid">Amount must be a positive number.</mat-error>
+          </mat-form-field>
+          <mat-form-field fxLayout="column" fxFlex.gt-xs="49" floatLabel="always" subscriptSizing="dynamic" class="mb-2">
+            <mat-label>Expiry (Days)</mat-label>
+            <input #expiryDaysField="ngModel" matInput type="number" tabindex="3" name="expiryDays" placeholder="Never" pattern="[0-9]+" [step]="1" [min]="1" [(ngModel)]="expiryDays">
+            <mat-hint>Leave blank for an offer that never expires.</mat-hint>
+            <mat-error *ngIf="expiryDaysField.invalid">Expiry must be a positive number.</mat-error>
+          </mat-form-field>
+        </div>
+        <div fxLayout="column" fxLayout.gt-xs="row" fxLayoutAlign="space-between stretch" fxLayoutAlign.gt-xs="space-between start" fxFlex="100">
+          <div fxLayout="column" fxFlex.gt-xs="49" class="mb-2">
+            <mat-slide-toggle tabindex="4" color="primary" name="multipleItems" [(ngModel)]="multipleItems" (ngModelChange)="onMultipleItemsChange()">Multiple Items</mat-slide-toggle>
+            <span class="mt-1 foreground-secondary-text offer-helper-text">Lets the payer buy more than one item in a single payment.</span>
+          </div>
+          <mat-form-field *ngIf="multipleItems" fxLayout="column" fxFlex.gt-xs="49" floatLabel="always" subscriptSizing="dynamic" class="mb-2">
+            <mat-label>Maximum Items</mat-label>
+            <input #maxItemsField="ngModel" matInput type="number" tabindex="5" name="maxItems" placeholder="No Limit" pattern="[0-9]+" [step]="1" [min]="1" [(ngModel)]="maxItems">
+            <mat-hint>Leave blank for no limit.</mat-hint>
+            <mat-error *ngIf="maxItemsField.invalid">Maximum Items must be a positive number.</mat-error>
+          </mat-form-field>
+        </div>
+        <div fxLayout="column" fxFlex="100">
+          <mat-slide-toggle tabindex="6" color="primary" name="blindedPath" [(ngModel)]="blindedPath">Blinded Path</mat-slide-toggle>
+          <span class="mt-1 foreground-secondary-text offer-helper-text">Keeps this node's ID out of the offer. Payers reach the node through a channel peer that relays onion messages.</span>
+          <div *ngIf="!blindedPath" fxLayout="row" fxLayoutAlign="start center" class="alert alert-warn mt-1">
+            <fa-icon class="mr-1 alert-icon" [icon]="faExclamationTriangle" />
+            <span>The offer will contain this node's ID. Anyone holding the offer can identify the node.</span>
+          </div>
+        </div>
+        <div *ngIf="offerError !== ''" fxFlex="100" class="alert alert-danger mt-1">
+          <fa-icon class="mr-1 alert-icon" [icon]="faExclamationTriangle" />
+          <span>{{offerError}}</span>
+        </div>
+        <div fxLayout="row" fxFlex="100" class="mt-1" fxLayoutAlign="end center">
+          <button class="mr-1" mat-button color="primary" tabindex="7" type="button" (click)="resetData(addOfferForm)">Clear</button>
+          <button mat-button color="primary" tabindex="8" type="button" (click)="onAddOffer(addOfferForm)">Create Offer</button>
+        </div>
+      </form>
+    </mat-card-content>
+  </div>
+</div>

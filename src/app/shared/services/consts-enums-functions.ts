@@ -383,6 +383,7 @@ export const UI_MESSAGES = {
   GET_LOOKUP_DETAILS: 'Getting Lookup Details...',
   GET_RTL_CONFIG: 'Getting RTL Config...',
   DISABLE_OFFER: 'Disabling Offer...',
+  ENABLE_OFFER: 'Enabling Offer...',
   CREATE_OFFER: 'Creating Offer...',
   DELETE_OFFER_BOOKMARK: 'Deleting Bookmark...',
   GET_FUNDER_POLICY: 'Getting Or Updating Funder Policy...',
@@ -489,6 +490,7 @@ export enum LNDActions {
   FETCH_INVOICES_LND = 'FETCH_INVOICES_LND',
   SET_INVOICES_LND = 'SET_INVOICES_LND',
   UPDATE_INVOICE_LND = 'UPDATE_INVOICE_LND',
+  SAVE_OFFER_INVOICE_LND = 'SAVE_OFFER_INVOICE_LND',
   CANCEL_INVOICE_LND = 'CANCEL_INVOICE_LND',
   UPDATE_PAYMENT_LND = 'UPDATE_PAYMENT_LND',
   SET_TOTAL_INVOICES_LND = 'SET_TOTAL_INVOICES_LND',
@@ -521,7 +523,13 @@ export enum LNDActions {
   GET_QUERY_ROUTES_LND = 'GET_QUERY_ROUTES_LND',
   SET_QUERY_ROUTES_LND = 'SET_QUERY_ROUTES_LND',
   GET_ALL_LIGHTNING_TRANSATIONS_LND = 'GET_ALL_LIGHTNING_TRANSATIONS_LND',
-  SET_ALL_LIGHTNING_TRANSATIONS_LND = 'SET_ALL_LIGHTNING_TRANSATIONS_LND'
+  SET_ALL_LIGHTNING_TRANSATIONS_LND = 'SET_ALL_LIGHTNING_TRANSATIONS_LND',
+  FETCH_OFFERS_LND = 'FETCH_OFFERS_LND',
+  SET_OFFERS_LND = 'SET_OFFERS_LND',
+  SAVE_NEW_OFFER_LND = 'SAVE_NEW_OFFER_LND',
+  ADD_OFFER_LND = 'ADD_OFFER_LND',
+  SET_OFFER_DISABLED_LND = 'SET_OFFER_DISABLED_LND',
+  UPDATE_OFFER_LND = 'UPDATE_OFFER_LND'
 };
 
 export enum CLNActions {
@@ -969,7 +977,10 @@ export const LND_DEFAULT_PAGE_SETTINGS: PageSettings[] = [
       columnSelection: ['creation_date', 'payment_hash', 'fee', 'value', 'hops'] },
     { tableId: 'invoices', recordsPerPage: PAGE_SIZE, sortBy: 'creation_date', sortOrder: SortOrderEnum.DESCENDING,
       columnSelectionSM: ['creation_date', 'settle_date', 'value'],
-      columnSelection: ['creation_date', 'settle_date', 'memo', 'value', 'amt_paid_sat'] }
+      columnSelection: ['creation_date', 'settle_date', 'memo', 'value', 'amt_paid_sat'] },
+    { tableId: 'offers', recordsPerPage: PAGE_SIZE, sortBy: 'creation_date', sortOrder: SortOrderEnum.DESCENDING,
+      columnSelectionSM: ['description', 'amount_sat'],
+      columnSelection: ['creation_date', 'description', 'amount_sat', 'absolute_expiry'] }
   ] },
   { pageId: 'routing', tables: [
     { tableId: 'forwarding_history', recordsPerPage: PAGE_SIZE, sortBy: 'timestamp', sortOrder: SortOrderEnum.DESCENDING,
@@ -1084,6 +1095,11 @@ export const LND_PAGE_DEFS: LNDPageDefinitions = {
       allowedColumns: [{ column:'private' }, { column:'is_keysend', label: 'Keysend' }, { column:'is_amp', label: 'AMP' }, { column:'creation_date', label: 'Date Created' }, { column:'settle_date', label: 'Date Settled' },
       { column:'memo' }, { column:'r_preimage', label: 'Preimage' }, { column:'r_hash', label: 'Preimage Hash' }, { column:'payment_addr', label: 'Payment Address' }, { column:'payment_request' }, { column:'description_hash' },
       { column:'expiry' }, { column:'cltv_expiry' }, { column:'add_index' }, { column:'settle_index' }, { column:'value', label: 'Amount' }, { column:'amt_paid_sat', label: 'Amount Settled' }]
+    },
+    offers: {
+      maxColumns: 6,
+      allowedColumns: [{ column:'creation_date', label: 'Date Created' }, { column:'description' }, { column:'amount_sat', label: 'Amount' }, { column:'absolute_expiry', label: 'Expiry' },
+        { column:'quantity_max', label: 'Maximum Quantity' }, { column:'blinded', label: 'Blinded' }, { column:'offer_hash', label: 'Offer Hash' }, { column:'offer' }]
     }
   },
   routing: {

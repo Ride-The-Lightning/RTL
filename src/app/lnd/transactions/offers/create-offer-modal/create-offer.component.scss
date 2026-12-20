@@ -1,0 +1,5 @@
+// The theme breaks secondary text anywhere, for hashes; these are sentences.
+.offer-helper-text {
+  word-break: normal !important;
+  overflow-wrap: break-word;
+}

@@ -14,6 +14,7 @@ import { WalletComponent } from './wallet/wallet.component';
 import { TransactionsComponent } from './transactions/transactions.component';
 import { LightningPaymentsComponent } from './transactions/payments/lightning-payments.component';
 import { LightningInvoicesComponent } from './transactions/invoices/lightning-invoices.component';
+import { LNDOffersTableComponent } from './transactions/offers/offers-table/offers-table.component';
 import { GraphComponent } from './graph/graph.component';
 import { QueryRoutesComponent } from './graph/query-routes/query-routes.component';
 import { LookupsComponent } from './graph/lookups/lookups.component';
@@ -76,6 +77,7 @@ export const LndRoutes: Routes = [
           { path: '', pathMatch: <PathMatch>'full', redirectTo: 'payments' },
           { path: 'payments', component: LightningPaymentsComponent, canActivate: [LNDUnlockedGuard()] },
           { path: 'invoices', component: LightningInvoicesComponent, canActivate: [LNDUnlockedGuard()] },
+          { path: 'offers', component: LNDOffersTableComponent, canActivate: [LNDUnlockedGuard()] },
           { path: 'lookuptransactions', component: LookupTransactionsComponent, canActivate: [LNDUnlockedGuard()] }
         ]
       },
