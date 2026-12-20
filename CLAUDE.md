@@ -157,8 +157,8 @@ branch is merged avoids the problem entirely.
 
 ## Testing against real nodes
 
-`docker/` is a self-contained regtest fixture — bitcoind, three LND nodes, Core Lightning and
-Eclair, wired to RTL — for end-to-end testing across all three implementations. See
+`docker/` is a self-contained regtest fixture — bitcoind, four LND nodes (one on 0.22.0
+with BOLT 12 offers), Core Lightning and Eclair, wired to RTL — for end-to-end testing across all three implementations. See
 `docker/README.md`, or the `rtl-docker-fixture` skill in `.claude/skills/`. It is dev-only;
 every credential in it is throwaway.
 

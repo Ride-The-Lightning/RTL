@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 #
 # lncli against one node of the regtest fixture. The node name is required,
-# because the fixture runs three of them.
+# because the fixture runs four of them.
 #
 #   bin/ln-cli alice getinfo
 #   bin/ln-cli bob listchannels
 #   bin/ln-cli carol addinvoice --amt=1000
+#   bin/ln-cli dave listoffers
 #
 # --lnddir is passed explicitly so this keeps working whatever the image's default
 # is: lightninglabs/lnd stores data in /root/.lnd, Polar used /home/lnd/.lnd, and
@@ -17,11 +18,11 @@ cd "$(dirname "$0")/.."
 
 node="${1:-}"
 case "$node" in
-  alice|bob|carol)
+  alice|bob|carol|dave)
     shift
     ;;
   *)
-    echo "usage: $(basename "$0") <alice|bob|carol> [lncli args...]" >&2
+    echo "usage: $(basename "$0") <alice|bob|carol|dave> [lncli args...]" >&2
     exit 1
     ;;
 esac

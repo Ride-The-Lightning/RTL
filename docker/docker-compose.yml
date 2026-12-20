@@ -1,4 +1,4 @@
-# Regtest dev fixture for RTL: bitcoind + 3 LND nodes + RTL.
+# Regtest dev fixture for RTL: bitcoind + 4 LND nodes + Core Lightning + Eclair + RTL.
 #
 # NOT suitable for production. All credentials are throwaway.
 #
@@ -14,6 +14,7 @@ volumes:
   alice_data:
   bob_data:
   carol_data:
+  dave_data:
   cln_data:
   eclair_data:
   rtl_db:
@@ -180,6 +181,49 @@ services:
     volumes:
       - carol_data:/root/.lnd
 
+  # LND 0.22.0 with BOLT 12 offers switched on, for RTL's LND offers screens. Offers need
+  # --protocol.bolt12-offers and --db.use-native-sql, and native SQL needs a SQL backend, so
+  # this node alone runs on SQLite; the other three keep LND's default database and stay
+  # as they are, which is also why this is a fourth node and not an upgrade of one of them:
+  # a node cannot switch backend and keep its wallet. Its only channel comes from cln, which
+  # pays its offers (LND 0.22.0 cannot pay an offer) and is the peer its blinded offers start at.
+  # DAVE_REST_PORT has a default here so an existing .env keeps working.
+  dave:
+    <<: *lnd
+    image: lightninglabs/lnd:v0.22.0-beta
+    container_name: ${COMPOSE_PROJECT_NAME}_dave
+    networks:
+      default:
+        ipv4_address: 172.30.0.17
+    command:
+      - --noseedbackup
+      - --trickledelay=5000
+      - --alias=dave
+      - --externalip=dave
+      - --tlsextradomain=dave
+      - --tlsextradomain=${COMPOSE_PROJECT_NAME}_dave
+      - --tlsextradomain=host.docker.internal
+      - --listen=0.0.0.0:${LIGHTNING_P2P_PORT}
+      - --rpclisten=0.0.0.0:${LIGHTNING_RPC_PORT}
+      - --restlisten=0.0.0.0:${LIGHTNING_REST_PORT}
+      - --bitcoin.active
+      - --bitcoin.regtest
+      - --bitcoin.node=bitcoind
+      - --bitcoind.rpchost=${BITCOIN_HOST}:${BITCOIN_RPC_PORT}
+      - --bitcoind.rpcuser=${BITCOIN_RPC_USER}
+      - --bitcoind.rpcpass=${BITCOIN_RPC_PASSWORD}
+      - --bitcoind.zmqpubrawblock=tcp://${BITCOIN_HOST}:${BITCOIN_ZMQ_BLOCK_PORT}
+      - --bitcoind.zmqpubrawtx=tcp://${BITCOIN_HOST}:${BITCOIN_ZMQ_TX_PORT}
+      - --accept-keysend
+      - --accept-amp
+      - --db.backend=sqlite
+      - --db.use-native-sql
+      - --protocol.bolt12-offers
+    ports:
+      - "${DAVE_REST_PORT:-8084}:${LIGHTNING_REST_PORT}"
+    volumes:
+      - dave_data:/root/.lnd
+
   # Core Lightning node. Unlike the LND nodes it talks to RTL over clnrest (the
   # built-in REST plugin) using rune auth, so it needs --clnrest-* options and a
   # rune written where RTL can read it. create-rune.sh (run from the healthcheck)
@@ -334,6 +378,8 @@ services:
         condition: service_started
       carol:
         condition: service_started
+      dave:
+        condition: service_started
       cln:
         condition: service_healthy
       eclair:
@@ -347,6 +393,7 @@ services:
       - alice_data:/lnd/alice:ro
       - bob_data:/lnd/bob:ro
       - carol_data:/lnd/carol:ro
+      - dave_data:/lnd/dave:ro
       - cln_data:/cln:ro
       - rtl_db:/RTL/database
 

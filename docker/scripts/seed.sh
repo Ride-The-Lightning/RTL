@@ -43,6 +43,7 @@ CH_ALICE_BOB=5000000         # channel capacity alice -> bob
 CH_BOB_CAROL=3000000         # channel capacity bob -> carol
 CH_CLN_ALICE=4000000         # channel capacity cln -> alice (Core Lightning node)
 CH_ECL_BOB=3500000           # channel capacity eclair -> bob (Eclair node)
+CH_CLN_DAVE=2000000          # channel capacity cln -> dave (LND with BOLT 12 offers)
 PUSH_SATS=1000000            # pushed to remote on open, so both sides have liquidity
 MINE_CONFIRM=6               # blocks to confirm a funding tx
 ECL_MINE_CONFIRM=8           # eclair's channel.min-depth-blocks default is 8, not 6
@@ -346,6 +347,60 @@ log "Creating an open (unpaid) invoice on eclair"
 ecli createinvoice --amountMsat=$(( 30000 * 1000 )) --description="open invoice 30000 sats" >/dev/null
 info "eclair open invoice 30000 sats"
 
+# ---------------------------------------------------------------- bolt 12 offers
+
+# dave is the LND node with BOLT 12 offers on. cln opens its only channel: LND 0.22.0
+# can receive an offer's payment but not pay one, so cln is the payer, and a blinded offer
+# needs a channel peer to start its paths at. dave needs no on-chain funds for this.
+log "Waiting for dave (LND with BOLT 12 offers)"
+wait_for "dave" 120 lncli dave getinfo
+DAVE_PUB=$(pubkey_of dave)
+info "dave  pubkey: $DAVE_PUB"
+
+log "Opening channel cln -> dave"
+clncli connect "${DAVE_PUB}@dave:9735" >/dev/null 2>&1 || info "cln->dave already connected"
+clncli fundchannel "$DAVE_PUB" "$CH_CLN_DAVE" >/dev/null
+info "cln -> dave ${CH_CLN_DAVE} sats"
+bcli -rpcwallet=rtldev generatetoaddress "$MINE_CONFIRM" "$MINE_ADDR" >/dev/null
+info "mined $MINE_CONFIRM blocks to confirm the dave channel"
+
+log "Waiting for the dave channel to become active"
+for i in $(seq 1 90); do
+  active=$(lncli dave listchannels | grep -c '"active":  *true' || true)
+  (( active > 0 )) && { info "dave has $active active channel(s)"; break; }
+  sleep 1
+  (( i == 90 )) && die "dave has no active channels"
+done
+
+# Three offers, so the offers list shows each kind: one that names the node, one reached
+# over blinded paths (the default), and one that leaves the amount to the payer. A blinded
+# offer is refused until a path through a peer exists, which can lag the channel becoming
+# active, hence the wait.
+log "Creating offers on dave"
+lncli dave createoffer --description="seed offer 21000 sats (public)" --amt_msat=21000000 \
+  --public_node_id >/dev/null
+info "dave public offer   21000 sats"
+wait_for "dave blinded offer 34000 sats" 60 lncli dave createoffer \
+  --description="seed offer 34000 sats (blinded)" --amt_msat=34000000
+lncli dave createoffer --description="seed offer, any amount (public)" --public_node_id >/dev/null
+info "dave public offer   any amount"
+
+# cln pays the first two once each. fetchinvoice asks dave for the invoice over an onion
+# message; the offer is first in dave's list in creation order.
+log "Paying dave's offers (cln -> dave)"
+OFFERS=$(lncli dave listoffers | grep -o '"offer": *"lno1[^"]*"' | sed -e 's/^[^:]*: *"//' -e 's/"$//')
+n=0
+for offer in $OFFERS; do
+  n=$(( n + 1 ))
+  (( n > 2 )) && break
+  b12=$(clncli fetchinvoice "$offer" 2>/dev/null | json_first invoice)
+  if [ -n "$b12" ] && clncli pay "$b12" 2>/dev/null | grep -q '"status": *"complete"'; then
+    info "cln -> dave  offer $n paid"
+  else
+    info "cln -> dave  offer $n FAILED"
+  fi
+done
+
 # ---------------------------------------------------------------- summary
 
 log "Seed complete"
@@ -354,6 +409,10 @@ for n in "${NODES[@]}"; do
   bal=$(lncli "$n" walletbalance | json_first confirmed_balance)
   printf '    %-6s  channels: %-3s  on-chain: %s sats\n' "$n" "${chans:-0}" "${bal:-0}"
 done
+dave_chans=$(lncli dave listchannels | grep -c '"active":  *true' || true)
+dave_offers=$(lncli dave listoffers | grep -c '"offer_hash"' || true)
+dave_paid=$(lncli dave listinvoices | grep -c '"settled": *true' || true)
+printf '    %-6s  channels: %-3s  offers: %s  (paid %s)\n' "dave" "${dave_chans:-0}" "${dave_offers:-0}" "${dave_paid:-0}"
 cln_chans=$(clncli listpeerchannels | grep -o '"state": "[A-Z_]*"' | grep -c "CHANNELD_NORMAL" || true)
 printf '    %-6s  channels: %-3s  (Core Lightning)\n' "cln" "${cln_chans:-0}"
 ecl_chans=$(ecli channels | grep -o '"state" *: *"NORMAL"' | grep -c NORMAL || true)

@@ -2,12 +2,13 @@
 
 ### NOT suitable for production. Development only. Every credential here is throwaway.
 
-A self-contained regtest network for developing and testing RTL: `bitcoind`, three
-LND nodes, a Core Lightning node, an Eclair node, and RTL wired to all five.
+A self-contained regtest network for developing and testing RTL: `bitcoind`, four
+LND nodes, a Core Lightning node, an Eclair node, and RTL wired to all six.
 
 ```
 alice  --[ 5,000,000 sat ]--> bob --[ 3,000,000 sat ]--> carol
 cln    --[ 4,000,000 sat ]--> alice
+cln    --[ 2,000,000 sat ]--> dave
 eclair --[ 3,500,000 sat ]--> bob
 ```
 
@@ -23,6 +24,7 @@ flowchart TB
         alice["alice (LND)"]
         bob["bob (LND)<br/>forwards payments"]
         carol["carol (LND)"]
+        dave["dave (LND 0.22.0)<br/>BOLT 12 offers"]
         cln["cln (Core Lightning)"]
         eclair["eclair (Eclair)"]
     end
@@ -30,11 +32,13 @@ flowchart TB
     alice =="5M sat"==> bob
     bob =="3M sat"==> carol
     cln =="4M sat"==> alice
+    cln =="2M sat"==> dave
     eclair =="3.5M sat"==> bob
 
     alice -.-> bitcoind
     bob -.-> bitcoind
     carol -.-> bitcoind
+    dave -.-> bitcoind
     cln -.-> bitcoind
     eclair -.->|"dedicated 'eclair' wallet<br/>+ hashblock ZMQ"| bitcoind
 
@@ -42,6 +46,7 @@ flowchart TB
     rtl -->|"REST + macaroon"| alice
     rtl -->|"REST + macaroon"| bob
     rtl -->|"REST + macaroon"| carol
+    rtl -->|"REST + macaroon"| dave
     rtl -->|"clnrest + rune"| cln
     rtl -->|"HTTP API + basic auth"| eclair
 ```
@@ -73,7 +78,7 @@ release's signatures first (each Dockerfile says how), then update the version a
 The first `docker compose up` builds both images (a minute or two); later runs reuse them.
 After changing a Dockerfile, rebuild with `docker compose build bitcoind eclair`.
 
-**The three LND nodes deliberately run two different versions**, so that version-gated UI can be
+**The LND nodes deliberately run three different versions**, so that version-gated UI can be
 checked against a node on either side of a gate without editing the fixture:
 
 | Node    | LND version    |
@@ -81,12 +86,36 @@ checked against a node on either side of a gate without editing the fixture:
 | `alice` | `v0.21.2-beta` |
 | `bob`   | `v0.20.3-beta` |
 | `carol` | `v0.21.2-beta` |
+| `dave`  | `v0.22.0-beta` |
 
 `bob` is the one held back because it is the routing middle node, so every forwarded payment in
 the fixture crosses a version boundary. LND comes from `lightninglabs/lnd` rather than Polar
 because Polar publishes nothing newer than `0.20.0-beta`; that image's entrypoint is already
 `lnd`, so the `command:` lists start at the first flag, and its datadir is `/root/.lnd` rather
 than Polar's `/home/lnd/.lnd` — which is why `bin/ln-cli` and `scripts/seed.sh` pass `--lnddir`.
+
+`dave` is there for **BOLT 12 offers**, which LND can receive payments to from 0.22.0. Offers
+need `--protocol.bolt12-offers` and `--db.use-native-sql`, and native SQL needs a SQL database,
+so `dave` alone runs on SQLite. It is a fourth node and not an upgrade of one of the others
+because a node cannot change its database and keep its wallet, and the other three cover LND's
+default database. Its one channel comes from `cln`, for two reasons: LND 0.22.0 cannot pay an
+offer, so `cln` is the payer, and an offer is blinded by default, with paths that start at a
+channel peer. Three states are worth knowing when testing offers:
+
+| Node | `GET /v2/invoices/offers` answers |
+|---|---|
+| `dave` (0.22.0, offers on) | `200` with the offers |
+| a 0.22.0 node without the two options | `400`, `BOLT 12 offers are disabled: start lnd with --protocol.bolt12-offers and --db.use-native-sql` |
+| `alice`, `bob`, `carol` (before 0.22.0) | `404` |
+
+To pay one of `dave`'s offers by hand:
+
+```bash
+OFFER=$(bin/ln-cli dave createoffer --description="test" --amt_msat=5000000 | grep -o 'lno1[^"]*')
+INV=$(docker compose exec -T cln lightning-cli --network=regtest fetchinvoice "$OFFER" | grep -o 'lni1[^"]*')
+docker compose exec -T cln lightning-cli --network=regtest pay "$INV"
+bin/ln-cli dave listinvoices      # the paid invoice carries bolt12_detail
+```
 
 ## Requirements
 
@@ -97,7 +126,7 @@ Docker with Compose v2 (`docker compose`, not `docker-compose`).
 From this directory:
 
 ```bash
-docker compose up -d          # bitcoind, alice, bob, carol, cln, eclair, rtl
+docker compose up -d          # bitcoind, alice, bob, carol, dave, cln, eclair, rtl
 ./scripts/seed.sh             # fund, connect, open channels, make payments
 ```
 
@@ -105,8 +134,8 @@ To also bring up the BTCPay single-sign-on harness, add `--profile sso` — see
 [BTCPay SSO harness](#btcpay-sso-harness). To test RTL's Loop screens against a regtest
 Loop server, add `--profile loop` — see [Loop harness](#loop-harness).
 
-Then open <http://localhost:3000> — password `rtldev`. All five nodes (alice, bob,
-carol, cln, eclair) appear in the node switcher.
+Then open <http://localhost:3000> — password `rtldev`. All six nodes (alice, bob,
+carol, cln, eclair, dave) appear in the node switcher.
 
 Tear down, discarding all state:
 
@@ -118,12 +147,13 @@ docker compose down -v
 
 | | |
 |---|---|
-| On-chain | 10,000,000 sats per node (LND) + 10,000,000 sats each on cln and eclair, confirmed |
-| Channels | alice→bob 5,000,000 · bob→carol 3,000,000 · eclair→bob 3,500,000 sats (1,000,000 pushed each) · cln→alice 4,000,000 sats (no push) |
+| On-chain | 10,000,000 sats each on alice, bob, carol, cln and eclair, confirmed (dave gets none) |
+| Channels | alice→bob 5,000,000 · bob→carol 3,000,000 · eclair→bob 3,500,000 sats (1,000,000 pushed each) · cln→alice 4,000,000 · cln→dave 2,000,000 sats (no push) |
 | Routed payments | 5 × alice→carol via bob (10k, 25k, 50k, 75k, 100k sats) |
 | Direct payments | 2 × alice→bob (5k, 15k sats) · 2 × eclair→bob (8k, 18k sats) |
 | Open invoices | 2 unpaid on carol (20k, 40k sats) · 1 unpaid on eclair (30k sats) |
-| Personas | alice + bob + cln + eclair OPERATOR, carol MERCHANT |
+| Offers | 3 on dave: 21k sats naming the node, 34k sats blinded, any amount naming the node · cln pays the first two once each |
+| Personas | alice + bob + cln + eclair OPERATOR, carol + dave MERCHANT |
 
 ## Determinism
 
@@ -375,7 +405,7 @@ wait the same way.
 `docker compose down` removes the network, so with Docker-assigned addresses the next `up`
 reshuffled them and every node dialled a stale one: channels stayed inactive, and alice's log
 filled with `chacha20poly1305: message authentication failed`. `docker-compose.yml` therefore
-pins alice, bob, carol, cln and eclair to `172.30.0.11`–`.15` (and the Loop harness's `loopserver` to `.16`) on a `172.30.0.0/24` network;
+pins alice, bob, carol, cln and eclair to `172.30.0.11`–`.15`, dave to `.17` (and the Loop harness's `loopserver` to `.16`) on a `172.30.0.0/24` network;
 other containers get addresses from `.128` up. If that subnet clashes with another network on
 your machine, change it in one place (`networks:` at the top) and keep the node addresses
 inside it. Volumes seeded before this change still hold the old addresses: reconnect once
