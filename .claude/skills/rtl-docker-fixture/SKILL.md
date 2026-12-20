@@ -1,13 +1,14 @@
 ---
 name: rtl-docker-fixture
-description: Bring up and use the docker/ regtest fixture (bitcoind + LND alice/bob/carol + Core Lightning + Eclair + RTL) to test RTL end-to-end. Use when testing a branch against real Lightning nodes, seeding channels and payments, driving RTL's API for verification, taking screenshots of live data, or reproducing disconnected-peer states.
+description: Bring up and use the docker/ regtest fixture (bitcoind + LND alice/bob/carol/dave + Core Lightning + Eclair + RTL) to test RTL end-to-end. Use when testing a branch against real Lightning nodes, seeding channels and payments, driving RTL's API for verification, taking screenshots of live data, or reproducing disconnected-peer states.
 ---
 
 # Testing against a live network — `docker/` regtest fixture
 
 `docker/` is a self-contained regtest network for developing and testing RTL end-to-end:
-`bitcoind` + three LND nodes (**alice → bob → carol**) + a **Core Lightning node** (`cln`,
-with a channel to alice) + RTL wired to all four. bob sits in the middle so it accrues
+`bitcoind` + three LND nodes (**alice → bob → carol**) + **dave**, an LND 0.22.0 node with
+BOLT 12 offers on + a **Core Lightning node** (`cln`, with channels to alice and dave) + an
+Eclair node + RTL wired to all six. bob sits in the middle so it accrues
 forwarding history and RTL's routing screens have data; the CLN node gives RTL's Core
 Lightning screens a real backend (it talks to RTL over clnrest with rune auth). LND comes from
 `lightninglabs/lnd`, CLN from `elementsproject/lightningd`; bitcoind (31.1) and Eclair (0.14.2)
@@ -19,11 +20,11 @@ Full details in `docker/README.md`.
 Bring it up (from `docker/`, needs Compose v2 — `docker compose`, not `docker-compose`):
 
 ```bash
-docker compose up -d          # bitcoind, alice, bob, carol, cln, rtl
+docker compose up -d          # bitcoind, alice, bob, carol, dave, cln, eclair, rtl
 ./scripts/seed.sh             # fund, connect, open channels, make payments
 ```
 
-Then open <http://localhost:3000>, password `rtldev`; all four nodes show in the switcher.
+Then open <http://localhost:3000>, password `rtldev`; all six nodes show in the switcher.
 Reset to a clean slate: `docker compose down -v && docker compose up -d && ./scripts/seed.sh`.
 
 Helpers and logs:
@@ -74,9 +75,15 @@ Key facts when working with the fixture:
   **do not introduce randomness**. It refuses to run twice against an already-seeded
   network; use the `down -v` reset above to start over.
 - Seed creates: 10M sat on-chain per node; channels alice→bob (5M), bob→carol (3M),
-  cln→alice (4M) and eclair→bob (3.5M); 5 routed alice→carol payments + 2 direct
+  cln→alice (4M), cln→dave (2M) and eclair→bob (3.5M); 5 routed alice→carol payments + 2 direct
   alice→bob + 2 direct eclair→bob; 2 unpaid invoices on carol + 1 on eclair;
-  carol as MERCHANT, everyone else OPERATOR.
+  3 offers on dave, two of them paid once by cln;
+  carol and dave as MERCHANT, everyone else OPERATOR.
+- **BOLT 12 offers on LND: use `dave`** (0.22.0, SQLite, `--protocol.bolt12-offers` and
+  `--db.use-native-sql`). LND 0.22.0 only receives, so pay from `cln`: `lightning-cli fetchinvoice
+  <lno1…>`, then `pay <lni1…>`. A blinded offer (the default) needs a channel peer, which is why
+  cln has a channel to dave. alice, bob and carol answer 404 on the offer routes; a 0.22.0 node
+  without the two options answers 400 with a message naming them. `docker/README.md` has the table.
 - **`rtl/RTL-Config.regtest.json`** is the tracked config template. RTL rewrites its config
   on startup, so an init container copies it into a volume rather than bind-mounting it
   (a read-only mount → `EROFS`; a writable one would edit a tracked file). It's not named

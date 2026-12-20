@@ -84,3 +84,11 @@ this release should add its entry under the appropriate section below.
   and `CONTRIBUTING.md` now read 22.23.5 or later on the 22 line, 24.22.3 or later on the 24
   line, or 26.15.1 or later; Node.js 23 and 25, which Node.js no longer maintains, are outside
   the range.
+
+## Developer Tooling
+
+- **The regtest fixture has an LND node with BOLT 12 offers** ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD),
+  for [#1864](https://github.com/Ride-The-Lightning/RTL/issues/1864)). `docker/` gains `dave`, an
+  LND 0.22.0 node on SQLite with `--protocol.bolt12-offers` and `--db.use-native-sql`, a channel
+  to it from the Core Lightning node, and three seeded offers, two of them paid. RTL lists it as
+  a sixth node.
