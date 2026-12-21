@@ -98,6 +98,12 @@ describe('LNDOffersTableComponent', () => {
     expect(rowTexts()[2]).toContain('Never');
   });
 
+  it('should show an offer for less than one Sat with its amount, not as an offer of any amount', () => {
+    load({ offers: [offer({ amount_msat: '500' })], unavailable: '' });
+    expect(rowTexts()[0]).toContain('0.5');
+    expect(rowTexts()[0]).not.toContain('Any');
+  });
+
   it('should mark each offer active, disabled or expired', () => {
     load({ offers: OFFERS, unavailable: '' });
     const dots = rows().map((row) => row.querySelector('.dot')!.className);

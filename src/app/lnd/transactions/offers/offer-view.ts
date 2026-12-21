@@ -12,7 +12,8 @@ export const offerStatus = (offer: Offer, nowSeconds: number): string => {
   return (expiry > 0 && expiry <= nowSeconds) ? OFFER_STATUS.EXPIRED : OFFER_STATUS.ACTIVE;
 };
 
-// Whole sats for display and sorting; 0 for an offer that leaves the amount to the payer.
-export const offerAmountSat = (offer: Offer): number => Math.floor(+(offer.amount_msat || 0) / 1000);
+// Sats for display and sorting, with a fraction for an amount below one; 0 only for an offer
+// that leaves the amount to the payer.
+export const offerAmountSat = (offer: Offer): number => +(offer.amount_msat || 0) / 1000;
 
 export const offerForDisplay = (offer: Offer, nowSeconds: number): Offer => ({ ...offer, amount_sat: offerAmountSat(offer), status: offerStatus(offer, nowSeconds) });
