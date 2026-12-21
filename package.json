@@ -1,6 +1,6 @@
 {
   "name": "rtl",
-  "version": "0.15.19-beta",
+  "version": "0.16.0-beta",
   "license": "MIT",
   "type": "module",
   "scripts": {
