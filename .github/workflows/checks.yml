@@ -112,14 +112,9 @@ jobs:
       - name: Check the changes against the guidelines
         run: npm run check -- HEAD^1
 
-  # backend/ and frontend/ are committed and are what a git install runs, but every test compiles
-  # the sources afresh, so a PR that forgets to commit the regenerated output passes them all, and
-  # a bundle that doesn't come from src/ can't be reviewed by reading the diff. Build each into an
-  # empty directory and compare with the commit: a changed, missing or leftover file fails. Both
-  # builds are deterministic (a Linux build reproduces one made on macOS byte for byte), so one
-  # Node version is enough; 24 is the one the Docker image uses.
+  # The only production frontend build CI runs before a release.
   build:
-    name: Build output matches source
+    name: Production build
     runs-on: ubuntu-latest
     needs: prepare
     steps:
@@ -143,29 +138,17 @@ jobs:
         if: steps.cache-npm-packages.outputs.cache-hit != 'true'
         run: npm ci --legacy-peer-deps
 
-      - name: Check committed backend/ matches server/
+      - name: Check frontend/ and backend/ are not committed
         run: |
-          rm -rf backend
-          npm run buildbackend
-          if [ -n "$(git status --porcelain -- backend/)" ]; then
-            echo "::error::backend/ does not match a fresh build of server/. Run 'npm run buildbackend' and commit backend/."
-            git status --short -- backend/
-            git diff --stat -- backend/
+          if [ -n "$(git ls-files -- frontend backend)" ]; then
+            echo "::error::frontend/ and backend/ are build output and are not committed. Take them out: git rm -r --cached frontend backend"
+            git ls-files -- frontend backend | head -20
             exit 1
           fi
 
-      # Also the only production build (ng build --configuration production) CI runs. Runs even
-      # when the backend check fails, so one push reports both.
-      - name: Check committed frontend/ matches src/
+      - name: Build frontend/
         if: ${{ !cancelled() && steps.install.outcome != 'failure' }}
-        run: |
-          rm -rf frontend
-          npm run buildfrontend
-          if [ -n "$(git status --porcelain -- frontend/)" ]; then
-            echo "::error::frontend/ does not match a fresh build of src/. Run 'npm run buildfrontend' and commit frontend/."
-            git status --short -- frontend/
-            exit 1
-          fi
+        run: npm run buildfrontend
 
   test:
     name: Test

@@ -1,90 +1,87 @@
-name: Artifact
+name: Release package
 
 on:
-  push:
-    tags: [ 'v*' ]
   release:
-    types: [released]
+    types: [published]
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version'
+        description: 'Tag of the release to build and attach, e.g. v0.16.0'
         required: true
-  
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ github.event.release.tag_name || github.event.inputs.version }}
+
 jobs:
+  # Runs every dependency's install script, so it has no write access to the repository.
   build:
+    name: Build and package
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout source code
+      - name: Check the tag name
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::'$TAG' is not a release tag such as v0.16.0."
+            exit 1
+          fi
+
+      - name: Checkout the tag
         uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 24.x
 
-      - name: Cache node_modules
-        uses: actions/cache@v4
-        id: cache-npm-packages
-        with:
-          path: node_modules
-          key: ${{ runner.OS }}-build-${{ hashFiles('**/package-lock.json') }}
+      - name: Build and package
+        run: bash .github/scripts/package-release.sh "$TAG" "$RUNNER_TEMP/package"
 
-      - name: Install NPM dependencies
-        if: steps.cache-npm-packages.outputs.cache-hit != 'true'
-        run: npm ci --legacy-peer-deps
-
-      - name: Cache build frontend
-        uses: actions/cache@v4
-        id: cache-build-frontend
-        with:
-          path: frontend
-          key: ${{ runner.os }}-frontend-${{ github.sha }}
-
-      - name: Run build production application
-        run: npm run buildfrontend
-
-      - name: Cache build backend
-        uses: actions/cache@v4
-        id: cache-build-backend
-        with:
-          path: backend
-          key: ${{ runner.os }}-backend-${{ github.sha }}
-
-      - name: Run build backend server
-        run: npm run buildbackend
-
-  deploy:
-    runs-on: ubuntu-latest
-    needs: build
-    steps:
-      - name: Checkout source code
-        uses: actions/checkout@v4
-
-      - name: Cache build frontend
-        uses: actions/cache@v4
-        id: cache-build-frontend
-        with:
-          path: frontend
-          key: ${{ runner.os }}-frontend-${{ github.sha }}
-
-      - name: Cache build backend
-        uses: actions/cache@v4
-        id: cache-build-backend
-        with:
-          path: backend
-          key: ${{ runner.os }}-backend-${{ github.sha }}
-
-      - name: Compress files
-        env:
-          VERSION: "${{ github.event.release.tag_name || github.event.inputs.version || '' }}"
+      - name: Write the checksum list
         run: |
-          tar -czf /tmp/rtl-build-$VERSION.tar.gz frontend backend rtl.js package.json package-lock.json
-          zip -r /tmp/rtl-build-$VERSION.zip frontend backend rtl.js package.json package-lock.json
-      
-      - uses: actions/upload-artifact@v4
+          cd "$RUNNER_TEMP"
+          for ext in tar.gz zip; do
+            curl -fsSL -o "RTL-${TAG#v}.$ext" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/archive/refs/tags/$TAG.$ext"
+          done
+          sha256sum "RTL-${TAG#v}.tar.gz" "RTL-${TAG#v}.zip" > package/SHA256SUMS
+          (cd package && sha256sum "rtl-release-$TAG.tar.gz" "rtl-release-$TAG.zip" >> SHA256SUMS)
+          { echo "### SHA256SUMS of $TAG"; echo '```'; cat package/SHA256SUMS; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the package for the next job
+        uses: actions/upload-artifact@v4
         with:
-          name: rtl-build-${{ github.event.release.tag_name || github.event.inputs.version || '' }}
-          path: |
-            /tmp/rtl-build-${{ github.event.release.tag_name || github.event.inputs.version || '' }}.tar.gz
-            /tmp/rtl-build-${{ github.event.release.tag_name || github.event.inputs.version || '' }}.zip
+          name: rtl-release-${{ env.TAG }}
+          path: ${{ runner.temp }}/package/
+          if-no-files-found: error
+
+  attach:
+    name: Attach to the release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch the package
+        uses: actions/download-artifact@v4
+        with:
+          name: rtl-release-${{ env.TAG }}
+          path: package
+
+      # A file already on the release is left alone: it, or the list naming it, may have been signed.
+      - name: Attach the package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          existing="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          for file in package/*; do
+            if grep -qxF "$(basename "$file")" <<< "$existing"; then
+              echo "::warning::$(basename "$file") is already on release $TAG and was left as it is. Delete it there first to replace it."
+            else
+              gh release upload "$TAG" "$file" --repo "$GITHUB_REPOSITORY"
+            fi
+          done
