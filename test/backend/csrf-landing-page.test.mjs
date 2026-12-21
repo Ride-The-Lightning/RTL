@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { get as rawHttpGet } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -16,6 +16,9 @@ import { fileURLToPath } from 'node:url';
 // NODE_ENV=development and the static/catch-all order is fixed in the App constructor, so
 // this boots rtl.js in a child process and drives it over HTTP the way a browser would.
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const frontendDir = join(repoRoot, 'frontend');
+const faviconDir = join('assets', 'images', 'favicon-light');
+const stubFiles = existsSync(join(frontendDir, 'index.html')) ? [] : ['index.html', join(faviconDir, 'favicon-32x32.png')];
 const PASSWORD = 'password';
 const passwordHash = createHash('sha256').update(PASSWORD).digest('hex');
 
@@ -130,6 +133,10 @@ const rawGet = (path) => new Promise((resolve, reject) => {
 });
 
 before(async () => {
+  stubFiles.forEach((file) => {
+    mkdirSync(dirname(join(frontendDir, file)), { recursive: true });
+    copyFileSync(join(repoRoot, 'src', file), join(frontendDir, file));
+  });
   const port = await freePort();
   configDir = writeConfig(port);
   base = 'http://127.0.0.1:' + port;
@@ -139,6 +146,11 @@ before(async () => {
 after(async () => {
   if (child) { await stop(child); }
   if (configDir) { rmSync(configDir, { recursive: true, force: true }); }
+  stubFiles.forEach((file) => rmSync(join(frontendDir, file), { force: true }));
+  // Only the directories the stub left empty go; rmdir refuses one that holds a build.
+  if (stubFiles.length) {
+    [faviconDir, dirname(faviconDir), 'assets', ''].forEach((dir) => { try { rmdirSync(join(frontendDir, dir)); } catch (err) { /* not empty */ } });
+  }
 });
 
 test('GET /rtl/ hands out the CSRF token cookie with the page', async () => {
