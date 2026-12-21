@@ -126,6 +126,14 @@ this release should add its entry under the appropriate section below.
   line, or 26.15.1 or later; Node.js 23 and 25, which Node.js no longer maintains, are outside
   the range.
 
+- **Runtime packages updated: `ws` 8.23.4, `engine.io-client` 6.6.9, `semver` 7.8.6**
+  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)). `ws` carries RTL's WebSocket
+  connections to the browser and to Eclair, and `engine.io-client` the one to Core Lightning; both
+  move to their current releases, which include upstream fixes published since the versions RTL
+  pinned. `semver` is used by `jsonwebtoken` and is pinned for it with an override, because the
+  top-level copy is held at an older version by the Angular build tools. With these,
+  `npm audit --omit=dev` reports no findings. No RTL code changes.
+
 ## Developer Tooling
 
 - **The regtest fixture has an LND node with BOLT 12 offers** ([#1865](https://github.com/Ride-The-Lightning/RTL/pull/1865),
