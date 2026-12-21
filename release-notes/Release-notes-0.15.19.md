@@ -42,7 +42,7 @@ this release should add its entry under the appropriate section below.
   the side navigation do. Covered by `channel-open-table.component.spec.ts`.
 
 - **Core Lightning: Export QR code downloads the offer's PDF again**
-  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)). The export passed its fonts to
+  ([#1866](https://github.com/Ride-The-Lightning/RTL/pull/1866)). The export passed its fonts to
   pdfmake the way version 0.2 took them; with pdfmake 0.3 no file was produced. The fonts are now
   registered the 0.3 way, and the PDF template is shared with the new LND offers table. An offer
   without an amount now reads "Pay Any Amount" on the card, in place of "Open amount". Covered by
@@ -81,7 +81,7 @@ this release should add its entry under the appropriate section below.
   `docker/scripts/verify-loop.sh`.
 
 - **LND: create BOLT 12 offers and receive payments to them**
-  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD),
+  ([#1866](https://github.com/Ride-The-Lightning/RTL/pull/1866),
   [#1864](https://github.com/Ride-The-Lightning/RTL/issues/1864)). LND 0.22.0 can receive
   payments to its own BOLT 12 offers. On such a node, Lightning > Transactions has an Offers tab
   between Invoices and Lookup:
