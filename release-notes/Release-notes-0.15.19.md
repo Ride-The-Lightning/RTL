@@ -127,7 +127,7 @@ this release should add its entry under the appropriate section below.
   the range.
 
 - **Runtime packages updated: `ws` 8.23.4, `engine.io-client` 6.6.9, `semver` 7.8.6**
-  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)). `ws` carries RTL's WebSocket
+  ([#1868](https://github.com/Ride-The-Lightning/RTL/pull/1868)). `ws` carries RTL's WebSocket
   connections to the browser and to Eclair, and `engine.io-client` the one to Core Lightning; both
   move to their current releases, which include upstream fixes published since the versions RTL
   pinned. `semver` is used by `jsonwebtoken` and is pinned for it with an override, because the
