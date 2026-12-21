@@ -13,43 +13,43 @@ only the things that are easy to get wrong and aren't obvious from the tree.
 |-------------|-----------------------------------|----------|
 | `src/`      | Angular frontend source           | yes      |
 | `server/`   | Express backend source            | yes      |
-| `frontend/` | Built AOT bundle, **committed**   | never by hand |
-| `backend/`  | Compiled `server/` output, **committed** | never by hand |
+| `frontend/` | Built AOT bundle, **git-ignored** | never; build it |
+| `backend/`  | Compiled `server/` output, **git-ignored** | never; build it |
 
-`frontend/` and `backend/` look like ignorable build artifacts, but they are tracked in git
-and are expected to stay in sync with the sources. So a code change is a two-step edit:
-change `src/`/`server/`, then rebuild and commit the regenerated output in the same PR.
+`frontend/` and `backend/` are build output and are **not in the repository**. Up to 0.15.18
+they were committed and every PR rebuilt them; since 0.16.0 a PR carries source only. `rtl.js`
+loads `backend/` and serves `frontend/`, so a fresh checkout does not run until both are
+built, and `node rtl` says so and exits.
 
 ```bash
 npm run buildbackend     # tsc: server/ -> backend/
 npm run buildfrontend    # ng build --configuration production: src/ -> frontend/
 ```
 
-`backend/` is a plain `tsc` transpile of `server/`, so it changes only when `server/` does —
-a dependency bump alone won't move it. `frontend/` is a bundle, so it also carries the app
-version and any bundled dependency.
+Never commit either folder. Both are in `.gitignore`, and `npm run check` and the `build` job
+of `checks.yml` fail a branch that adds them back (`git add -f`). That job is also the only
+production build CI runs on a PR.
 
-Forgetting to commit `backend/` passes every test, because the tests, the Docker image and CI
-all compile `server/` afresh, while a git install runs the committed copy (#1745 shipped that
-way). `checks.yml` therefore builds each into an empty directory (`backend/` and `frontend/`,
-the latter with the production build, on Node 24) and fails if anything differs from the
-commit. Both builds are deterministic: a Linux build reproduces one made on macOS byte for byte.
-To check before pushing:
-`rm -rf backend frontend && npm run buildbackend && npm run buildfrontend && git status --short -- backend/ frontend/`
-(empty when in sync). When checking what earlier PRs committed, use `git show --stat <sha>` with
-no path filter.
+**Do not merge a PR that carries `frontend/` or `backend/`.** `main.*.js` is ~3 MB of minified
+code that GitHub collapses, so it cannot be reviewed by reading the diff: a PR whose `src/`
+change is one harmless line could carry anything at all in it. Ask for the folders to be taken
+out (`git rm -r --cached frontend backend`). CI fails such a PR, but it runs only after a
+maintainer approves it, so read the file list first.
 
-**Never merge a contributor's `frontend/` or `backend/` as submitted — regenerate them.**
-Committed build output is the one part of an external PR that cannot be reviewed by reading
-the diff: `main.*.js` is ~3 MB of minified code that GitHub collapses, so a PR whose `src/`
-change is one harmless line could carry anything at all in the bundle. When reviewing an
-external PR, rebuild both artifacts from the PR's sources on the current release branch,
-discard the contributor's copies, and commit your own. If you want evidence rather than
-trust, a token-level diff of the two bundles (split on `;` and `,`, then `diff`) shows
-exactly what the source change added — for a one-attribute template change it should be a
-couple of strings and nothing else; `runtime.*.js` may differ only in minifier variable names.
-PR CI now fails when the committed bundle isn't the build of the PR's `src/`, which catches a
-tampered or stale bundle, but it runs only after a maintainer approves it, so keep regenerating.
+What people install is the **release package**. `ci.yml` ("Release package") builds both
+folders from the release's tag, on Node 24 and from a clean install, and attaches
+`rtl-release-<tag>.tar.gz` and `.zip` to the GitHub release: `rtl.js`, `package.json`,
+`package-lock.json`, `Sample-RTL-Config.json`, `LICENSE`, `frontend/` and `backend/` under one
+top-level folder. The Docker image builds from source in the `Dockerfile` and never used the
+committed folders. `.github/scripts/package-release.sh` does the whole build: it installs and
+builds a clean copy of the checked-out commit in `/tmp/rtl-release-build`, then packs it with
+fixed order, owner, permissions and timestamps. The folder is fixed because the frontend build
+is reproducible only within one absolute path: `runtime.*.js` comes out different elsewhere
+(#1770). The workflow also attaches `SHA256SUMS`, the checksums of the two packages and of
+GitHub's two source archives, so each signing maintainer can run the same script at the tag,
+check that list against their own build, and only then add their signature of it to
+`SHA256SUMS.asc`, the one signature file of a release. `CONTRIBUTING.md` § "Release" has the
+steps.
 
 **Stop on workflow changes in an external PR.** A fix has no reason to touch
 `.github/workflows/`. Every workflow run on an outside contributor's PR waits for a maintainer
@@ -101,10 +101,10 @@ frequently do, since the controllers were written in parallel.
   `npm run check`** as well as lint and test. It compares the branch with the newest
   `Release-x.y.z` branch (pass another as `npm run check -- <branch>`) and prints problems,
   which fail it (no release note, a new `eslint-disable`, an inexact dependency version,
-  lint errors in the changed files), and warnings, which do not: patterns on the added
-  lines that usually break a guideline (`.github/scripts/eslint.changed.config.js`), and
-  `server/` or `src/` changed without `backend/` or `frontend/` (the `artifacts` job decides
-  that exactly). Fix each warning or explain it in the PR body. PR CI runs the same check as
+  `frontend/` or `backend/` added to a commit, lint errors in the changed files), and
+  warnings, which do not: patterns on the added lines that usually break a guideline
+  (`.github/scripts/eslint.changed.config.js`). Fix each warning or explain it in the PR
+  body. PR CI runs the same check as
   the `guidelines` job of `checks.yml` (open PRs only, not merges or tags) and annotates the
   findings on the diff. The guidelines a script cannot see (guarding node data, keeping
   models current, the same change in the other two implementations) still need reading for.
@@ -135,6 +135,10 @@ frequently do, since the controllers were written in parallel.
   Link the PR and any issue, and state the root cause briefly. Because the PR number isn't
   known until the PR exists, commit the entry with `#TBD` and follow up with a
   `Fill in PR number in release note (#N)` commit.
+- **A release ships as a package, not as the repository.** Once the tag exists, the "Release
+  package" workflow attaches `rtl-release-<tag>.tar.gz`, `.zip` and a checksum list to the
+  GitHub release, and each signing maintainer reproduces the packages and signs the list.
+  `CONTRIBUTING.md` § "Release" has the steps.
 - Release notes are for people running RTL. A change only maintainers notice (process docs,
   review guidelines) gets one line at most; a repository setting or a fix to an earlier
   entry gets none.
@@ -183,7 +187,9 @@ Loop In to `SUCCESS` through RTL's API, and switches Easy Autoloop on and off.
 Backend regression tests live in `test/backend/` (plain `node:test`, run against the
 compiled `backend/`). `npm run test` compiles the backend, then runs them
 (`npm run testbackend`) before the frontend Karma/Jasmine specs, so they never test stale
-code. For backend changes, also verify against the fixture and say so in the PR.
+code. They need no frontend build: `csrf-landing-page.test.mjs`, the one that requests the
+page, copies the two files it asks for from `src/` when `frontend/` has no build. For backend
+changes, also verify against the fixture and say so in the PR.
 
 ## Conventions
 

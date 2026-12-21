@@ -15,8 +15,9 @@ Vulnerability reports go through `SECURITY.md`, not this file.
    on the node.
 5. **Node privacy**: balances, channels, peers, payment and invoice history.
 6. **`RTL-Config.json`** and the node config files RTL can read.
-7. **What RTL ships**: the committed `frontend/` and `backend/` and the dependencies inside
-   them, which run in the operator's browser and on the RTL host.
+7. **What RTL ships**: the `frontend/` and `backend/` in the release package and the Docker
+   image, and the dependencies inside them, which run in the operator's browser and on the
+   RTL host.
 
 RTL's availability ranks below these: the node keeps running, and keeps the funds, while
 RTL is down. A crash that an unauthenticated client can cause at will is still in scope.
@@ -30,7 +31,7 @@ RTL is down. A crash that an unauthenticated client can cause at will is still i
 | Remote Lightning peer or payer | yes | Controls aliases, invoice memos, error strings and other fields RTL renders |
 | Third-party service RTL queries (block explorer, rate service) | yes | Its replies are untrusted data; on-chain sends convert fiat amounts with its rates |
 | Authenticated RTL user | partly | Is the node operator and may do anything the node allows; must not reach files or hosts outside what RTL is configured for. One login covers every configured node, with no roles |
-| Contributor submitting a PR | yes | Source changes, and committed `frontend/` / `backend/` output that may not match source |
+| Contributor submitting a PR | yes | Source changes, and build output (`frontend/`, `backend/`) added to a PR, which cannot be reviewed by reading it |
 | Compromised or malicious npm dependency | yes | Handled by dependency policy, not by code review of the diff |
 | Network observer between the browser and RTL | no | TLS is the operator's deployment choice (reverse proxy, Tor); RTL does not defend a plain-HTTP link |
 | Network path between RTL and the node | no | RTL does not verify the node's TLS certificate, so that path must be trusted |
@@ -78,9 +79,9 @@ RTL is down. A crash that an unauthenticated client can cause at will is still i
 - **Config and file reads/writes** in `server/controllers/shared/RTLConf.ts`.
   `GET /conf/file` reads only under the node's `channelBackupPath`;
   `GET /conf/config/:nodeType` reads only the paths configured for the node.
-- **The repository itself**: committed `frontend/` and `backend/` run on a git install
-  without being rebuilt, and `npm ci` runs dependency install scripts on developer and CI
-  machines.
+- **The repository and the release package**: an install runs the `frontend/` and
+  `backend/` that the release workflow built from the tag, and `npm ci` runs dependency
+  install scripts on developer and CI machines.
 
 ## Trust boundaries
 
@@ -98,7 +99,7 @@ RTL is down. A crash that an unauthenticated client can cause at will is still i
 6. Request input to `RTL-Config.json`: only allow-listed keys are persisted.
 7. Third-party replies to the backend and UI: block-explorer and rate replies are
    untrusted data, and `usableRates` passes on only finite, positive currency rates.
-8. Source to committed build output.
+8. Source to the release package.
 
 Route guards and form validation in the Angular app run on the untrusted side of boundary
 1. They are usability, and every rule they express is enforced again by the backend.
@@ -118,7 +119,7 @@ Route guards and form validation in the Angular app run on the untrusted side of
 | Changing which upstream endpoint a call reaches | Authenticated user | Path values are checked for their form or `encodeURIComponent`-encoded |
 | Reading files outside RTL's scope | Authenticated user | `getFile` is confined to `channelBackupPath`; `getConfig` reads configured paths only |
 | A credential in a reply or log | Any | `handleError`, `removeSecureData`, `removeAuthSecureData` and `maskPasswords`; `GET /conf` returns no secrets |
-| A tampered bundle | Contributor | `checks.yml` rebuilds both artifacts and fails on a difference; maintainers regenerate them before merging |
+| A tampered bundle | Contributor | Build output is not in the repository, and `npm run check` and CI fail a PR that adds it; the release workflow builds the package from the tag in a job without write access, and a maintainer reproduces it before signing |
 | A malicious dependency | Supply chain | Exact versions, committed lockfile, `npm ci`, an issue before any new dependency, batched Dependabot updates, no `npm audit fix` |
 
 ## What a security finding must show
