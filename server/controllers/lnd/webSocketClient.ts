@@ -33,7 +33,16 @@ export class LNDWebSocketClient {
   // highest add and settle index each has delivered, so that a stream opened again continues
   // after the last invoice instead of missing what came in between.
   private openOfferInvoiceStreams = new Map<number, { openedAt: number, controller: AbortController, url: string }>();
-  private offerInvoiceIndexes = new Map<number, { url: string, add: number, settle: number }>();
+  // `forwarded` is the state each recent offer invoice was last sent on in: a stream opened
+  // again from both indexes gets an invoice paid in between twice, as added and as settled.
+  private offerInvoiceIndexes = new Map<number, { url: string, add: number, settle: number, forwarded: Map<string, string> }>();
+  private offerInvoicesRemembered = 500;
+  // Nodes that answered that offers are switched off, and when: they are not followed, and are
+  // asked again once the answer is this old, so a node restarted with offers on is picked up.
+  private offersOffSince = new Map<number, { url: string, at: number }>();
+  private offersOffRecheckMs = 10 * 60 * 1000;
+  // Nodes whose stream is being prepared, so that two getinfo calls do not both open one.
+  private preparingOfferInvoiceStream = new Set<number>();
 
   private invoiceSubscriptionKey = (selectedNode: SelectedNode, rHash: string) => selectedNode.index + ':' + rHash?.replace(/\+/g, '-')?.replace(/[/]/g, '_');
 
@@ -210,13 +219,60 @@ export class LNDWebSocketClient {
       if (open.url === url && Date.now() - open.openedAt < this.invoiceSubscriptionMaxAgeMs) { return; }
       // Too old to trust, or opened against a server URL the node no longer uses.
       this.logger.log({ selectedNode: selectedNode, level: 'INFO', fileName: 'WebSocketClient', msg: 'Replacing Offer Invoices Stream' });
+      this.openOfferInvoiceStreams.delete(nodeIndex);
       open.controller.abort();
     }
-    let indexes = this.offerInvoiceIndexes.get(nodeIndex);
-    if (!indexes || indexes.url !== url) {
-      indexes = { url: url, add: 0, settle: 0 };
-      this.offerInvoiceIndexes.set(nodeIndex, indexes);
+    const off = this.offersOffSince.get(nodeIndex);
+    if (off && off.url === url && Date.now() - off.at < this.offersOffRecheckMs) { return; }
+    if (this.preparingOfferInvoiceStream.has(nodeIndex)) { return; }
+    this.preparingOfferInvoiceStream.add(nodeIndex);
+    // Only a node that has offers switched on can have an invoice for one. A node that says
+    // they are off is remembered; one that fails to answer is asked again by the next getinfo.
+    request({ ...options, url: url + '/v2/invoices/offers?num_max_offers=1' }).then(() => {
+      this.offersOffSince.delete(nodeIndex);
+      let indexes = this.offerInvoiceIndexes.get(nodeIndex);
+      if (indexes && indexes.url === url) { return indexes; }
+      // First stream for this node: start from its newest invoice, so that a stream opened
+      // again before it has delivered anything still continues from a known place.
+      return request({ ...options, url: url + '/v1/invoices?reversed=true&num_max_invoices=1' }).then((body) => {
+        const newest = (body && Array.isArray(body.invoices)) ? body.invoices.reduce((max, invoice) => Math.max(max, +invoice.add_index || 0), 0) : 0;
+        indexes = { url: url, add: newest, settle: 0, forwarded: new Map<string, string>() };
+        this.offerInvoiceIndexes.set(nodeIndex, indexes);
+        return indexes;
+      });
+    }).then((indexes) => {
+      this.preparingOfferInvoiceStream.delete(nodeIndex);
+      this.openOfferInvoiceStream(options, selectedNode, indexes);
+    }).catch((errRes) => {
+      this.preparingOfferInvoiceStream.delete(nodeIndex);
+      const message = errRes?.error?.message || errRes?.message || '';
+      if (typeof message === 'string' && message.includes('BOLT 12 offers are disabled')) {
+        this.logger.log({ selectedNode: selectedNode, level: 'INFO', fileName: 'WebSocketClient', msg: 'Offers Are Switched Off, Not Following Invoices for Offers' });
+        this.offersOffSince.set(nodeIndex, { url: url, at: Date.now() });
+        return;
+      }
+      this.common.handleError(errRes, 'Invoices', 'Offer Invoices Stream Setup Error', selectedNode);
+    });
+  };
+
+  // Nobody is watching the node any more: close its stream. Its position is dropped too, as the
+  // next browser loads the invoices itself and has no use for what was paid in between.
+  public unsubscribeFromOfferInvoices = (selectedNode: SelectedNode) => {
+    const nodeIndex = +selectedNode.index;
+    const open = this.openOfferInvoiceStreams.get(nodeIndex);
+    this.offerInvoiceIndexes.delete(nodeIndex);
+    if (open) {
+      this.logger.log({ selectedNode: selectedNode, level: 'INFO', fileName: 'WebSocketClient', msg: 'Closing Offer Invoices Stream' });
+      this.openOfferInvoiceStreams.delete(nodeIndex);
+      open.controller.abort();
     }
+  };
+
+  private openOfferInvoiceStream = (options: any, selectedNode: SelectedNode, indexes: { url: string, add: number, settle: number, forwarded: Map<string, string> }) => {
+    const nodeIndex = +selectedNode.index;
+    const url = indexes.url;
+    // Unwatched, or pointed at another server, while the stream was being prepared.
+    if (this.offerInvoiceIndexes.get(nodeIndex) !== indexes || this.openOfferInvoiceStreams.has(nodeIndex)) { return; }
     const seen = indexes;
     const stream = { openedAt: Date.now(), controller: new AbortController(), url: url };
     this.openOfferInvoiceStreams.set(nodeIndex, stream);
@@ -245,6 +301,11 @@ export class LNDWebSocketClient {
         if (+msg.result.add_index > seen.add) { seen.add = +msg.result.add_index; }
         if (+msg.result.settle_index > seen.settle) { seen.settle = +msg.result.settle_index; }
         if (!msg.result.bolt12_detail) { return; }
+        const invoiceKey = String(msg.result.r_hash);
+        if (seen.forwarded.get(invoiceKey) === msg.result.state) { return; }
+        seen.forwarded.delete(invoiceKey);
+        seen.forwarded.set(invoiceKey, msg.result.state);
+        if (seen.forwarded.size > this.offerInvoicesRemembered) { seen.forwarded.delete(seen.forwarded.keys().next().value); }
         msg.result.r_preimage = msg.result.r_preimage ? Buffer.from(msg.result.r_preimage, 'base64').toString('hex') : '';
         msg.result.r_hash = msg.result.r_hash ? Buffer.from(msg.result.r_hash, 'base64').toString('hex') : '';
         msg.result.description_hash = msg.result.description_hash ? Buffer.from(msg.result.description_hash, 'base64').toString('hex') : null;
@@ -313,6 +374,7 @@ export class LNDWebSocketClient {
       const clientIdx = this.webSocketClients.findIndex((wsc) => wsc.selectedNode.index === selectedNode.index);
       this.webSocketClients.splice(clientIdx, 1);
     }
+    if (selectedNode) { this.unsubscribeFromOfferInvoices(selectedNode); }
   };
 
   public updateSelectedNode = (newSelectedNode: SelectedNode) => {

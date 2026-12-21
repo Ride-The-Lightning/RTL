@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import test, { after, afterEach, beforeEach } from 'node:test';
 
 import { getInfo } from '../../backend/controllers/lnd/getInfo.js';
+import { LNDWSClient } from '../../backend/controllers/lnd/webSocketClient.js';
 import { Common } from '../../backend/utils/common.js';
 import { WSServer } from '../../backend/utils/webSocketServer.js';
 
@@ -37,9 +38,11 @@ const offerInvoice = (state, addIndex, settleIndex) => ({ result: {
 const plainInvoice = (addIndex) => ({ result: { memo: 'plain', r_hash: b64('22'.repeat(32)), value: '100', state: 'OPEN', payment_request: 'lnbcrt1plain', add_index: String(addIndex), settle_index: '0' } });
 
 // A fake LND of the given version with no pending invoices, which holds the node-wide invoice
-// stream open until the test writes to it or ends it.
+// stream open until the test writes to it or ends it. state.offers says whether the node has
+// offers switched on, state.lastAddIndex is the add index of its newest invoice (0: none).
 const startFakeLnd = async (version) => {
   const streams = [];
+  const state = { offers: true, lastAddIndex: 0, offerProbes: 0 };
   const server = createServer((req, res) => {
     req.on('data', () => { });
     req.on('end', () => {
@@ -55,6 +58,20 @@ const startFakeLnd = async (version) => {
       res.setHeader('Content-Type', 'application/json');
       if (path === '/v1/getinfo') {
         res.end(JSON.stringify({ version, alias: 'lnd' }));
+      } else if (path === '/v2/invoices/offers') {
+        state.offerProbes++;
+        if (state.offers === 'error') {
+          res.statusCode = 500;
+          res.end(JSON.stringify({ code: 2, message: 'internal error' }));
+        } else if (state.offers) {
+          res.end(JSON.stringify({ offers: [], last_index_offset: '0' }));
+        } else {
+          res.statusCode = 400;
+          res.end(JSON.stringify({ code: 9, message: 'BOLT 12 offers are disabled: start lnd with --protocol.bolt12-offers and --db.use-native-sql', details: [] }));
+        }
+      } else if (path === '/v1/invoices' && (query || '').includes('reversed=true')) {
+        const newest = state.lastAddIndex > 0 ? [{ add_index: String(state.lastAddIndex), settle_index: '0', state: 'OPEN' }] : [];
+        res.end(JSON.stringify({ invoices: newest, first_index_offset: String(state.lastAddIndex), last_index_offset: String(state.lastAddIndex) }));
       } else if (path === '/v1/invoices') {
         res.end(JSON.stringify({ invoices: [] }));
       } else {
@@ -65,7 +82,7 @@ const startFakeLnd = async (version) => {
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   return {
-    streams,
+    streams, state,
     url: `http://127.0.0.1:${server.address().port}`,
     close: () => { server.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); }
   };
@@ -193,5 +210,138 @@ test('a line that is not an invoice ends the stream without reaching the browser
     await callGetInfo(node);
     await settle();
     assert.equal(lnd.streams.length, 2, 'the next getinfo follows the stream again');
+  } finally { await lnd.close(); }
+});
+
+test('a node whose newest invoice has an add index is followed from that invoice on', { timeout: 10000 }, async () => {
+  const lnd = await startFakeLnd('0.22.0-beta');
+  lnd.state.lastAddIndex = 7;
+  const node = makeNode(37, lnd.url);
+  try {
+    await callGetInfo(node);
+    await settle();
+    assert.equal(lnd.streams.length, 1);
+    const query = new URLSearchParams(lnd.streams[0].query);
+    assert.equal(query.get('add_index'), '7');
+    assert.equal(query.get('settle_index'), '0');
+  } finally { await lnd.close(); }
+});
+
+test('an offer invoice the node sends again in the same state reaches the browser once', { timeout: 10000 }, async () => {
+  const lnd = await startFakeLnd('0.22.0-beta');
+  const node = makeNode(38, lnd.url);
+  const sent = [];
+  browser(38, sent);
+  try {
+    await callGetInfo(node);
+    await settle();
+    // Opened again with both indexes, the node sends an invoice paid in between once as added
+    // and once as settled, both times in its settled state.
+    lnd.streams[0].res.write(JSON.stringify(offerInvoice('OPEN', 5, 0)) + '\n');
+    lnd.streams[0].res.write(JSON.stringify(offerInvoice('SETTLED', 5, 3)) + '\n' + JSON.stringify(offerInvoice('SETTLED', 5, 3)) + '\n');
+    await settle();
+
+    assert.deepEqual(sent.map((m) => m.result.state), ['OPEN', 'SETTLED']);
+  } finally { await lnd.close(); }
+});
+
+test('a stream older than the age limit is closed and replaced on the next getinfo', { timeout: 10000 }, async () => {
+  const lnd = await startFakeLnd('0.22.0-beta');
+  const node = makeNode(39, lnd.url);
+  try {
+    await callGetInfo(node);
+    await settle();
+    assert.equal(openStreams(lnd), 1);
+    LNDWSClient.openOfferInvoiceStreams.get(39).openedAt = Date.now() - (11 * 60 * 1000);
+
+    await callGetInfo(node);
+    await settle();
+    assert.equal(lnd.streams.length, 2);
+    assert.equal(lnd.streams[0].closed, true, 'the old stream is closed');
+    assert.equal(lnd.streams[1].closed, false);
+  } finally { await lnd.close(); }
+});
+
+test('a stream opened against a server URL the node no longer uses is closed and opened on the new one', { timeout: 10000 }, async () => {
+  const oldLnd = await startFakeLnd('0.22.0-beta');
+  const newLnd = await startFakeLnd('0.22.0-beta');
+  const node = makeNode(40, oldLnd.url);
+  try {
+    await callGetInfo(node);
+    await settle();
+    assert.equal(openStreams(oldLnd), 1);
+
+    node.settings.lnServerUrl = newLnd.url;
+    await callGetInfo(node);
+    await settle();
+    assert.equal(openStreams(oldLnd), 0, 'the stream to the old URL is closed');
+    assert.equal(openStreams(newLnd), 1);
+  } finally { await Promise.all([oldLnd.close(), newLnd.close()]); }
+});
+
+test('the stream is closed when the node is no longer watched, and the next getinfo starts from the node\'s newest invoice', { timeout: 10000 }, async () => {
+  const lnd = await startFakeLnd('0.22.0-beta');
+  const node = makeNode(41, lnd.url);
+  const sent = [];
+  browser(41, sent);
+  try {
+    await callGetInfo(node);
+    await settle();
+    lnd.streams[0].res.write(JSON.stringify(offerInvoice('SETTLED', 5, 3)) + '\n');
+    await settle();
+
+    LNDWSClient.disconnect(node);
+    await settle();
+    assert.equal(openStreams(lnd), 0);
+
+    // Paid while nobody was watching: the next browser loads the invoices itself, so these are
+    // not announced to it.
+    lnd.state.lastAddIndex = 9;
+    await callGetInfo(node);
+    await settle();
+    assert.equal(lnd.streams.length, 2);
+    const query = new URLSearchParams(lnd.streams[1].query);
+    assert.equal(query.get('add_index'), '9');
+    assert.equal(query.get('settle_index'), '0');
+  } finally { await lnd.close(); }
+});
+
+test('a node with offers switched off is not followed, and is asked again only after a while', { timeout: 10000 }, async () => {
+  const lnd = await startFakeLnd('0.22.0-beta');
+  lnd.state.offers = false;
+  const node = makeNode(42, lnd.url);
+  try {
+    for (let i = 0; i < 3; i++) {
+      await callGetInfo(node);
+      await settle();
+    }
+    assert.equal(lnd.streams.length, 0);
+    assert.equal(lnd.state.offerProbes, 1, 'offers are asked about once');
+
+    // Restarted with offers on: found once the answer is old enough to ask again.
+    lnd.state.offers = true;
+    const askedAt = LNDWSClient.offersOffSince?.get(42);
+    assert.ok(askedAt, 'the answer is remembered');
+    askedAt.at = Date.now() - (11 * 60 * 1000);
+    await callGetInfo(node);
+    await settle();
+    assert.equal(lnd.state.offerProbes, 2);
+    assert.equal(lnd.streams.length, 1);
+  } finally { await lnd.close(); }
+});
+
+test('a node that cannot say whether offers are on is not followed, and is asked again on the next getinfo', { timeout: 10000 }, async () => {
+  const lnd = await startFakeLnd('0.22.0-beta');
+  lnd.state.offers = 'error';
+  const node = makeNode(43, lnd.url);
+  try {
+    await callGetInfo(node);
+    await settle();
+    assert.equal(lnd.streams.length, 0);
+
+    lnd.state.offers = true;
+    await callGetInfo(node);
+    await settle();
+    assert.equal(lnd.streams.length, 1);
   } finally { await lnd.close(); }
 });

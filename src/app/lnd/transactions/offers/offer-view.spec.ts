@@ -19,9 +19,11 @@ describe('LND offer view', () => {
     expect(offerStatus({ disabled: true, absolute_expiry: String(NOW - 60) }, NOW)).toBe(OFFER_STATUS.DISABLED);
   });
 
-  it('should give the amount in whole Sats, and 0 for an offer of any amount', () => {
+  it('should give the amount in Sats, a fraction for less than one, and 0 only for an offer of any amount', () => {
     expect(offerAmountSat({ amount_msat: '21000000' })).toBe(21000);
-    expect(offerAmountSat({ amount_msat: '1999' })).toBe(1);
+    expect(offerAmountSat({ amount_msat: '1999' })).toBe(1.999);
+    expect(offerAmountSat({ amount_msat: '500' })).toBe(0.5);
+    expect(offerAmountSat({ amount_msat: '1' })).toBeGreaterThan(0);
     expect(offerAmountSat({ amount_msat: '0' })).toBe(0);
     expect(offerAmountSat({})).toBe(0);
   });

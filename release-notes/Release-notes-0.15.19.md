@@ -106,8 +106,8 @@ this release should add its entry under the appropriate section below.
     Without them the tab says what the node needs in place of the table. On LND older than 0.22.0
     the tab is not shown.
   - LND 0.22.0 cannot pay an offer, so there is nothing for that here.
-  - To hear about paid offers, RTL keeps one invoice stream open to each LND node on 0.22.0 or
-    later.
+  - To hear about paid offers, RTL keeps one invoice stream open to an LND node that has offers
+    switched on, while that node is open in a browser.
 
   RTL's API gains `GET` and `POST /api/lnd/offers`, `POST /api/lnd/offers/disable` and
   `POST /api/lnd/offers/enable`; hashes are hex. Covered by `test/backend/lnd-offers.test.mjs`,
