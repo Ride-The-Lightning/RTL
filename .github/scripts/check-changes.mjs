@@ -64,11 +64,9 @@ const listed = (group, message) => group.rules.includes(message.ruleId) || group
 const isSource = (file) => (/^(src|server)\/.*\.(ts|html)$/).test(file);
 const any = (test) => changed.some(test);
 
-if (any((file) => (/^server\/.*\.ts$/).test(file)) && !any((file) => file.startsWith('backend/'))) {
-  warn('backend/', 'server/ changed but backend/ did not. Unless the change emits no JavaScript, run: npm run buildbackend');
-}
-if (any((file) => file.startsWith('src/') && !file.endsWith('.spec.ts')) && !any((file) => file.startsWith('frontend/'))) {
-  warn('frontend/', 'src/ changed but frontend/ did not. Unless the change is outside the bundle, run: npm run buildfrontend');
+const built = lines(git('diff', '--name-only', '--cached', '--diff-filter=ACMR', mergeBase, '--', 'frontend', 'backend'));
+if (built.length) {
+  fail('frontend/, backend/', built.length + ' build output file(s) added or changed. Neither folder is committed; take them out: git rm -r --cached frontend backend');
 }
 if (any((file) => (/^(src|server)\//).test(file)) && !any((file) => (/^release-notes\/Release-notes-.*\.md$/).test(file))) {
   fail('release-notes/', 'src/ or server/ changed without a release-note entry.');
