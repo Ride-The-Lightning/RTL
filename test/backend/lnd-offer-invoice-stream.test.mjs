@@ -42,7 +42,9 @@ const plainInvoice = (addIndex) => ({ result: { memo: 'plain', r_hash: b64('22'.
 // offers switched on, state.lastAddIndex is the add index of its newest invoice (0: none).
 const startFakeLnd = async (version) => {
   const streams = [];
-  const state = { offers: true, lastAddIndex: 0, offerProbes: 0 };
+  // state.hold names a request ('offers' or 'invoices') whose answer waits in state.held until
+  // the test releases it.
+  const state = { offers: true, lastAddIndex: 0, offerProbes: 0, hold: '', held: [] };
   const server = createServer((req, res) => {
     req.on('data', () => { });
     req.on('end', () => {
@@ -58,6 +60,10 @@ const startFakeLnd = async (version) => {
       res.setHeader('Content-Type', 'application/json');
       if (path === '/v1/getinfo') {
         res.end(JSON.stringify({ version, alias: 'lnd' }));
+      } else if (path === '/v2/invoices/offers' && state.hold === 'offers') {
+        state.held.push(() => res.end(JSON.stringify({ offers: [], last_index_offset: '0' })));
+      } else if (path === '/v1/invoices' && (query || '').includes('reversed=true') && state.hold === 'invoices') {
+        state.held.push(() => res.end(JSON.stringify({ invoices: [], first_index_offset: '0', last_index_offset: '0' })));
       } else if (path === '/v2/invoices/offers') {
         state.offerProbes++;
         if (state.offers === 'error') {
@@ -345,3 +351,27 @@ test('a node that cannot say whether offers are on is not followed, and is asked
     assert.equal(lnd.streams.length, 1);
   } finally { await lnd.close(); }
 });
+
+for (const [held, nodeIndex] of [['offers', 44], ['invoices', 45]]) {
+  test(`a node that is no longer watched by the time its ${held} answer arrives is not followed`, { timeout: 10000 }, async () => {
+    const lnd = await startFakeLnd('0.22.0-beta');
+    lnd.state.hold = held;
+    const node = makeNode(nodeIndex, lnd.url);
+    try {
+      await callGetInfo(node);
+      await settle();
+      assert.equal(lnd.state.held.length, 1, 'the stream is still being prepared');
+
+      LNDWSClient.disconnect(node);
+      lnd.state.hold = '';
+      lnd.state.held.shift()();
+      await settle();
+      assert.equal(lnd.streams.length, 0, 'no stream is opened for a node nobody watches');
+
+      // The next browser on the node gets its stream as usual.
+      await callGetInfo(node);
+      await settle();
+      assert.equal(openStreams(lnd), 1);
+    } finally { await lnd.close(); }
+  });
+}

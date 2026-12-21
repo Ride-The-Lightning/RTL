@@ -43,6 +43,9 @@ export class LNDWebSocketClient {
   private offersOffRecheckMs = 10 * 60 * 1000;
   // Nodes whose stream is being prepared, so that two getinfo calls do not both open one.
   private preparingOfferInvoiceStream = new Set<number>();
+  // How often each node stopped being watched: a stream prepared before the latest time is
+  // not opened.
+  private offerInvoiceUnwatched = new Map<number, number>();
 
   private invoiceSubscriptionKey = (selectedNode: SelectedNode, rHash: string) => selectedNode.index + ':' + rHash?.replace(/\+/g, '-')?.replace(/[/]/g, '_');
 
@@ -226,25 +229,31 @@ export class LNDWebSocketClient {
     if (off && off.url === url && Date.now() - off.at < this.offersOffRecheckMs) { return; }
     if (this.preparingOfferInvoiceStream.has(nodeIndex)) { return; }
     this.preparingOfferInvoiceStream.add(nodeIndex);
+    const unwatchedAtStart = this.offerInvoiceUnwatched.get(nodeIndex) || 0;
+    const unwatchedSince = () => (this.offerInvoiceUnwatched.get(nodeIndex) || 0) !== unwatchedAtStart;
     // Only a node that has offers switched on can have an invoice for one. A node that says
     // they are off is remembered; one that fails to answer is asked again by the next getinfo.
     request({ ...options, url: url + '/v2/invoices/offers?num_max_offers=1' }).then(() => {
       this.offersOffSince.delete(nodeIndex);
+      if (unwatchedSince()) { return null; }
       let indexes = this.offerInvoiceIndexes.get(nodeIndex);
       if (indexes && indexes.url === url) { return indexes; }
       // First stream for this node: start from its newest invoice, so that a stream opened
       // again before it has delivered anything still continues from a known place.
       return request({ ...options, url: url + '/v1/invoices?reversed=true&num_max_invoices=1' }).then((body) => {
+        if (unwatchedSince()) { return null; }
         const newest = (body && Array.isArray(body.invoices)) ? body.invoices.reduce((max, invoice) => Math.max(max, +invoice.add_index || 0), 0) : 0;
         indexes = { url: url, add: newest, settle: 0, forwarded: new Map<string, string>() };
         this.offerInvoiceIndexes.set(nodeIndex, indexes);
         return indexes;
       });
     }).then((indexes) => {
+      // Unwatched meanwhile: the node's next getinfo prepares a stream of its own.
+      if (!indexes || unwatchedSince()) { return; }
       this.preparingOfferInvoiceStream.delete(nodeIndex);
       this.openOfferInvoiceStream(options, selectedNode, indexes);
     }).catch((errRes) => {
-      this.preparingOfferInvoiceStream.delete(nodeIndex);
+      if (!unwatchedSince()) { this.preparingOfferInvoiceStream.delete(nodeIndex); }
       const message = errRes?.error?.message || errRes?.message || '';
       if (typeof message === 'string' && message.includes('BOLT 12 offers are disabled')) {
         this.logger.log({ selectedNode: selectedNode, level: 'INFO', fileName: 'WebSocketClient', msg: 'Offers Are Switched Off, Not Following Invoices for Offers' });
@@ -261,6 +270,8 @@ export class LNDWebSocketClient {
     const nodeIndex = +selectedNode.index;
     const open = this.openOfferInvoiceStreams.get(nodeIndex);
     this.offerInvoiceIndexes.delete(nodeIndex);
+    this.offerInvoiceUnwatched.set(nodeIndex, (this.offerInvoiceUnwatched.get(nodeIndex) || 0) + 1);
+    this.preparingOfferInvoiceStream.delete(nodeIndex);
     if (open) {
       this.logger.log({ selectedNode: selectedNode, level: 'INFO', fileName: 'WebSocketClient', msg: 'Closing Offer Invoices Stream' });
       this.openOfferInvoiceStreams.delete(nodeIndex);
