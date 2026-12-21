@@ -1,9 +1,22 @@
 import http from 'http';
-import { Logger } from './backend/utils/logger.js';
-import { Common } from './backend/utils/common.js';
-import { Config } from './backend/utils/config.js'; // Follow sequence to set server configuration in time
-import { WSServer } from './backend/utils/webSocketServer.js';
-import App from './backend/utils/app.js';
+import { existsSync } from 'fs';
+import { fileURLToPath } from 'url';
+
+if (!existsSync(fileURLToPath(new URL('./backend/utils/app.js', import.meta.url)))) {
+  console.error('RTL cannot start: the backend folder is missing, so this copy of RTL has not been built.\n' +
+    'Since v0.16.0 the frontend and backend folders are no longer kept in the git repository.\n' +
+    'Either install the ready-to-run package (rtl-release-<version>.tar.gz) from\n' +
+    '  https://github.com/Ride-The-Lightning/RTL/releases\n' +
+    'or build this copy:\n' +
+    '  npm ci --legacy-peer-deps && npm run buildbackend && npm run buildfrontend');
+  process.exit(1);
+}
+
+const { Logger } = await import('./backend/utils/logger.js');
+const { Common } = await import('./backend/utils/common.js');
+await import('./backend/utils/config.js'); // Follow sequence to set server configuration in time
+const { WSServer } = await import('./backend/utils/webSocketServer.js');
+const { default: App } = await import('./backend/utils/app.js');
 
 
 const logger = Logger;
