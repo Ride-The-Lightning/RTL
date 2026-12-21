@@ -21,7 +21,6 @@
 ## Checklist
 
 - [ ] `npm run lint`, `npm run test` and `npm run check` pass locally
-- [ ] `backend/` and `frontend/` are rebuilt if `server/` or `src/` changed
 - [ ] The same change is made in the other two implementations, or the PR says why not
 - [ ] Before and after screenshots are posted if the change makes a difference a user can see at a glance
 - [ ] Release note added in `release-notes/`

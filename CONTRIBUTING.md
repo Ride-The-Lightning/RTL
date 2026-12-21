@@ -66,6 +66,8 @@ Contributions via code is the most sought after contribution and something we en
 * To compile the backend code, `npm run buildbackend` script should be used. It will compile the code written in typescript in `server` folder and create a folder named `backend` with final compiled javascript code.
 * The Angular application code needs to be compiled into the output directory named `frontend` at workspace/RTL. It can be done by running `npm run buildfrontend` command in the RTL root.
 * Please make sure to remove all linting and other errors thrown by the build command before moving to the next step.
+* `backend/` and `frontend/` are build output. Both are in `.gitignore` and are never committed: a pull request carries source only, and each release ships them in a package built from its tag (see [Release](#release)).
+* A fresh checkout has neither folder, so build both before running `node rtl` or `npm run server`.
 ![](../screenshots/angular-build.jpg)
 	
 ##### Create a Pull Request
@@ -78,8 +80,8 @@ Contributions via code is the most sought after contribution and something we en
 ##### Coding Guidelines
 * [`.github/docs/Code_guidelines.md`](.github/docs/Code_guidelines.md) lists the TypeScript, Angular and library practices this codebase follows. Read it before writing code; reviewers check a PR against [`.github/REVIEW.md`](.github/REVIEW.md).
 * `npm run check` compares your branch with the newest `Release-x.y.z` branch (or the one you name: `npm run check -- <branch>`) and lints the files you changed. It prints two lists:
-  * **Problems**, which fail the check and must be fixed: a missing release note, a new `eslint-disable`, a dependency version that is not exact, a lint error.
-  * **Warnings**, which do not fail it: patterns in the lines you added that usually, but not always, go against the guidelines, such as a subscription without teardown or a route without `isAuthenticated`, and `server/` or `src/` changed without `backend/` or `frontend/` (the `artifacts` CI job decides that one exactly). Read each one, then fix it or say in the pull request why it stands.
+  * **Problems**, which fail the check and must be fixed: a missing release note, a new `eslint-disable`, a dependency version that is not exact, `frontend/` or `backend/` added to a commit, a lint error.
+  * **Warnings**, which do not fail it: patterns in the lines you added that usually, but not always, go against the guidelines, such as a subscription without teardown or a route without `isAuthenticated`. Read each one, then fix it or say in the pull request why it stands.
   * Pull request CI runs the same check once a maintainer approves the run, and shows the problems and warnings on the diff.
 
 ##### Caution about adding new libraries
@@ -93,15 +95,40 @@ Dependabot files its security PRs against `master`, but they are not merged indi
 1. **Collect the targets.** Gather the fixed versions from every open Dependabot PR. Also review `npm audit` for findings *without* an open Dependabot PR — many are fixable in the same pass, and exact version pins in `package.json` can hide an available in-range fix for a direct dependency (check `fixAvailable` in `npm audit --json`).
 2. **Apply the bumps.** Update the pins in `package.json` for direct dependencies (Dependabot's validated version for runtime deps; the latest patch of the same minor for build tooling). Keep all `@angular/*` framework packages on a single version, and the CLI line (`@angular/cli`, `@angular/build`, `@angular-devkit/build-angular`) on its own matching version — Angular is under devDependencies but is compiled into the shipped frontend bundle. Never run a blanket `npm audit fix`.
 3. **Regenerate the lockfile from scratch.** Delete `package-lock.json` and run `npm install --legacy-peer-deps`. This produces one clean, fully re-resolved tree instead of an incrementally patched lockfile, and typically picks up additional in-range fixes for deep transitive dependencies.
-4. **Rebuild the compiled outputs.** Run `npm run buildbackend && npm run buildfrontend` and commit the regenerated `backend/` and `frontend/` artifacts along with `package.json` and `package-lock.json`, so the shipped bundles match the updated dependency tree.
+4. **Build both outputs.** Run `npm run buildbackend && npm run buildfrontend` to confirm they still build with the updated dependency tree. Nothing from it is committed: `backend/` and `frontend/` are not in the repository, and the next [release package](#release) is built with the updated dependencies.
 5. **Verify before opening the PR.** `npm run lint`, `npm run test`, and a functional check against real nodes — the regtest fixture under `docker/` covers all three implementations (see `docker/README.md`).
 6. **Open one PR** against the current release branch with a release-note entry summarizing the before/after `npm audit` counts. Once the release branch is merged to `master`, Dependabot closes its superseded PRs automatically.
 
 Vulnerabilities in deprecated packages (e.g. an unmaintained dependency with no fixed release) cannot be resolved by version bumps — track those in a dedicated issue for a code-level replacement instead of leaving them in the batch PR.
 
+##### <a name="release"></a>Release
+`frontend/` and `backend/` are not in the repository. A release ships them in a package, `rtl-release-<tag>.tar.gz` and `rtl-release-<tag>.zip`: one top-level folder holding `rtl.js`, `package.json`, `package-lock.json`, `Sample-RTL-Config.json`, `LICENSE`, `frontend/` and `backend/`. The "Release package" workflow (`.github/workflows/ci.yml`) builds it from the tag, on Node 24 and from a clean install, and writes `SHA256SUMS`, the SHA-256 checksums of the two packages and of GitHub's two source archives. Each maintainer who signs the release signs that one list, and all the signatures go into one file, `SHA256SUMS.asc`.
+
+1. Once the release branch is merged into `master`, create and push the signed tag `vX.Y.Z`. `docker-release.yml` builds the Docker images from it.
+2. Create the GitHub release for the tag as a draft, then run the "Release package" workflow from the Actions tab with the tag as its version. It attaches the two packages and the checksum list to the release. Publishing a release runs the workflow too, but then the release is public before its package and signatures are.
+3. Each signer checks the list against a build and downloads of their own, then signs it. On Linux, with the tag checked out:
+   ```
+   bash .github/scripts/package-release.sh vX.Y.Z
+   cd dist
+   gh release download vX.Y.Z --pattern SHA256SUMS
+   curl -L -o RTL-X.Y.Z.tar.gz https://github.com/Ride-The-Lightning/RTL/archive/refs/tags/vX.Y.Z.tar.gz
+   curl -L -o RTL-X.Y.Z.zip https://github.com/Ride-The-Lightning/RTL/archive/refs/tags/vX.Y.Z.zip
+   sha256sum --check SHA256SUMS
+   ```
+   All four lines must say `OK`: the two packages are the ones you just built, and the two source archives are the ones you just downloaded. The script installs and builds a clean copy of the checked-out commit in `/tmp/rtl-release-build`, as the workflow does: the frontend's `runtime.*.js` comes out different in a different folder ([#1770](https://github.com/Ride-The-Lightning/RTL/issues/1770)), so a build made anywhere else does not match the list.
+4. Add your signature of the list to `SHA256SUMS.asc`, the one signature file of the release. If another maintainer has signed already, download their file first, so that yours is appended to it:
+   ```
+   gh release download vX.Y.Z --pattern SHA256SUMS.asc
+   gpg --armor --detach-sign --output - SHA256SUMS >> SHA256SUMS.asc
+   gpg --verify SHA256SUMS.asc SHA256SUMS
+   gh release upload vX.Y.Z SHA256SUMS.asc --clobber
+   ```
+   The first command finds nothing when you are the first to sign; go on. `gpg --verify` must report a good signature for every signer so far. The file replaces the `.asc` per archive that releases up to 0.15.18 had.
+5. Give the release page the install steps from the [README](.github/README.md#install) with the version filled in and a link to each signer's key, then publish it. The workflow leaves a file that is already attached as it is, so a later run does not replace a package or a list that is signed.
+
 #### <a name="codereview"></a>Code Review
 Review the whole diff, not only `src/` and `server/`. Some files in a PR can't be judged by reading them, or change more than the fix needs:
 
-* **Committed build output (`frontend/`, `backend/`).** `main.*.js` is about 3 MB of minified code that GitHub collapses, so a one-line source change could carry anything in the bundle. Don't merge a contributor's copies. Rebuild both from the PR's sources on the current release branch and commit your own. CI fails when the committed bundle isn't the build of the PR's sources, but it only runs after a maintainer approves it.
+* **Build output (`frontend/`, `backend/`).** Neither folder is in the repository, and `.gitignore` keeps a local build out of a commit. Don't merge a pull request that adds either: `main.*.js` is about 3 MB of minified code that GitHub collapses, so it could carry anything. Ask for them to be taken out (`git rm -r --cached frontend backend`). `npm run check` and CI fail such a pull request, but CI only runs after a maintainer approves it.
 * **CI configuration (`.github/workflows/`).** A bug fix or feature has no reason to add or edit a workflow. Ask for unrelated workflow changes to be removed, even harmless-looking ones such as a helper for running checks on the contributor's fork, which would otherwise land in the repository as dead configuration. Don't approve a PR's workflow runs while it changes a workflow without a reason. The repository requires a maintainer to approve every workflow run on a PR from an outside contributor, and that approval covers every workflow the PR triggers, including one the PR adds itself. So check `.github/workflows/` in the diff before approving. Changes to CI belong in their own PR, agreed in an issue first.
 * **Dependencies.** New libraries need an issue first (see [Caution about adding new libraries](#code)), and `package-lock.json` should change only as much as the PR needs.
