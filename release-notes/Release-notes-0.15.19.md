@@ -134,7 +134,7 @@ this release should add its entry under the appropriate section below.
   top-level copy is held at an older version by the Angular build tools. With these,
   `npm audit --omit=dev` reports no findings. No RTL code changes.
 
-- **Build and test tooling updated** ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)).
+- **Build and test tooling updated** ([#1869](https://github.com/Ride-The-Lightning/RTL/pull/1869)).
   The Angular CLI packages move to 20.3.43, `cross-spawn`, `tar`, `hono` and `engine.io` to their
   current compatible releases, and `vite`, `websocket-driver` and `http-proxy-middleware` are held
   at current releases with overrides, because their parent packages ask for older ones. These
