@@ -25,25 +25,38 @@ Follow the below steps to install and setup RTL to run on Core Lightning
 ![](../screenshots/RTL-CLN-Arch-2.png)
 
 ### <a name="install"></a>Installation:
-To download a specific RTL version follow the instructions on the [release page](https://github.com/Ride-The-Lightning/RTL/releases)
-
-To download from master (*not recommended*):
+Every [release](https://github.com/Ride-The-Lightning/RTL/releases) has a ready-to-run package attached, `rtl-release-<version>.tar.gz` (also as `.zip`), and a list of checksums, `SHA256SUMS`, which covers the packages and the source archives. `SHA256SUMS.asc` holds a signature of that list from each maintainer who signed the release. From v0.16.0 the built `frontend` and `backend` folders come in that package and are no longer in the git repository, so a git checkout has to be built before it runs.
 
 #### First time setup
+Download the package, `SHA256SUMS` and `SHA256SUMS.asc` from the release page (the signing keys are linked there), then run the commands below with your version in place of `v0.16.0`. Go on only if the first command reports a `Good signature` from a key you trust and the second prints `OK` for the package. For a signer whose key you have not imported, `gpg` says `No public key`:
+```
+$ gpg --verify SHA256SUMS.asc SHA256SUMS
+$ sha256sum --check --ignore-missing SHA256SUMS
+$ mkdir RTL
+$ tar -xzf rtl-release-v0.16.0.tar.gz -C RTL --strip-components=1
+$ cd RTL
+$ npm ci --omit=dev --legacy-peer-deps
+```
+
+#### Or: Update an existing install
+`RTL-Config.json` and the database stay as they are. This also works in a folder that was installed with `git clone`.
+```
+$ cd RTL
+$ rm -rf frontend backend
+$ tar -xzf ../rtl-release-v0.16.0.tar.gz --strip-components=1
+$ npm ci --omit=dev --legacy-peer-deps
+```
+
+#### Or: Build from source
 ```
 $ git clone https://github.com/Ride-The-Lightning/RTL.git
 $ cd RTL
-$ npm ci --omit=dev --legacy-peer-deps
+$ git checkout v0.16.0
+$ npm ci --legacy-peer-deps
+$ npm run buildbackend
+$ npm run buildfrontend
 ```
-
-#### Or: Update existing build
-```
-$ cd RTL
-$ git reset --hard HEAD
-$ git clean -f -d
-$ git pull
-$ npm ci --omit=dev --legacy-peer-deps
-```
+The frontend build can take several minutes and close to 5 GB of memory, so on a small machine such as a Raspberry Pi use the package. To update a source install, `git pull` or check out the new tag, then run the last three commands again.
 
 ### <a name="prep"></a>Prep for Execution
 RTL requires its own config file `RTL-Config.json`, to start the server and provide user authentication on the app

@@ -12,9 +12,9 @@ Apply "Every PR" always, and the `server/` or `src/` section when the diff touch
 - **Scope.** The PR does one thing. It carries no unrelated reformatting, renames or
   commented-out code, and no `debugger`, `fdescribe`/`fit` or `xdescribe`/`xit`: a focused
   spec makes Karma skip the rest of the suite without failing.
-- **Generated output matches source.** A change under `server/` comes with the regenerated
-  `backend/` files in the same PR, and `backend/` changes nothing that `server/` does not
-  explain. Review `server/`; read `backend/` only to confirm it corresponds.
+- **No build output.** `frontend/` and `backend/` are not in the repository; they are built
+  for each release. A PR that adds a file under either is not merged until it is taken out,
+  since a bundle cannot be reviewed by reading it.
 - **Both sides of an API change.** A request or response shape changed in `server/` is
   matched in the `src/app` service, effect and model that use it, and the reverse.
 - **Every other use of what changed.** A PR that changes how something is named, scoped or
@@ -175,7 +175,6 @@ Apply "Every PR" always, and the `server/` or `src/` section when the diff touch
 
 ## Do not flag
 
-- Style or structure of `backend/` code. It is `tsc` output.
 - Pre-existing patterns the PR merely follows, including the codebase's idioms: `any`,
   NgModule components with default change detection rather than standalone and `OnPush`,
   `*ngIf`/`*ngFor` rather than `@if`/`@for`, `fxLayout` directives, `mergeMap` in effects,
@@ -197,7 +196,7 @@ Apply "Every PR" always, and the `server/` or `src/` section when the diff touch
 
 - Blocker: a CSRF or session check removed or bypassed, peer-controlled data passed to
   `bypassSecurityTrust*`.
-- Major: `backend/` out of sync with `server/`, a path built from request input without
+- Major: `frontend/` or `backend/` added to the repository, a path built from request input without
   confinement, a request value reaching an upstream URL unchecked, a password or secret in
   browser storage or a log, an upstream error sent to the browser without `handleError`, a
   link whose origin comes from node data, a changed name, scope or shape with a setter,

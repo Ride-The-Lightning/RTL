@@ -1,0 +1,60 @@
+# Release Notes — 0.16.0
+
+This document collects the changes that go into the 0.16.0 release. Each PR merged for
+this release should add its entry under the appropriate section below.
+
+## Installation and Upgrade
+
+- **RTL is installed from a release package: the built `frontend/` and `backend/` folders are
+  no longer in the git repository** ([#1870](https://github.com/Ride-The-Lightning/RTL/pull/1870),
+  fixes [#872](https://github.com/Ride-The-Lightning/RTL/issues/872)).
+  Up to 0.15.18 both folders were committed, so `git clone` or `git pull` followed by
+  `npm ci --omit=dev` gave an RTL that runs. The price was that every pull request rebuilt and
+  committed a 3 MB minified bundle that nobody can review by reading it, and old bundles had
+  grown to about 40% of the repository. From 0.16.0 the folders are built for each release and
+  shipped with it.
+  - **The package.** Each release has `rtl-release-v<version>.tar.gz` and
+    `rtl-release-v<version>.zip` attached. Under one top-level folder,
+    `rtl-release-v<version>/`, they hold `rtl.js`, `package.json`, `package-lock.json`,
+    `Sample-RTL-Config.json`, `LICENSE`, `frontend/` and `backend/`, which is what a git
+    checkout of 0.15.18 needed to run. Extract it and run
+    `npm ci --omit=dev --legacy-peer-deps` as before. To update an existing folder, including
+    one made with `git clone`, delete its `frontend` and `backend` and extract the package over
+    it with `--strip-components=1`; `RTL-Config.json` and the database are not touched. The
+    [README](../.github/README.md#install) has the commands.
+  - **One checksum list and one signature file.** `SHA256SUMS` lists the SHA-256 checksums of
+    both packages and of the two source archives (as `RTL-<version>.tar.gz` and
+    `RTL-<version>.zip`, the names the release page gives them). `SHA256SUMS.asc` holds a
+    signature of that list from each maintainer who signed the release. Together they replace
+    the `.asc` file per archive that releases up to 0.15.18 had. Verify with
+    `gpg --verify SHA256SUMS.asc SHA256SUMS`, then check the download against the list with
+    `sha256sum --check --ignore-missing SHA256SUMS`.
+  - **A git checkout no longer runs as it is.** After a `git pull` to 0.16.0 the two folders
+    are gone, and `node rtl` stops with a message saying so. Either switch to the package, or
+    build the checkout: `npm ci --legacy-peer-deps` (without `--omit=dev`), then
+    `npm run buildbackend` and `npm run buildfrontend`. The frontend build needs close to 5 GB
+    of memory, so the package is the better choice on a Raspberry Pi.
+  - **The Docker image is unaffected.** It was already built from source.
+  - **For distributions that package RTL.** One that takes the tag's source archive
+    (`archive/refs/tags/v<version>.tar.gz`) and runs the `frontend` and `backend` inside it, as
+    nix-bitcoin, Sovran Systems and myNode do, can fetch
+    `releases/download/v<version>/rtl-release-v<version>.tar.gz` instead: the same files in the
+    same layout, `package-lock.json` included. One that clones the repository and runs
+    `npm install --omit=dev`, as RaspiBlitz does, can download and extract the package in
+    place of the clone, or keep the clone and build it with the three commands above. One that
+    checked the download with `git verify-tag` or with `v<version>.tar.gz.asc` now verifies
+    `SHA256SUMS` with `SHA256SUMS.asc` and checks the download against it. The tag stays
+    signed, for a build from source.
+
+## Bug Fixes
+
+## Enhancements
+
+## Code Health
+
+## Developer Tooling
+
+- Pull requests no longer carry `frontend/` and `backend/`; `npm run check` and CI fail one
+  that adds them, and a release workflow builds and attaches the package
+  ([#1870](https://github.com/Ride-The-Lightning/RTL/pull/1870),
+  fixes [#1770](https://github.com/Ride-The-Lightning/RTL/issues/1770)).
