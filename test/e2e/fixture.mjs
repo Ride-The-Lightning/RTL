@@ -19,6 +19,8 @@ export const rtlPassword = env.RTL_PASSWORD;
 export const nodes = {
   alice: { name: 'alice', implementation: 'LND', label: 'alice (LND)' },
   bob: { name: 'bob', implementation: 'LND', label: 'bob (LND)' },
+  carol: { name: 'carol', implementation: 'LND', label: 'carol (LND)' },
+  dave: { name: 'dave', implementation: 'LND', label: 'dave (LND)' },
   cln: { name: 'cln', implementation: 'CLN', label: 'cln (CLN)' },
   eclair: { name: 'eclair', implementation: 'ECL', label: 'eclair (ECL)' }
 };

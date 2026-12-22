@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { resultFile, root } from './fixture.mjs';
-import { flowSteps, notCovered, pairs, pairSeverity, pairTitle, singleNodes, singleSteps } from './plan.mjs';
+import { flowSteps, notCovered, pairs, pairSeverity, pairTitle, rtlChecks, singleNodes, singleSteps } from './plan.mjs';
 
 const plain = (text) => String(text || '').replace(/\u001b\[[0-9;]*m/g, '').trim();
 const git = (...args) => { try { return execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim(); } catch { return ''; } };
@@ -14,8 +14,10 @@ export const emptyResult = () => ({
   fixture: { state: 'up', message: '' },
   flowSteps,
   singleSteps,
+  rtlChecks,
   flows: Object.fromEntries(pairs.map((pair) => [pair.id, { ...pair, title: pairTitle(pair.id), severity: pairSeverity(pair.id), steps: Object.fromEntries(flowSteps.map((step) => [step.id, { status: 'not-run' }])) }])),
   single: Object.fromEntries(singleNodes.map((single) => [single.id, { ...single, title: single.id, severity: 'error', steps: Object.fromEntries(singleSteps.map((step) => [step.id, { status: 'not-run' }])) }])),
+  rtl: Object.fromEntries(rtlChecks.map((check) => [check.id, { id: check.id, title: check.title, severity: 'error', steps: Object.fromEntries(check.steps.map((step) => [step.id, { status: 'not-run' }])) }])),
   notCovered: notCovered.map((pair) => ({ ...pair, title: pairTitle(pair.id) }))
 });
 
@@ -29,13 +31,13 @@ export default class MatrixReporter {
 
   onTestEnd(test, result) {
     const [kind, id] = (test.annotations.find((annotation) => annotation.type === 'e2e')?.description || '').split(':');
-    const column = kind === 'flow' ? this.result.flows[id] : kind === 'single' ? this.result.single[id] : null;
+    const column = { flow: this.result.flows, single: this.result.single, rtl: this.result.rtl }[kind]?.[id];
     if (!column || result.status === 'skipped') { return; }
     const failedAs = column.severity === 'warning' ? 'warning' : 'failed';
     const shown = new Map(result.annotations.filter((annotation) => annotation.type === 'rtl-message').map((annotation) => annotation.description.split(/\n(.*)/s)));
     const ran = new Map(result.steps.filter((step) => step.category === 'test.step').map((step) => [step.title, step]));
     let broken = false;
-    (kind === 'flow' ? flowSteps : singleSteps).forEach((step) => {
+    (kind === 'flow' ? flowSteps : kind === 'single' ? singleSteps : rtlChecks.find((check) => check.id === id).steps).forEach((step) => {
       const done = ran.get(step.title);
       if (broken) {
         column.steps[step.id] = { status: 'skipped' };
