@@ -52,6 +52,8 @@ this release should add its entry under the appropriate section below.
 
 ## Code Health
 
+- Test coverage at this release: backend 85.0% of lines and 85.0% of branches, frontend 68.3% of
+  lines and 40.1% of branches.
 - Added backend unit tests covering the previously untested CLN controllers (on-chain, channels,
   invoices, offers, peers, network, getInfo, utility), Eclair on-chain, LND on-chain/fees/switch/message,
   page settings, database service, and configuration loader
@@ -72,3 +74,9 @@ this release should add its entry under the appropriate section below.
   that adds them, and a release workflow builds and attaches the package
   ([#1870](https://github.com/Ride-The-Lightning/RTL/pull/1870),
   fixes [#1770](https://github.com/Ride-The-Lightning/RTL/issues/1770)).
+- `npm run coverage` reports the test coverage of the backend and the frontend, and a Coverage job
+  in CI shows it in the summary of each "Lint & Test" run
+  ([#1876](https://github.com/Ride-The-Lightning/RTL/pull/1876)).
+- The "Lint & Test" workflow's `actions/checkout`, `actions/setup-node` and `actions/cache` move to
+  versions that run on Node 24 (v7, v7 and v6), which ends the Node 20 deprecation warning on
+  every job ([#1876](https://github.com/Ride-The-Lightning/RTL/pull/1876)).
