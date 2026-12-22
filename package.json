@@ -18,6 +18,7 @@
     "testdev": "ng test --watch=true --code-coverage",
     "testbackend": "node --test test/backend/*.test.mjs",
     "test": "npm run buildbackend && npm run testbackend && ng test --watch=false --browsers=ChromeHeadlessTest",
+    "coverage": "node .github/scripts/coverage.mjs",
     "lint": "eslint",
     "check": "node .github/scripts/check-changes.mjs"
   },

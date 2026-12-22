@@ -184,4 +184,10 @@ jobs:
         run: npm ci --legacy-peer-deps
 
       - name: Run tests
+        if: matrix.node-version != '24.x'
         run: npm run test
+
+      # The same tests as above; this leg also writes their coverage to the run summary.
+      - name: Run tests with coverage
+        if: matrix.node-version == '24.x'
+        run: npm run coverage
