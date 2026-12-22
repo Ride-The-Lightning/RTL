@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Runs the backend and frontend tests with coverage and prints a summary of each.
-// Usage: npm run coverage [-- backend|frontend]
+// Runs the backend and frontend tests with coverage and prints a summary of each, then the result of the last npm run e2e.
+// Usage: npm run coverage [-- backend|frontend|e2e]
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,9 +10,10 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 // Outside the repo: lint walks an HTML report left in coverage/.
 const out = join(tmpdir(), 'rtl-coverage');
+const e2eOut = process.env.RTL_E2E_OUT || join(tmpdir(), 'rtl-e2e');
 const only = process.argv[2];
-if (only && only !== 'backend' && only !== 'frontend') {
-  console.error('Usage: npm run coverage [-- backend|frontend]');
+if (only && !['backend', 'frontend', 'e2e'].includes(only)) {
+  console.error('Usage: npm run coverage [-- backend|frontend|e2e]');
   process.exit(2);
 }
 
@@ -86,16 +87,95 @@ const table = ({ title, passed, files, all }) => {
   return lines.join('\n');
 };
 
+// Counts raw V8 coverage the way node --test does for the backend figure, so the two can be compared.
+const readV8 = (dir, urlPrefix) => {
+  const files = new Map();
+  (existsSync(dir) ? readdirSync(dir) : []).filter((name) => name.endsWith('.json')).forEach((name) => {
+    JSON.parse(readFileSync(join(dir, name), 'utf8')).result.filter((script) => script.url.startsWith(urlPrefix)).forEach((script) => {
+      const path = 'backend/' + script.url.slice(urlPrefix.length);
+      if (!existsSync(join(root, path))) { return; }
+      let offset = 0;
+      const lines = readFileSync(join(root, path), 'utf8').split(/(?<=\n)/).map((text) => {
+        const start = offset;
+        offset += text.length;
+        const end = offset - ((/\r?\n$/).exec(text)?.[0].length || 0);
+        return { start, end, count: start === end ? 1 : 0 };
+      });
+      const seen = files.get(path) || { lines: lines.map(() => 0), branches: new Map(), functions: new Map() };
+      script.functions.forEach((fn, index) => {
+        fn.ranges.forEach((range) => {
+          for (let idx = lines.findIndex((line) => line.start >= range.startOffset); idx >= 0 && idx < lines.length && lines[idx].end <= range.endOffset; idx++) { lines[idx].count = range.count; }
+          const key = range.startOffset + '-' + range.endOffset;
+          if (fn.isBlockCoverage) { seen.branches.set(key, (seen.branches.get(key) || 0) + range.count); }
+        });
+        if (index > 0 && fn.ranges.length) { seen.functions.set(index, (seen.functions.get(index) || 0) + fn.ranges[0].count); }
+      });
+      lines.forEach((line, idx) => { seen.lines[idx] += line.count; });
+      files.set(path, seen);
+    });
+  });
+  const hit = (values) => [values.filter((count) => count > 0).length, values.length];
+  return [...files].map(([path, seen]) => ({ path: path.replace(/^backend\//, 'server/').replace(/\.js$/, '.ts'), counts: [...hit(seen.lines), ...hit([...seen.branches.values()]), ...hit([...seen.functions.values()])] })).
+    sort((a, b) => a.path.localeCompare(b.path));
+};
+
+const e2e = () => {
+  const file = join(e2eOut, 'results.json');
+  if (!existsSync(file)) { return { headline: 'End-to-end: no result. npm run e2e produces one (it needs Docker).', text: '' }; }
+  const result = JSON.parse(readFileSync(file, 'utf8'));
+  if (result.fixture.state !== 'up') { return { headline: 'End-to-end: the fixture did not come up, so no test ran. ' + result.fixture.message.split('\n')[0], text: '' }; }
+  const word = { passed: 'passed', warning: 'WARNING', failed: 'FAILED', skipped: 'skipped', 'not-run': 'not run', 'not-covered': 'not covered' };
+  const short = (id) => id.replace('-', '>');
+  const matrix = (title, steps, columns) => {
+    const widths = columns.map((column) => Math.max(short(column.id).length, ...steps.map((step) => word[column.steps[step.id].status].length)) + 2);
+    const label = Math.max(title.length, ...steps.map((step) => step.title.length)) + 2;
+    return [title.padEnd(label) + columns.map((column, idx) => short(column.id).padEnd(widths[idx])).join('').trimEnd(),
+      ...steps.map((step) => step.title.padEnd(label) + columns.map((column, idx) => word[column.steps[step.id].status].padEnd(widths[idx])).join('').trimEnd())].join('\n');
+  };
+  const uncovered = result.notCovered.map((pair) => ({ ...pair, steps: Object.fromEntries(result.flowSteps.map((step) => [step.id, { status: 'not-covered' }])) }));
+  const flows = Object.values(result.flows);
+  const single = Object.values(result.single);
+  const titles = Object.fromEntries([...result.flowSteps, ...result.singleSteps].map((step) => [step.id, step.title]));
+  const findings = [...flows, ...single].flatMap((column) => Object.entries(column.steps).filter(([, cell]) => cell.status === 'failed' || cell.status === 'warning').map(([step, cell]) =>
+    [word[cell.status] + '  ' + column.title + ' (' + (column.from ? column.from + ' -> ' + column.to : column.node) + '), ' + titles[step],
+      ...(cell.shown ? ['RTL showed: ' + cell.shown] : []), ...cell.error.split('\n'), ...(column.attachments || [])].join('\n    ')));
+  const count = (status) => [...flows, ...single].flatMap((column) => Object.values(column.steps)).filter((cell) => cell.status === status).length;
+  const ran = [...flows, ...single].filter((column) => Object.values(column.steps).some((cell) => cell.status !== 'not-run')).length;
+  const covered = readV8(join(e2eOut, 'backend-v8'), 'file:///RTL/backend/');
+  const figure = totals(covered);
+  const lines = [
+    matrix('Channel and payment', result.flowSteps, [...flows, ...uncovered]), '',
+    matrix('One node', result.singleSteps, single), '',
+    'Run of ' + (result.commit || 'an unknown commit') + (result.uncommitted ? ' with uncommitted changes' : '') + ', finished ' + result.finishedAt + '.',
+    'A column is the implementation that opens the channel and pays > the one that receives. WARNING is a failure between two',
+    'implementations and does not fail the run; FAILED is one between two nodes of one implementation, or on one node, and does.',
+    'skipped: an earlier step of that flow failed. not covered: ' + [...new Set(result.notCovered.map((pair) => pair.reason))].join('; ') + '.',
+    ...(findings.length ? ['', ...findings] : []),
+    ...(covered.length ? ['', table({ title: 'Backend, end-to-end', passed: true, files: covered, all: [] }),
+      'Measured on the RTL the suite drove. It is not part of the unit-test figures.'] : [])
+  ];
+  const headline = 'End-to-end: ' + ran + ' of ' + (flows.length + single.length) + ' flows ran, ' + count('failed') + ' error' + (count('failed') === 1 ? '' : 's') + ', ' + count('warning') + ' warning' + (count('warning') === 1 ? '' : 's') + '.' +
+      (covered.length ? ' Backend coverage of the run: ' + percent(figure[0], figure[1]) + ' of lines and ' + percent(figure[2], figure[3]) + ' of branches.' : '');
+  return { headline, text: lines.join('\n') };
+};
+
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-const results = [backend, frontend].filter((side) => !only || side.name === only).map((side) => side());
+const results = [backend, frontend].filter((side) => (only ? side.name === only : true)).map((side) => side());
 const tables = results.map(table).join('\n\n');
 const figures = results.filter((result) => result.files.length).map(({ title, files }) => {
   const total = totals(files);
   return title.toLowerCase() + ' ' + percent(total[0], total[1]) + ' of lines and ' + percent(total[2], total[3]) + ' of branches';
 });
 const headline = figures.length ? 'Test coverage: ' + figures.join(', ') + '.' : 'Test coverage: not measured.';
-console.log('\n' + tables + '\n\n' + headline);
-results.filter((result) => result.html && existsSync(result.html)).forEach((result) => console.log('Line-by-line report: ' + result.html));
-if (process.env.GITHUB_STEP_SUMMARY) { appendFileSync(process.env.GITHUB_STEP_SUMMARY, '### ' + headline + '\n\n```\n' + tables + '\n```\n'); }
+const endToEnd = !only || only === 'e2e' ? e2e() : null;
+if (results.length) {
+  console.log('\n' + tables + '\n\n' + headline);
+  results.filter((result) => result.html && existsSync(result.html)).forEach((result) => console.log('Line-by-line report: ' + result.html));
+}
+if (endToEnd) { console.log('\n' + (endToEnd.text ? endToEnd.text + '\n\n' : '') + endToEnd.headline); }
+if (process.env.GITHUB_STEP_SUMMARY) {
+  const block = (title, body) => '### ' + title + '\n\n' + (body ? '```\n' + body + '\n```\n' : '');
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, (results.length ? block(headline, tables) : '') + (endToEnd && (only === 'e2e' || endToEnd.text) ? block(endToEnd.headline, endToEnd.text) : ''));
+}
 process.exit(results.every((result) => result.passed) ? 0 : 1);
