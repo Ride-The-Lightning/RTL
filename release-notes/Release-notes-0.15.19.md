@@ -127,7 +127,7 @@ this release should add its entry under the appropriate section below.
   the range.
 
 - **Node.js 22.24.0 / 24.24.0: the Docker image moves to the December 2026 Node.js security
-  releases** ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD),
+  releases** ([#1871](https://github.com/Ride-The-Lightning/RTL/pull/1871),
   [Node.js advisory](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)).
   `Dockerfile` builds on `node:24-alpine` (and `node:22-alpine` for 32-bit ARM), so the v0.15.19
   images are built on Node 24.24.0 and 22.24.0. None of the fixes reaches RTL as deployed: they are
