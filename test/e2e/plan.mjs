@@ -2,17 +2,14 @@ export const implementations = { LND: 'LND', CLN: 'CLN', ECL: 'Eclair' };
 
 export const pairs = [
   { id: 'LND-LND', from: 'alice', to: 'bob' },
+  { id: 'CLN-CLN', from: 'cln', to: 'cln2' },
+  { id: 'ECL-ECL', from: 'eclair', to: 'eclair2' },
   { id: 'LND-CLN', from: 'alice', to: 'cln' },
   { id: 'CLN-LND', from: 'cln', to: 'alice' },
   { id: 'LND-ECL', from: 'alice', to: 'eclair' },
   { id: 'ECL-LND', from: 'eclair', to: 'alice' },
   { id: 'CLN-ECL', from: 'cln', to: 'eclair' },
   { id: 'ECL-CLN', from: 'eclair', to: 'cln' }
-];
-
-export const notCovered = [
-  { id: 'CLN-CLN', reason: 'the fixture has one Core Lightning node' },
-  { id: 'ECL-ECL', reason: 'the fixture has one Eclair node' }
 ];
 
 export const flowSteps = [
@@ -47,7 +44,7 @@ export const rtlChecks = [
     { id: 'guard', title: 'A page opened while logged out shows the login screen' }
   ] },
   // RTL opens on alice, so it comes last and every step is a switch.
-  { id: 'nodes', title: 'Node change', steps: ['bob', 'carol', 'cln', 'eclair', 'dave', 'alice'].map((node) => ({ id: node, title: 'Switch to ' + node })) },
+  { id: 'nodes', title: 'Node change', steps: ['bob', 'carol', 'cln', 'eclair', 'dave', 'cln2', 'eclair2', 'alice'].map((node) => ({ id: node, title: 'Switch to ' + node })) },
   // On carol, which no flow uses: a setting left changed cannot reach a channel open.
   { id: 'settings', title: 'Settings', node: 'carol', steps: [
     { id: 'save', title: 'A changed node setting is saved' },

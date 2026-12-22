@@ -124,7 +124,7 @@ const e2e = () => {
   if (!existsSync(file)) { return { headline: 'End-to-end: no result. npm run e2e produces one (it needs Docker).', text: '' }; }
   const result = JSON.parse(readFileSync(file, 'utf8'));
   if (result.fixture.state !== 'up') { return { headline: 'End-to-end: the fixture did not come up, so no test ran. ' + result.fixture.message.split('\n')[0], text: '' }; }
-  const word = { passed: 'passed', warning: 'WARNING', failed: 'FAILED', skipped: 'skipped', 'not-run': 'not run', 'not-covered': 'not covered' };
+  const word = { passed: 'passed', warning: 'WARNING', failed: 'FAILED', skipped: 'skipped', 'not-run': 'not run' };
   const short = (id) => id.replace('-', '>');
   const matrix = (title, steps, columns) => {
     const widths = columns.map((column) => Math.max(short(column.id).length, ...steps.map((step) => word[column.steps[step.id].status].length)) + 2);
@@ -132,7 +132,6 @@ const e2e = () => {
     return [title.padEnd(label) + columns.map((column, idx) => short(column.id).padEnd(widths[idx])).join('').trimEnd(),
       ...steps.map((step) => step.title.padEnd(label) + columns.map((column, idx) => word[column.steps[step.id].status].padEnd(widths[idx])).join('').trimEnd())].join('\n');
   };
-  const uncovered = result.notCovered.map((pair) => ({ ...pair, steps: Object.fromEntries(result.flowSteps.map((step) => [step.id, { status: 'not-covered' }])) }));
   const flows = Object.values(result.flows).map((column) => ({ ...column, where: column.title + ' (' + column.from + ' -> ' + column.to + ')', stepList: result.flowSteps }));
   const single = Object.values(result.single).map((column) => ({ ...column, where: column.title + ' (' + column.node + ')', stepList: result.singleSteps }));
   const checks = result.rtlChecks.map((check) => ({ ...result.rtl[check.id], where: 'RTL, ' + check.title, stepList: check.steps }));
@@ -151,14 +150,13 @@ const e2e = () => {
   const covered = readV8(join(e2eOut, 'backend-v8'), 'file:///RTL/backend/');
   const figure = totals(covered);
   const lines = [
-    matrix('Channel and payment', result.flowSteps, [...flows, ...uncovered]), '',
+    matrix('Channel and payment', result.flowSteps, flows), '',
     matrix('One node', result.singleSteps, single), '',
     list('RTL', checks), '',
     'Run of ' + (result.commit || 'an unknown commit') + (result.uncommitted ? ' with uncommitted changes' : '') + ', finished ' + result.finishedAt + '.',
     'A column is the implementation that opens the channel and pays > the one that receives. WARNING is a failure between two',
     'implementations and does not fail the run; FAILED is one between two nodes of one implementation, on one node or in',
     'RTL itself, and does. skipped: an earlier step of that flow failed.',
-    'not covered: ' + [...new Set(result.notCovered.map((pair) => pair.reason))].join('; ') + '.',
     ...(findings.length ? ['', ...findings] : []),
     ...(covered.length ? ['', table({ title: 'Backend, end-to-end', passed: true, files: covered, all: [] }),
       'Measured on the RTL the suite drove. It is not part of the unit-test figures.'] : [])

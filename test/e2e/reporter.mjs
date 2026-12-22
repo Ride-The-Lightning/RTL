@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { resultFile, root } from './fixture.mjs';
-import { flowSteps, notCovered, pairs, pairSeverity, pairTitle, rtlChecks, singleNodes, singleSteps } from './plan.mjs';
+import { flowSteps, pairs, pairSeverity, pairTitle, rtlChecks, singleNodes, singleSteps } from './plan.mjs';
 
 const plain = (text) => String(text || '').replace(/\u001b\[[0-9;]*m/g, '').trim();
 const git = (...args) => { try { return execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim(); } catch { return ''; } };
@@ -17,8 +17,7 @@ export const emptyResult = () => ({
   rtlChecks,
   flows: Object.fromEntries(pairs.map((pair) => [pair.id, { ...pair, title: pairTitle(pair.id), severity: pairSeverity(pair.id), steps: Object.fromEntries(flowSteps.map((step) => [step.id, { status: 'not-run' }])) }])),
   single: Object.fromEntries(singleNodes.map((single) => [single.id, { ...single, title: single.id, severity: 'error', steps: Object.fromEntries(singleSteps.map((step) => [step.id, { status: 'not-run' }])) }])),
-  rtl: Object.fromEntries(rtlChecks.map((check) => [check.id, { id: check.id, title: check.title, severity: 'error', steps: Object.fromEntries(check.steps.map((step) => [step.id, { status: 'not-run' }])) }])),
-  notCovered: notCovered.map((pair) => ({ ...pair, title: pairTitle(pair.id) }))
+  rtl: Object.fromEntries(rtlChecks.map((check) => [check.id, { id: check.id, title: check.title, severity: 'error', steps: Object.fromEntries(check.steps.map((step) => [step.id, { status: 'not-run' }])) }]))
 });
 
 export const writeResult = (result) => {
