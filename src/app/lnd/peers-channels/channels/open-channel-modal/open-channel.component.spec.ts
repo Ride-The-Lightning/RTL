@@ -10,13 +10,14 @@ import { SharedModule } from '../../../../shared/shared.module';
 import { RTLEffects } from '../../../../store/rtl.effects';
 import { CommonService } from '../../../../shared/services/common.service';
 import { DataService } from '../../../../shared/services/data.service';
-import { LNDActions } from '../../../../shared/services/consts-enums-functions';
+import { APICallStatusEnum, LNDActions } from '../../../../shared/services/consts-enums-functions';
+import { setSelectedNodeSettings } from '../../../../store/rtl.actions';
 
 import { RootReducer } from '../../../../store/rtl.reducers';
 import { LNDReducer } from '../../../../lnd/store/lnd.reducers';
 import { CLNReducer } from '../../../../cln/store/cln.reducers';
 import { ECLReducer } from '../../../../eclair/store/ecl.reducers';
-import { setBalanceBlockchain } from '../../../store/lnd.actions';
+import { fetchChannels, saveNewChannel, setBalanceBlockchain, updateLNDAPICallStatus } from '../../../store/lnd.actions';
 import { OpenChannelComponent } from './open-channel.component';
 
 const configureModule = (dialogData: any) => TestBed.configureTestingModule({
@@ -203,5 +204,222 @@ describe('OpenChannelComponent fund max', () => {
     expect(dispatched).toBeDefined();
     expect(dispatched.payload.fundMax).toBe(false);
     expect(dispatched.payload.fundingAmount).toEqual(250000);
+  });
+});
+
+describe('OpenChannelComponent: choosing a peer and opening a channel', () => {
+  const ALICE = { pub_key: '02' + 'aa'.repeat(32), alias: 'Alice' };
+  const BOB = { pub_key: '03' + 'bb'.repeat(32), alias: 'bob' };
+  const CAROL = { pub_key: '03' + 'cc'.repeat(32), alias: 'carol' };
+  let component: OpenChannelComponent;
+  let fixture: ComponentFixture<OpenChannelComponent>;
+  let store: Store;
+  let dispatchSpy: jasmine.Spy;
+
+  const buildComponent = async (message: any = {}) => {
+    await configureModule({ alertTitle: 'Open Channel', message: { information: { version: '0.18.3-beta' }, balance: 1000000, peers: [CAROL, BOB, ALICE], ...message } });
+    fixture = TestBed.createComponent(OpenChannelComponent);
+    component = fixture.componentInstance;
+    store = TestBed.inject(Store);
+    dispatchSpy = spyOn(store, 'dispatch').and.callThrough();
+    fixture.detectChanges();
+  };
+
+  const newChannels = () => dispatchSpy.calls.allArgs().map((args) => args[0]).filter((action) => action.type === LNDActions.SAVE_NEW_CHANNEL_LND);
+
+  const choosePeer = (peer: any) => {
+    component.selectedPeer.setValue(peer);
+    component.onSelectedPeerChanged();
+  };
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it('should list the peers by alias, whatever its case, and narrow them as an alias is typed', async () => {
+    await buildComponent();
+    let listed: any[] = [];
+    component.filteredPeers.subscribe((peers) => { listed = peers; });
+    expect(listed).toEqual([ALICE, BOB, CAROL]);
+
+    component.selectedPeer.setValue('BO');
+    expect(listed).toEqual([BOB]);
+
+    component.selectedPeer.setValue('');
+    expect(listed).toEqual([ALICE, BOB, CAROL]);
+  });
+
+  it('should take the pubkey of the peer picked from the list', async () => {
+    await buildComponent();
+    choosePeer(BOB);
+
+    expect(component.selectedPubkey).toBe(BOB.pub_key);
+    expect(component.selectedPeer.errors).toBeNull();
+    expect(component.displayFn(BOB)).toBe('bob');
+  });
+
+  it('should find the peer whose alias was typed in full, whatever its case', async () => {
+    await buildComponent();
+    choosePeer('ALICE');
+
+    expect(component.selectedPubkey).toBe(ALICE.pub_key);
+    expect(component.selectedPeer.errors).toBeNull();
+  });
+
+  it('should mark an alias that is not a peer, or only the start of one, as not found', async () => {
+    await buildComponent();
+    choosePeer('dave');
+    expect(component.selectedPeer.errors).toEqual({ notfound: true });
+
+    choosePeer('ali');
+    expect(component.selectedPeer.errors).toEqual({ notfound: true });
+    expect(component.selectedPubkey).toBeNull();
+  });
+
+  it('should open a channel to the chosen peer with the entered amount', async () => {
+    await buildComponent();
+    choosePeer(BOB);
+    component.fundingAmount = 250000;
+    component.onOpenChannel();
+
+    expect(newChannels()).toEqual([saveNewChannel({
+      payload: { selectedPeerPubkey: BOB.pub_key, fundingAmount: 250000, fundMax: false, private: false, transType: '0', transTypeValue: '', spendUnconfirmed: false, commitmentType: null }
+    })]);
+  });
+
+  it('should open a channel to the peer the dialog was opened for, from the form', async () => {
+    await buildComponent({ peer: BOB });
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('input[aria-label="Peers"]')).toBeNull();
+    const amount: HTMLInputElement = fixture.nativeElement.querySelector('input[name="amnt"]');
+    amount.value = '250000';
+    amount.dispatchEvent(new Event('input'));
+    fixture.nativeElement.querySelector('button[type="submit"]').click();
+
+    expect(newChannels().map((action) => [action.payload.selectedPeerPubkey, action.payload.fundingAmount])).toEqual([[BOB.pub_key, 250000]]);
+  });
+
+  it('should not open a channel without a peer', async () => {
+    await buildComponent();
+    component.fundingAmount = 250000;
+
+    expect(component.onOpenChannel()).toBe(true);
+    expect(newChannels()).toEqual([]);
+  });
+
+  it('should not open a channel for more than the wallet balance', async () => {
+    await buildComponent({ balance: 1000000 });
+    choosePeer(BOB);
+    component.fundingAmount = 1000001;
+
+    expect(component.onOpenChannel()).toBe(true);
+    expect(newChannels()).toEqual([]);
+  });
+
+  it('should not open a channel with a confirmation target or a fee chosen and no value for it', async () => {
+    await buildComponent();
+    choosePeer(BOB);
+    component.fundingAmount = 250000;
+
+    component.selTransType = '1';
+    expect(component.onOpenChannel()).toBe(true);
+    component.selTransType = '2';
+    expect(component.onOpenChannel()).toBe(true);
+
+    expect(newChannels()).toEqual([]);
+  });
+
+  it('should not open a channel with a fee below the minimum the mempool recommends', async () => {
+    await buildComponent();
+    choosePeer(BOB);
+    component.fundingAmount = 250000;
+    component.selTransType = '2';
+    component.onSelTransTypeChanged({ value: '2' });
+    component.transTypeValue = '9';
+
+    expect(component.onOpenChannel()).toBe(true);
+    expect(newChannels()).toEqual([]);
+
+    component.transTypeValue = '10';
+    component.onOpenChannel();
+    expect(newChannels().map((action) => [action.payload.transType, action.payload.transTypeValue])).toEqual([['2', '10']]);
+  });
+
+  it('should open a taproot channel as commitment type 5', async () => {
+    await buildComponent();
+    choosePeer(BOB);
+    component.fundingAmount = 250000;
+    component.taprootChannel = true;
+    component.onOpenChannel();
+
+    expect(newChannels()[0].payload.commitmentType).toBe(5);
+  });
+
+  it('should open a private channel by default on a node set to open unannounced channels', async () => {
+    await buildComponent();
+    store.dispatch(setSelectedNodeSettings({ payload: <any>{ index: 1, settings: { unannouncedChannels: true } } }));
+    choosePeer(BOB);
+    component.fundingAmount = 250000;
+    component.onOpenChannel();
+
+    expect(newChannels()[0].payload.private).toBe(true);
+  });
+
+  it('should stay open and show why the channel could not be opened', async () => {
+    await buildComponent();
+    const closeSpy = spyOn(component.dialogRef, 'close');
+    store.dispatch(updateLNDAPICallStatus({ payload: { action: 'SaveNewChannel', status: APICallStatusEnum.ERROR, message: 'Opening Channel Failed.' } }));
+    fixture.detectChanges();
+
+    expect(closeSpy).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('.alert-danger').textContent).toContain('Opening Channel Failed.');
+  });
+
+  it('should clear the last error when another peer is chosen', async () => {
+    await buildComponent();
+    component.channelConnectionError = 'Opening Channel Failed.';
+    choosePeer(ALICE);
+
+    expect(component.channelConnectionError).toBe('');
+  });
+
+  it('should close once the channel is opened and the channels are fetched again', async () => {
+    await buildComponent();
+    const closeSpy = spyOn(component.dialogRef, 'close');
+    store.dispatch(fetchChannels());
+
+    expect(closeSpy).toHaveBeenCalled();
+  });
+
+  it('should clear the peer, the amount, the fee choice and the last error with Clear Fields', async () => {
+    await buildComponent();
+    await fixture.whenStable();
+    choosePeer(BOB);
+    component.fundingAmount = 250000;
+    component.selTransType = '2';
+    component.transTypeValue = '12';
+    component.channelConnectionError = 'Opening Channel Failed.';
+    fixture.detectChanges();
+
+    fixture.nativeElement.querySelector('button[type="reset"]').click();
+    fixture.detectChanges();
+
+    expect(component.selectedPeer.value).toBe('');
+    expect(component.fundingAmount).toBeNull();
+    expect(component.selTransType).toBe('0');
+    expect(component.transTypeValue).toBeFalsy();
+    expect(fixture.nativeElement.querySelector('.alert-danger')).toBeNull();
+  });
+
+  it('should sum up the advanced options in the title of the closed panel', async () => {
+    await buildComponent();
+    component.selTransType = '2';
+    component.transTypeValue = '12';
+    component.taprootChannel = true;
+    component.onAdvancedPanelToggle(true);
+    expect(component.advancedTitle).toBe('Advanced Options | Fee (Sats/vByte): 12 | Taproot Channel: Yes | Spend Unconfirmed Output: No');
+
+    component.onAdvancedPanelToggle(false);
+    expect(component.advancedTitle).toBe('Advanced Options');
   });
 });

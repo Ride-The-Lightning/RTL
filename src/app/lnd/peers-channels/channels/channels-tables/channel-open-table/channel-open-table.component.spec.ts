@@ -20,8 +20,9 @@ import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { DataService } from '../../../../../shared/services/data.service';
 import { Router } from '@angular/router';
 import { RTLState } from '../../../../../store/rtl.state';
-import { setSelectedNodeSettings } from '../../../../../store/rtl.actions';
-import { setChannels } from '../../../../store/lnd.actions';
+import { openAlert, setSelectedNodeSettings } from '../../../../../store/rtl.actions';
+import { fetchChannels, setChannels } from '../../../../store/lnd.actions';
+import { CloseChannelComponent } from '../../close-channel-modal/close-channel.component';
 import { mockRTLStoreState } from '../../../../../shared/test-helpers/test-data';
 
 describe('ChannelOpenTableComponent', () => {
@@ -87,6 +88,27 @@ describe('ChannelOpenTableComponent', () => {
       const actions = openRowActions('   ');
       expect(actions).toContain('Close Channel');
       expect(actions).not.toContain('Loop Out');
+    });
+  });
+
+  describe('closing a channel', () => {
+    it('should fetch the latest channel information, then open the close dialog for an active channel', () => {
+      const dispatchSpy = spyOn(TestBed.inject(Store), 'dispatch');
+      const channel = { chan_id: '123', channel_point: 'a'.repeat(64) + ':0', active: true };
+      component.onChannelClose(channel);
+
+      expect(dispatchSpy.calls.allArgs().map((args) => args[0])).toEqual([
+        fetchChannels(),
+        openAlert({ payload: { data: { channel: channel, component: CloseChannelComponent } } })
+      ]);
+    });
+
+    it('should open the close dialog for an inactive channel without fetching the channels', () => {
+      const dispatchSpy = spyOn(TestBed.inject(Store), 'dispatch');
+      const channel = { chan_id: '123', channel_point: 'a'.repeat(64) + ':0', active: false };
+      component.onChannelClose(channel);
+
+      expect(dispatchSpy.calls.allArgs().map((args) => args[0])).toEqual([openAlert({ payload: { data: { channel: channel, component: CloseChannelComponent } } })]);
     });
   });
 

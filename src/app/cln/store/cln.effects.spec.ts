@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
-import { ReplaySubject } from 'rxjs';
+import { Observable, ReplaySubject, Subscription } from 'rxjs';
 import { Store } from '@ngrx/store';
 import { provideMockStore } from '@ngrx/store/testing';
 import { provideMockActions } from '@ngrx/effects/testing';
@@ -17,11 +17,13 @@ import { SessionService } from '../../shared/services/session.service';
 import { LoggerService } from '../../shared/services/logger.service';
 import { DataService } from '../../shared/services/data.service';
 import { WebSocketClientService } from '../../shared/services/web-socket.service';
-import { CLNActions, CLNWSEventTypeEnum, RTLActions, UI_MESSAGES } from '../../shared/services/consts-enums-functions';
-import { closeAllDialogs, logout, openSnackBar, setSelectedNode } from '../../store/rtl.actions';
+import { APICallStatusEnum, CLNActions, CLNWSEventTypeEnum, RTLActions, UI_MESSAGES } from '../../shared/services/consts-enums-functions';
+import { closeAllDialogs, closeSpinner, logout, openSnackBar, setSelectedNode } from '../../store/rtl.actions';
+import { CLNInvoiceInformationComponent } from '../transactions/invoices/invoice-information-modal/invoice-information.component';
 
 import { CLNEffects } from './cln.effects';
-import { addUpdateOfferBookmark, fetchChannels, fetchInfoCLN, fetchPayments, fetchUTXOBalances, saveNewPeer, sendPayment, sendPaymentStatus, updateInvoice } from './cln.actions';
+import { addUpdateOfferBookmark, closeChannel, detachPeer, fetchChannels, fetchInfoCLN, fetchPayments, fetchUTXOBalances, getNewAddress, removeChannel, removePeer, saveNewChannel, saveNewInvoice, saveNewPeer, sendPayment,
+  sendPaymentStatus, setNewAddress, updateCLNAPICallStatus, updateInvoice } from './cln.actions';
 import { allAPIsCallStatus } from './cln.selector';
 import { initCLNState } from './cln.state';
 
@@ -209,5 +211,215 @@ describe('CLN Effects: infoFetch, sendPayment, WebSocket events, and 401 handlin
     effects.handleErrorWithoutAlert('FetchPeers', UI_MESSAGES.NO_SPINNER, 'Failed', { status: 401, error: 'Invalid' });
     expect(dispatchSpy).toHaveBeenCalledWith(closeAllDialogs());
     expect(dispatchSpy).toHaveBeenCalledWith(logout({ payload: 'Authentication Failed: "Invalid"' }));
+  });
+});
+
+describe('CLN Effects: a new invoice, a channel opened and closed, a peer disconnected and a new address', () => {
+  const PEER_ID = '03' + 'ab'.repeat(32);
+  const CHANNEL = { id: PEER_ID, channelId: 'c'.repeat(64), force: false };
+  const NEW_INVOICE = { label: 'ulbl1abc', amount_msat: 25000000, description: 'Coffee', expiry: 3600, exposeprivatechannels: true };
+  const NEW_CHANNEL = { peerId: PEER_ID, amount: '250000', announce: true, feeRate: '12000perkb', minconf: null };
+  let actions: ReplaySubject<any>;
+  let effects: CLNEffects;
+  let dispatchSpy: jasmine.Spy;
+  let httpTestingController: HttpTestingController;
+  let subscription: Subscription;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [BrowserAnimationsModule, SharedModule, RouterTestingModule, HttpClientTestingModule],
+      providers: [
+        CLNEffects, CommonService, HttpClient, WebSocketClientService,
+        { provide: SessionService, useClass: mockSessionService },
+        { provide: LoggerService, useClass: mockLoggerService },
+        { provide: DataService, useClass: mockDataService },
+        provideMockStore({ initialState: mockRTLStoreState, selectors: [{ selector: allAPIsCallStatus, value: initCLNState.apisCallStatus }] }),
+        provideMockActions(() => actions)
+      ]
+    });
+    effects = TestBed.inject(CLNEffects);
+    dispatchSpy = spyOn(TestBed.inject(Store), 'dispatch');
+    httpTestingController = TestBed.inject(HttpTestingController);
+    actions = new ReplaySubject(1);
+  });
+
+  afterEach(() => {
+    subscription?.unsubscribe();
+    effects.ngOnDestroy();
+    httpTestingController.verify();
+    TestBed.resetTestingModule();
+  });
+
+  const run = (effect: Observable<any>, action: any) => {
+    const emitted: any[] = [];
+    actions.next(action);
+    subscription = effect.subscribe((result) => emitted.push(result));
+    return { emitted: emitted, request: httpTestingController.expectOne(() => true) };
+  };
+
+  const dispatched = () => dispatchSpy.calls.allArgs().map(([action]) => action);
+
+  const failure = (action: string) => dispatched().find((dispatchedAction) => dispatchedAction.type === CLNActions.UPDATE_API_CALL_STATUS_CLN &&
+    dispatchedAction.payload.action === action && dispatchedAction.payload.status === APICallStatusEnum.ERROR);
+
+  const alerts = () => dispatched().filter((action) => action.type === RTLActions.OPEN_ALERT).map((action) => action.payload.data);
+
+  const refuse = (request: any, reason: string) => request.flush({ message: 'Error', error: reason }, { status: 500, statusText: 'Internal Server Error' });
+
+  it('posts a new invoice as entered', () => {
+    const { request } = run(effects.saveNewInvoiceCL, saveNewInvoice({ payload: NEW_INVOICE }));
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.url.endsWith('/cln/invoices')).toBeTrue();
+    expect(request.request.body).toEqual(NEW_INVOICE);
+    request.flush({});
+  });
+
+  it('adds the new invoice to the list as unpaid, with what was entered, and then shows it', fakeAsync(() => {
+    const { emitted, request } = run(effects.saveNewInvoiceCL, saveNewInvoice({ payload: NEW_INVOICE }));
+    const enteredAt = Math.round(Date.now() / 1000);
+    request.flush({ payment_hash: 'cd'.repeat(32), bolt11: 'lnbcrt250u1test', expires_at: 1 });
+
+    expect(emitted.length).toBe(1);
+    expect(emitted[0].type).toBe(CLNActions.ADD_INVOICE_CLN);
+    expect(emitted[0].payload).toEqual(jasmine.objectContaining({ bolt11: 'lnbcrt250u1test', label: 'ulbl1abc', amount_msat: 25000000, description: 'Coffee', status: 'unpaid' }));
+    expect(emitted[0].payload.expires_at - enteredAt).toBeGreaterThanOrEqual(3600);
+    expect(emitted[0].payload.expires_at - enteredAt).toBeLessThan(3605);
+    expect(dispatched()).toContain(updateCLNAPICallStatus({ payload: { action: 'SaveNewInvoice', status: APICallStatusEnum.COMPLETED } }));
+    expect(dispatched()).toContain(closeSpinner({ payload: UI_MESSAGES.ADD_INVOICE }));
+    expect(alerts().length).toBe(0);
+
+    tick(200);
+    expect(alerts()).toEqual([{ invoice: emitted[0].payload, newlyAdded: true, component: CLNInvoiceInformationComponent }]);
+  }));
+
+  it('gives the dialog the reason of the node when the invoice is refused, without an alert', fakeAsync(() => {
+    const { emitted, request } = run(effects.saveNewInvoiceCL, saveNewInvoice({ payload: NEW_INVOICE }));
+    refuse(request, 'Duplicate label');
+    tick(200);
+
+    expect(emitted).toEqual([{ type: RTLActions.VOID }]);
+    expect(failure('SaveNewInvoice').payload.message.trim()).toBe('Duplicate Label');
+    expect(dispatched()).toContain(closeSpinner({ payload: UI_MESSAGES.ADD_INVOICE }));
+    expect(alerts().length).toBe(0);
+  }));
+
+  it('posts the peer, amount, fee rate and announcement of a new channel, and nothing that was not chosen', () => {
+    const { request } = run(effects.openNewChannelCL, saveNewChannel({ payload: NEW_CHANNEL }));
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.url.endsWith('/cln/channels')).toBeTrue();
+    expect(request.request.body).toEqual({ id: PEER_ID, amount: '250000', feerate: '12000perkb', announce: true });
+    request.flush({});
+  });
+
+  it('posts the confirmations, the coins and the liquidity lease chosen for a new channel', () => {
+    const { request } = run(effects.openNewChannelCL, saveNewChannel({
+      payload: { ...NEW_CHANNEL, amount: 'all', minconf: 3, utxos: ['e'.repeat(64) + ':0', 'f'.repeat(64) + ':1'], requestAmount: '100000', compactLease: '029a002d000000004c4b40' }
+    }));
+
+    expect(request.request.body).toEqual({
+      id: PEER_ID, amount: 'all', feerate: '12000perkb', announce: true, minconf: 3, utxos: ['e'.repeat(64) + ':0', 'f'.repeat(64) + ':1'], request_amt: '100000', compact_lease: '029a002d000000004c4b40'
+    });
+    request.flush({});
+  });
+
+  it('fetches the channels and the balances again and says so, once a channel is opened', () => {
+    const { emitted, request } = run(effects.openNewChannelCL, saveNewChannel({ payload: NEW_CHANNEL }));
+    request.flush({ txid: 'e'.repeat(64), channel_id: 'c'.repeat(64) });
+
+    expect(emitted).toEqual([fetchChannels()]);
+    expect(dispatched()).toContain(updateCLNAPICallStatus({ payload: { action: 'SaveNewChannel', status: APICallStatusEnum.COMPLETED } }));
+    expect(dispatched()).toContain(closeSpinner({ payload: UI_MESSAGES.OPEN_CHANNEL }));
+    expect(dispatched()).toContain(openSnackBar({ payload: 'Channel Added Successfully!' }));
+    expect(dispatched()).toContain(fetchUTXOBalances());
+  });
+
+  it('gives the dialog the reason of the node when the channel is not opened, without an alert', () => {
+    const { emitted, request } = run(effects.openNewChannelCL, saveNewChannel({ payload: NEW_CHANNEL }));
+    refuse(request, 'Could not afford 250000sat');
+
+    expect(emitted).toEqual([{ type: RTLActions.VOID }]);
+    expect(failure('SaveNewChannel').payload.message.trim()).toBe('Could Not Afford 250000sat');
+    expect(dispatched()).not.toContain(openSnackBar({ payload: 'Channel Added Successfully!' }));
+    expect(dispatched()).not.toContain(fetchUTXOBalances());
+    expect(alerts().length).toBe(0);
+  });
+
+  it('asks the node to close a channel with the peer, and to close it alone only when forced', () => {
+    const cooperative = run(effects.closeChannelCL, closeChannel({ payload: CHANNEL }));
+    expect(cooperative.request.request.method).toBe('POST');
+    expect(cooperative.request.request.url.endsWith('/cln/channels/close')).toBeTrue();
+    expect(cooperative.request.request.body).toEqual({ id: CHANNEL.channelId, unilateraltimeout: null });
+    cooperative.request.flush({});
+    subscription.unsubscribe();
+
+    const forced = run(effects.closeChannelCL, closeChannel({ payload: { ...CHANNEL, force: true } }));
+    expect(forced.request.request.body).toEqual({ id: CHANNEL.channelId, unilateraltimeout: 1 });
+    forced.request.flush({});
+  });
+
+  it('removes a closed channel from the list, fetches the channels and the balances again and says so', () => {
+    const { emitted, request } = run(effects.closeChannelCL, closeChannel({ payload: CHANNEL }));
+    request.flush({ type: 'mutual', txid: 'e'.repeat(64) });
+
+    expect(emitted).toEqual([removeChannel({ payload: CHANNEL })]);
+    expect(dispatched()).toContain(closeSpinner({ payload: UI_MESSAGES.CLOSE_CHANNEL }));
+    expect(dispatched()).toContain(fetchChannels());
+    expect(dispatched()).toContain(fetchUTXOBalances());
+    expect(dispatched()).toContain(openSnackBar({ payload: 'Channel Closed Successfully!' }));
+  });
+
+  it('keeps a channel in the list and shows an alert with the reason of the node when it is not closed', () => {
+    const { emitted, request } = run(effects.closeChannelCL, closeChannel({ payload: { ...CHANNEL, force: true } }));
+    refuse(request, 'Peer has no active channel');
+
+    expect(emitted).toEqual([{ type: RTLActions.VOID }]);
+    expect(alerts().map((alert) => alert.alertTitle)).toEqual(['Unable to Close Channel. Try again later.']);
+    expect(alerts()[0].message.message.trim()).toBe('Peer Has No Active Channel');
+    expect(dispatched()).toContain(closeSpinner({ payload: UI_MESSAGES.FORCE_CLOSE_CHANNEL }));
+    expect(dispatched()).not.toContain(fetchChannels());
+  });
+
+  it('removes a peer from the list and says so, once it is disconnected', () => {
+    const { emitted, request } = run(effects.detachPeerCL, detachPeer({ payload: { id: PEER_ID, force: false } }));
+    expect(request.request.method).toBe('POST');
+    expect(request.request.url.endsWith('/cln/peers/disconnect')).toBeTrue();
+    expect(request.request.body).toEqual({ id: PEER_ID, force: false });
+    request.flush({});
+
+    expect(emitted).toEqual([removePeer({ payload: { id: PEER_ID } })]);
+    expect(dispatched()).toContain(openSnackBar({ payload: 'Peer Disconnected Successfully!' }));
+  });
+
+  it('keeps a peer in the list and shows an alert when it is not disconnected', () => {
+    const { emitted, request } = run(effects.detachPeerCL, detachPeer({ payload: { id: PEER_ID, force: false } }));
+    refuse(request, 'Peer has (at least one) channel in state CHANNELD_NORMAL');
+
+    expect(emitted).toEqual([{ type: RTLActions.VOID }]);
+    expect(alerts().map((alert) => alert.alertTitle)).toEqual(['Unable to Detach Peer. Try again later.']);
+    expect(dispatched()).not.toContain(openSnackBar({ payload: 'Peer Disconnected Successfully!' }));
+  });
+
+  it('requests a new address of the chosen type, and hands the address of that type to the page that asked', () => {
+    const { emitted, request } = run(effects.getNewAddressCL, getNewAddress({ payload: { addressId: '4', addressCode: 'p2tr', addressTp: 'Taproot (P2TR)', addressDetails: 'Pay to taproot pubkey' } }));
+    expect(request.request.method).toBe('POST');
+    expect(request.request.url.endsWith('/cln/onchain/newaddr')).toBeTrue();
+    expect(request.request.body).toEqual({ addresstype: 'p2tr' });
+    request.flush({ bech32: 'bcrt1qotheraddress', p2tr: 'bcrt1pnewaddress' });
+    expect(emitted).toEqual([setNewAddress({ payload: 'bcrt1pnewaddress' })]);
+
+    const handed: any[] = [];
+    actions.next(emitted[0]);
+    subscription.add(effects.setNewAddressCL.subscribe((address) => handed.push(address)));
+    expect(handed).toEqual(['bcrt1pnewaddress']);
+  });
+
+  it('shows an alert when the node gives no new address', () => {
+    const { emitted, request } = run(effects.getNewAddressCL, getNewAddress({ payload: { addressId: '0', addressCode: 'bech32', addressTp: 'Bech32 (P2WKH)', addressDetails: 'Pay to witness key hash' } }));
+    refuse(request, 'Keys exhausted');
+
+    expect(emitted).toEqual([{ type: RTLActions.VOID }]);
+    expect(alerts().map((alert) => alert.alertTitle)).toEqual(['Generate New Address Failed']);
   });
 });
