@@ -119,6 +119,12 @@ frequently do, since the controllers were written in parallel.
   so there too. `gh` cannot upload images: attach them through GitHub's web editor, or save them and
   ask the PR author to. Fixture data is throwaway; in a screenshot taken against a real node,
   redact pubkeys, channel ids and balances.
+- **`npm run coverage` runs the same tests as `npm run test`, with coverage**
+  (`.github/scripts/coverage.mjs`; `-- backend` or `-- frontend` runs one side). It prints lines,
+  branches and functions per folder, the source files no test loads (they are missing from the
+  totals, not counted as zero), and a one-line total. Its reports go to the OS temp folder,
+  never to `coverage/`. The `coverage` job in `checks.yml` runs it on Node 24 and writes the
+  tables to the run summary. It reports and never fails a PR on a percentage.
 - If lint reports hundreds of template "Parsing error" failures, look for a stale
   **`coverage/`** directory (git-ignored Karma output). The template linter walks its HTML
   report. Delete it and re-run.
@@ -126,7 +132,9 @@ frequently do, since the controllers were written in parallel.
 
 ## Branches and releases
 
-- **PRs target the current `Release-x.y.z` branch, not `master`.** Because release branches
+- **Make a change on a new branch cut from the current `Release-x.y.z` branch, and open a PR
+  that merges it into that release branch, not `master`.** One change per branch: do not add
+  it to a branch that already carries another PR. Because release branches
   merge into `master` by *rebase*, a `Fixes #N` reference never auto-closes its issue (GitHub
   only does that for the default branch) — close it manually after the merge.
 - **Every PR adds its own release-note entry**, in the same PR as the change:
@@ -135,6 +143,10 @@ frequently do, since the controllers were written in parallel.
   Link the PR and any issue, and state the root cause briefly. Because the PR number isn't
   known until the PR exists, commit the entry with `#TBD` and follow up with a
   `Fill in PR number in release note (#N)` commit.
+- **A PR does not edit the test coverage line under `## Code Health`.** It is one line per
+  release, updated once, just before the release branch merges into `master`
+  (`CONTRIBUTING.md` § "Release"); a PR that edits it conflicts with every other open PR. What
+  a PR does to coverage shows in the summary of its CI run.
 - **A release ships as a package, not as the repository.** Once the tag exists, the "Release
   package" workflow attaches `rtl-release-<tag>.tar.gz`, `.zip` and a checksum list to the
   GitHub release, and each signing maintainer reproduces the packages and signs the list.

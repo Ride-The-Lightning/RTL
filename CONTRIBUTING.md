@@ -104,6 +104,8 @@ Vulnerabilities in deprecated packages (e.g. an unmaintained dependency with no 
 ##### <a name="release"></a>Release
 `frontend/` and `backend/` are not in the repository. A release ships them in a package, `rtl-release-<tag>.tar.gz` and `rtl-release-<tag>.zip`: one top-level folder holding `rtl.js`, `package.json`, `package-lock.json`, `Sample-RTL-Config.json`, `LICENSE`, `frontend/` and `backend/`. The "Release package" workflow (`.github/workflows/ci.yml`) builds it from the tag, on Node 24 and from a clean install, and writes `SHA256SUMS`, the SHA-256 checksums of the two packages and of GitHub's two source archives. Each maintainer who signs the release signs that one list, and all the signatures go into one file, `SHA256SUMS.asc`.
 
+Before the release branch is merged into `master`, update the test coverage line under Code Health in its release notes. Copy the "Test coverage" line from the summary of the newest "Lint & Test" run on the release branch, or run `npm run coverage`, which prints the same line. Pull requests leave that line alone: it changes once per release, and a pull request that edits it conflicts with every other open one.
+
 1. Once the release branch is merged into `master`, create and push the signed tag `vX.Y.Z`. `docker-release.yml` builds the Docker images from it.
 2. Create the GitHub release for the tag as a draft, then run the "Release package" workflow from the Actions tab with the tag as its version. It attaches the two packages and the checksum list to the release. Publishing a release runs the workflow too, but then the release is public before its package and signatures are.
 3. Each signer checks the list against a build and downloads of their own, then signs it. On Linux, with the tag checked out:
