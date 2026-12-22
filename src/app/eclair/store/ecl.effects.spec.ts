@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { HttpClient, HttpRequest } from '@angular/common/http';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
-import { ReplaySubject } from 'rxjs';
+import { Observable, ReplaySubject, Subscription } from 'rxjs';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { provideMockActions } from '@ngrx/effects/testing';
 
@@ -16,15 +16,16 @@ import { SessionService } from '../../shared/services/session.service';
 import { LoggerService } from '../../shared/services/logger.service';
 import { DataService } from '../../shared/services/data.service';
 import { WebSocketClientService } from '../../shared/services/web-socket.service';
-import { ECLActions, ECLWSEventTypeEnum, RTLActions, UI_MESSAGES } from '../../shared/services/consts-enums-functions';
+import { APICallStatusEnum, ECLActions, ECLWSEventTypeEnum, RTLActions, UI_MESSAGES } from '../../shared/services/consts-enums-functions';
+import { ECLInvoiceInformationComponent } from '../transactions/invoice-information-modal/invoice-information.component';
 
 import { ECLEffects, ECL_PAYMENT_STATUS_CHECK_DURATION_MS, ECL_PAYMENT_STATUS_CHECK_INTERVAL_MS } from './ecl.effects';
 import {
-  closeChannel, disconnectPeer, fetchChannels, fetchInfoECL, getQueryRoutes, invoiceLookup,
-  peerLookup, saveNewPeer, sendPayment, setActiveChannels, setChannelsStatus, setInactiveChannels,
-  setLightningBalance, setPendingChannels, updateChannel, updateChannelState, updateInvoice, updateRelayedPayment
+  closeChannel, createInvoice, disconnectPeer, fetchChannels, fetchInfoECL, fetchOnchainBalance, fetchPeers, getNewAddress, getQueryRoutes, invoiceLookup,
+  peerLookup, removePeer, saveNewChannel, saveNewPeer, sendPayment, setActiveChannels, setChannelsStatus, setInactiveChannels,
+  setLightningBalance, setNewAddress, setPendingChannels, updateChannel, updateChannelState, updateECLAPICallStatus, updateInvoice, updateRelayedPayment
 } from './ecl.actions';
-import { closeAllDialogs, logout, openSnackBar, setSelectedNode } from '../../store/rtl.actions';
+import { closeAllDialogs, closeSpinner, logout, openSnackBar, setSelectedNode } from '../../store/rtl.actions';
 import { allAPIsCallStatus } from './ecl.selector';
 import { initECLState } from './ecl.state';
 
@@ -470,5 +471,206 @@ describe('ECL Effects: infoFetch, channel categorization, WebSocket events, and 
     effects.handleErrorWithoutAlert('FetchPeers', UI_MESSAGES.NO_SPINNER, 'Failed', { status: 401, error: 'Invalid' });
     expect(dispatchSpy).toHaveBeenCalledWith(closeAllDialogs());
     expect(dispatchSpy).toHaveBeenCalledWith(logout({ payload: 'Authentication Failed: "Invalid"' }));
+  });
+});
+
+describe('ECL Effects: a new invoice, a channel opened and closed, a peer disconnected and a new address', () => {
+  const NODE_ID = '03' + 'ab'.repeat(32);
+  const CHANNEL_ID = 'c'.repeat(64);
+  const NEW_INVOICE = { description: 'Coffee', expireIn: 3600, amountMsat: 25000000 };
+  let actions: ReplaySubject<any>;
+  let effects: ECLEffects;
+  let dispatchSpy: jasmine.Spy;
+  let httpTestingController: HttpTestingController;
+  let subscription: Subscription;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [BrowserAnimationsModule, SharedModule, RouterTestingModule, HttpClientTestingModule],
+      providers: [
+        ECLEffects, CommonService, HttpClient, WebSocketClientService,
+        { provide: SessionService, useClass: mockSessionService },
+        { provide: LoggerService, useClass: mockLoggerService },
+        { provide: DataService, useClass: mockDataService },
+        provideMockStore({ initialState: mockRTLStoreState, selectors: [{ selector: allAPIsCallStatus, value: initECLState.apisCallStatus }] }),
+        provideMockActions(() => actions)
+      ]
+    });
+    effects = TestBed.inject(ECLEffects);
+    dispatchSpy = spyOn(TestBed.inject(MockStore), 'dispatch');
+    httpTestingController = TestBed.inject(HttpTestingController);
+    actions = new ReplaySubject(1);
+  });
+
+  afterEach(() => {
+    subscription?.unsubscribe();
+    effects.ngOnDestroy();
+    httpTestingController.verify();
+    TestBed.resetTestingModule();
+  });
+
+  const run = (effect: Observable<any>, action: any) => {
+    const emitted: any[] = [];
+    actions.next(action);
+    subscription = effect.subscribe((result) => emitted.push(result));
+    return { emitted: emitted, request: httpTestingController.expectOne(() => true) };
+  };
+
+  const dispatched = () => dispatchSpy.calls.allArgs().map(([action]) => action);
+
+  const failure = (action: string) => dispatched().find((dispatchedAction) => dispatchedAction.type === ECLActions.UPDATE_API_CALL_STATUS_ECL &&
+    dispatchedAction.payload.action === action && dispatchedAction.payload.status === APICallStatusEnum.ERROR);
+
+  const alerts = () => dispatched().filter((action) => action.type === RTLActions.OPEN_ALERT).map((action) => action.payload.data);
+
+  const refuse = (request: any, reason: string) => request.flush({ message: 'Error', error: reason }, { status: 500, statusText: 'Internal Server Error' });
+
+  it('posts a new invoice as entered', () => {
+    const { request } = run(effects.createInvoice, createInvoice({ payload: NEW_INVOICE }));
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.url.endsWith('/ecl/invoices')).toBeTrue();
+    expect(request.request.body).toEqual(NEW_INVOICE);
+    request.flush({});
+  });
+
+  it('adds the new invoice to the list as unpaid, expiring when it was asked to, and then shows it', fakeAsync(() => {
+    const { emitted, request } = run(effects.createInvoice, createInvoice({ payload: NEW_INVOICE }));
+    const enteredAt = Math.round(Date.now() / 1000);
+    request.flush({ serialized: 'lnbcrt250u1test', paymentHash: 'cd'.repeat(32), amount: 25000 });
+
+    expect(emitted.length).toBe(1);
+    expect(emitted[0].type).toBe(ECLActions.ADD_INVOICE_ECL);
+    expect(emitted[0].payload).toEqual(jasmine.objectContaining({ serialized: 'lnbcrt250u1test', amount: 25000, description: 'Coffee', status: 'unpaid' }));
+    expect(emitted[0].payload.timestamp - enteredAt).toBeGreaterThanOrEqual(0);
+    expect(emitted[0].payload.timestamp - enteredAt).toBeLessThan(5);
+    expect(emitted[0].payload.expiresAt).toBe(emitted[0].payload.timestamp + 3600);
+    expect(dispatched()).toContain(updateECLAPICallStatus({ payload: { action: 'CreateInvoice', status: APICallStatusEnum.COMPLETED } }));
+    expect(dispatched()).toContain(closeSpinner({ payload: UI_MESSAGES.CREATE_INVOICE }));
+    expect(alerts().length).toBe(0);
+
+    tick(200);
+    expect(alerts()).toEqual([{ invoice: emitted[0].payload, newlyAdded: true, component: ECLInvoiceInformationComponent }]);
+  }));
+
+  it('gives the dialog the reason of the node when the invoice is refused, without an alert', fakeAsync(() => {
+    const { emitted, request } = run(effects.createInvoice, createInvoice({ payload: NEW_INVOICE }));
+    refuse(request, 'amount is too large');
+    tick(200);
+
+    expect(emitted).toEqual([{ type: RTLActions.VOID }]);
+    expect(failure('CreateInvoice').payload.message.trim()).toBe('Amount Is Too Large');
+    expect(dispatched()).toContain(closeSpinner({ payload: UI_MESSAGES.CREATE_INVOICE }));
+    expect(alerts().length).toBe(0);
+  }));
+
+  it('posts a new channel as announced unless it is private, and with no fee rate unless one was chosen', () => {
+    const announced = run(effects.openNewChannel, saveNewChannel({ payload: { nodeId: NODE_ID, amount: 250000, private: false } }));
+    expect(announced.request.request.method).toBe('POST');
+    expect(announced.request.request.url.endsWith('/ecl/channels')).toBeTrue();
+    expect(announced.request.request.body).toEqual({ nodeId: NODE_ID, fundingSatoshis: 250000, announceChannel: true });
+    announced.request.flush({});
+    subscription.unsubscribe();
+
+    const unannounced = run(effects.openNewChannel, saveNewChannel({ payload: { nodeId: NODE_ID, amount: 250000, private: true, feeRate: 12 } }));
+    expect(unannounced.request.request.body).toEqual({ nodeId: NODE_ID, fundingSatoshis: 250000, announceChannel: false, fundingFeerateSatByte: 12 });
+    unannounced.request.flush({});
+  });
+
+  it('fetches the channels, the peers and the balance again and says so, once a channel is opened', () => {
+    const { emitted, request } = run(effects.openNewChannel, saveNewChannel({ payload: { nodeId: NODE_ID, amount: 250000, private: false } }));
+    request.flush('created channel ' + CHANNEL_ID);
+
+    expect(emitted).toEqual([{ type: ECLActions.FETCH_CHANNELS_ECL, payload: { fetchPayments: false } }]);
+    expect(dispatched()).toContain(updateECLAPICallStatus({ payload: { action: 'SaveNewChannel', status: APICallStatusEnum.COMPLETED } }));
+    expect(dispatched()).toContain(closeSpinner({ payload: UI_MESSAGES.OPEN_CHANNEL }));
+    expect(dispatched()).toContain(fetchPeers());
+    expect(dispatched()).toContain(fetchOnchainBalance());
+    expect(dispatched()).toContain(openSnackBar({ payload: 'Channel Added Successfully!' }));
+  });
+
+  it('gives the dialog the reason of the node when the channel is not opened, without an alert', () => {
+    const { emitted, request } = run(effects.openNewChannel, saveNewChannel({ payload: { nodeId: NODE_ID, amount: 250000, private: false } }));
+    refuse(request, 'insufficient funds');
+
+    expect(emitted).toEqual([{ type: RTLActions.VOID }]);
+    expect(failure('SaveNewChannel').payload.message.trim()).toBe('Insufficient Funds');
+    expect(dispatched()).not.toContain(openSnackBar({ payload: 'Channel Added Successfully!' }));
+    expect(dispatched()).not.toContain(fetchPeers());
+    expect(alerts().length).toBe(0);
+  });
+
+  it('says that a channel is closed two seconds after the node took the request', fakeAsync(() => {
+    const { emitted, request } = run(effects.closeChannel, closeChannel({ payload: { channelId: CHANNEL_ID, force: false } }));
+    expect(request.request.method).toBe('DELETE');
+    request.flush({});
+
+    expect(emitted).toEqual([{ type: RTLActions.VOID }]);
+    tick(1999);
+    expect(dispatched()).not.toContain(openSnackBar({ payload: 'Channel Closed Successfully!' }));
+    tick(1);
+    expect(dispatched()).toContain(closeSpinner({ payload: UI_MESSAGES.CLOSE_CHANNEL }));
+    expect(dispatched()).toContain(openSnackBar({ payload: 'Channel Closed Successfully!' }));
+  }));
+
+  it('says that a channel is force closed when it was closed by force', fakeAsync(() => {
+    const { request } = run(effects.closeChannel, closeChannel({ payload: { channelId: CHANNEL_ID, force: true } }));
+    request.flush({});
+    tick(2000);
+
+    expect(dispatched()).toContain(closeSpinner({ payload: UI_MESSAGES.FORCE_CLOSE_CHANNEL }));
+    expect(dispatched()).toContain(openSnackBar({ payload: 'Channel Force Closed Successfully!' }));
+  }));
+
+  it('shows an alert with the reason of the node when a channel is not closed', fakeAsync(() => {
+    const { emitted, request } = run(effects.closeChannel, closeChannel({ payload: { channelId: CHANNEL_ID, force: false } }));
+    refuse(request, 'channel not found');
+    tick(2000);
+
+    expect(emitted).toEqual([{ type: RTLActions.VOID }]);
+    expect(alerts().map((alert) => alert.alertTitle)).toEqual(['Unable to Close Channel. Try again later.']);
+    expect(alerts()[0].message.message.trim()).toBe('Channel Not Found');
+    expect(dispatched()).toContain(closeSpinner({ payload: UI_MESSAGES.CLOSE_CHANNEL }));
+    expect(dispatched()).not.toContain(openSnackBar({ payload: 'Channel Closed Successfully!' }));
+  }));
+
+  it('removes a peer from the list and says so, once the node took the request to disconnect it', () => {
+    const { emitted, request } = run(effects.detachPeer, disconnectPeer({ payload: { nodeId: NODE_ID } }));
+    expect(request.request.method).toBe('DELETE');
+    expect(request.request.url.endsWith('/ecl/peers/' + NODE_ID)).toBeTrue();
+    request.flush({});
+
+    expect(emitted).toEqual([removePeer({ payload: { nodeId: NODE_ID } })]);
+    expect(dispatched()).toContain(openSnackBar({ payload: 'Disconnecting Peer!' }));
+  });
+
+  it('keeps a peer in the list and shows an alert when it is not disconnected', () => {
+    const { emitted, request } = run(effects.detachPeer, disconnectPeer({ payload: { nodeId: NODE_ID } }));
+    refuse(request, 'peer not found');
+
+    expect(emitted).toEqual([{ type: RTLActions.VOID }]);
+    expect(alerts().map((alert) => alert.alertTitle)).toEqual(['Unable to Detach Peer. Try again later.']);
+    expect(dispatched()).not.toContain(openSnackBar({ payload: 'Disconnecting Peer!' }));
+  });
+
+  it('requests a new address, and hands it to the page that asked', () => {
+    const { emitted, request } = run(effects.getNewAddress, getNewAddress());
+    expect(request.request.method).toBe('GET');
+    expect(request.request.url.endsWith('/ecl/onchain')).toBeTrue();
+    request.flush('bcrt1qnewaddress');
+    expect(emitted).toEqual([setNewAddress({ payload: 'bcrt1qnewaddress' })]);
+
+    const handed: any[] = [];
+    actions.next(emitted[0]);
+    subscription.add(effects.setNewAddress.subscribe((address) => handed.push(address)));
+    expect(handed).toEqual(['bcrt1qnewaddress']);
+  });
+
+  it('shows an alert when the node gives no new address', () => {
+    const { emitted, request } = run(effects.getNewAddress, getNewAddress());
+    refuse(request, 'wallet is locked');
+
+    expect(emitted).toEqual([{ type: RTLActions.VOID }]);
+    expect(alerts().map((alert) => alert.alertTitle)).toEqual(['Generate New Address Failed']);
   });
 });

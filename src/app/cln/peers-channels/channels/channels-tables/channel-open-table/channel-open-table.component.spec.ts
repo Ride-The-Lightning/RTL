@@ -2,7 +2,8 @@ import { waitForAsync, ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { RouterTestingModule } from '@angular/router/testing';
 import { EffectsModule } from '@ngrx/effects';
-import { StoreModule } from '@ngrx/store';
+import { Store, StoreModule } from '@ngrx/store';
+import { of } from 'rxjs';
 import { CommonService } from '../../../../../shared/services/common.service';
 import { DataService } from '../../../../../shared/services/data.service';
 import { LoggerService } from '../../../../../shared/services/logger.service';
@@ -15,6 +16,8 @@ import { LNDReducer } from '../../../../../lnd/store/lnd.reducers';
 import { CLNReducer } from '../../../../../cln/store/cln.reducers';
 import { ECLReducer } from '../../../../../eclair/store/ecl.reducers';
 import { CLNEffects } from '../../../../store/cln.effects';
+import { closeChannel } from '../../../../store/cln.actions';
+import { AlertTypeEnum, CLNActions, RTLActions } from '../../../../../shared/services/consts-enums-functions';
 import { CLNChannelOpenTableComponent } from './channel-open-table.component';
 import { ExtraOptions, Route, Router } from '@angular/router';
 import { HttpClientTestingModule, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -93,6 +96,48 @@ describe('CLNChannelOpenTableComponent', () => {
     expect(getComputedStyle(wrapper).display).toBe('flex');
     expect(getComputedStyle(wrapper).justifyContent).toMatch(/^(?:flex|flow)-end$/);
     expect(getComputedStyle(wrapper).alignItems).toBe('center');
+  });
+
+  describe('closing a channel', () => {
+    const CHANNEL = { id: '02' + 'cd'.repeat(32), channel_id: 'f'.repeat(64), short_channel_id: '103x1x0', alias: 'bob' };
+    let dispatchSpy: jasmine.Spy;
+
+    const confirmationAnswers = (confirmed: boolean) => {
+      (<any>TestBed.inject(RTLEffects)).closeConfirm = of(confirmed);
+      dispatchSpy = spyOn(TestBed.inject(Store), 'dispatch');
+    };
+
+    const dispatched = (type: string) => dispatchSpy.calls.allArgs().map((args) => args[0]).filter((action) => action.type === type);
+
+    it('should ask before closing, naming the channel by its alias and short channel id', () => {
+      confirmationAnswers(false);
+      component.onChannelClose(CHANNEL);
+
+      expect(dispatched(RTLActions.OPEN_CONFIRMATION).map((action) => action.payload.data)).toEqual([
+        { type: AlertTypeEnum.CONFIRM, alertTitle: 'Close Channel', titleMessage: 'Closing channel: bob (103x1x0)', noBtnText: 'Cancel', yesBtnText: 'Close Channel' }
+      ]);
+    });
+
+    it('should name a channel that has neither an alias nor a short channel id by its channel id', () => {
+      confirmationAnswers(false);
+      component.onChannelClose({ id: CHANNEL.id, channel_id: CHANNEL.channel_id });
+
+      expect(dispatched(RTLActions.OPEN_CONFIRMATION)[0].payload.data.titleMessage).toBe('Closing channel: ' + CHANNEL.channel_id);
+    });
+
+    it('should close the channel cooperatively once the close is confirmed', () => {
+      confirmationAnswers(true);
+      component.onChannelClose(CHANNEL);
+
+      expect(dispatched(CLNActions.CLOSE_CHANNEL_CLN)).toEqual([closeChannel({ payload: { id: CHANNEL.id, channelId: CHANNEL.channel_id, force: false } })]);
+    });
+
+    it('should leave the channel open when the close is cancelled', () => {
+      confirmationAnswers(false);
+      component.onChannelClose(CHANNEL);
+
+      expect(dispatched(CLNActions.CLOSE_CHANNEL_CLN)).toEqual([]);
+    });
   });
 
   afterEach(() => {
