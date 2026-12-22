@@ -1,12 +1,18 @@
 import { DatePipe } from '@angular/common';
+import { firstValueFrom, of, throwError } from 'rxjs';
 import { CommonService } from './common.service';
-import { LoggerService } from './logger.service';
+import { CurrencyUnitEnum } from './consts-enums-functions';
+import { mockLoggerService } from '../test-helpers/mock-services';
 
 describe('CommonService', () => {
   let commonService: CommonService;
+  let dataServiceSpy: { getFiatRates: jasmine.Spy };
+  let sanitizerStub: { bypassSecurityTrustHtml: jasmine.Spy };
 
   beforeEach(() => {
-    commonService = new CommonService(null as any, new LoggerService(), new DatePipe('en-US'), null as any);
+    dataServiceSpy = jasmine.createSpyObj('DataService', ['getFiatRates']);
+    sanitizerStub = { bypassSecurityTrustHtml: jasmine.createSpy('bypassSecurityTrustHtml').and.callFake((v: string) => v) };
+    commonService = new CommonService(dataServiceSpy as any, new mockLoggerService() as any, new DatePipe('en-US'), sanitizerStub as any);
   });
 
   describe('convertToCSV', () => {
@@ -80,6 +86,101 @@ describe('CommonService', () => {
 
     it('should add keys missing from the given columns after them', () => {
       expect(commonService.convertToCSV([{ z: 9, b: 2, a: 1 }], ['a', 'b'])).toBe('a,b,z\r\n1,2,9\r\n');
+    });
+  });
+
+  describe('convertCurrency and convertToSendSats', () => {
+    const usdRates = { USD: { last: 50000, symbol: 'USD' } };
+
+    it('should convert between Sats and BTC without fetching fiat rates', (done: DoneFn) => {
+      commonService.convertCurrency(100000000, CurrencyUnitEnum.SATS, CurrencyUnitEnum.BTC, 'USD', false).subscribe({
+        next: (res) => {
+          expect(res[CurrencyUnitEnum.SATS]).toBe(100000000);
+          expect(res[CurrencyUnitEnum.BTC]).toBe(1);
+          expect(dataServiceSpy.getFiatRates).not.toHaveBeenCalled();
+          done();
+        },
+        error: done.fail
+      });
+    });
+
+    it('should fetch fiat rates once and reuse cached rates within 5 minutes', async () => {
+      dataServiceSpy.getFiatRates.and.returnValue(of(JSON.stringify(usdRates)));
+      const first = await firstValueFrom(commonService.convertCurrency(50, CurrencyUnitEnum.OTHER, CurrencyUnitEnum.SATS, 'USD', true));
+      expect(first[CurrencyUnitEnum.SATS]).toBe(100000);
+      expect(first[CurrencyUnitEnum.BTC]).toBe(0.001);
+      expect(dataServiceSpy.getFiatRates).toHaveBeenCalledTimes(1);
+
+      const second = await firstValueFrom(commonService.convertCurrency(100, CurrencyUnitEnum.OTHER, CurrencyUnitEnum.SATS, 'USD', true));
+      expect(second[CurrencyUnitEnum.SATS]).toBe(200000);
+      expect(dataServiceSpy.getFiatRates).toHaveBeenCalledTimes(1);
+    });
+
+    it('should report Currency Conversion Error when fiat rate fetch fails and allow retry', async () => {
+      dataServiceSpy.getFiatRates.and.returnValue(throwError(() => ({ status: 503 })));
+      await expectAsync(firstValueFrom(commonService.convertCurrency(100, CurrencyUnitEnum.OTHER, CurrencyUnitEnum.SATS, 'USD', true))).toBeRejectedWith('Currency Conversion Error.');
+
+      dataServiceSpy.getFiatRates.and.returnValue(of(usdRates));
+      const res = await firstValueFrom(commonService.convertCurrency(100, CurrencyUnitEnum.OTHER, CurrencyUnitEnum.SATS, 'USD', true));
+      expect(res[CurrencyUnitEnum.SATS]).toBe(200000);
+    });
+
+    it('should convert Sats, BTC, and Fiat amounts to whole sats with confirmation summaries', async () => {
+      dataServiceSpy.getFiatRates.and.returnValue(of(usdRates));
+      const btcRes = await firstValueFrom(commonService.convertToSendSats(0.5, CurrencyUnitEnum.BTC, 'USD', true));
+      expect(btcRes).toEqual({ sats: 50000000, summary: '0.5 BTC' });
+
+      const fiatRes = await firstValueFrom(commonService.convertToSendSats(100, 'USD', 'USD', true));
+      expect(fiatRes).toEqual({ sats: 200000, summary: '100.00 USD at 1 BTC = 50,000.00 USD' });
+    });
+
+    it('should reject zero or negative converted sat amounts in convertToSendSats', (done: DoneFn) => {
+      commonService.convertToSendSats(0, CurrencyUnitEnum.SATS, 'USD', false).subscribe({
+        next: () => done.fail('expected error for zero sats'),
+        error: (err) => {
+          expect(err).toBe('Currency Conversion Error.');
+          done();
+        }
+      });
+    });
+  });
+
+  describe('error extraction', () => {
+    it('should detect an HTML error page as API route not found', () => {
+      const msg = commonService.extractErrorMessage({ error: { text: '<!DOCTYPE html><html lang="en"><body>404</body></html>' } });
+      expect(msg.trim()).toBe('Api Route Does Not Exist.');
+    });
+
+    it('should unwrap deeply nested error strings and fall back to genericErrorMessage', () => {
+      expect(commonService.extractErrorMessage({ error: { error: { error: 'channel not found' } } }).trim()).toBe('Channel Not Found');
+      expect(commonService.extractErrorMessage({ error: { error: { message: 'insufficient funds' } } }).trim()).toBe('Insufficient Funds');
+      expect(commonService.extractErrorMessage({}, 'Custom Fallback').trim()).toBe('Custom Fallback');
+    });
+
+    it('should extract error codes and numbers from nested error objects with fallbacks', () => {
+      expect(commonService.extractErrorCode({ error: { error: { message: { code: 'ECONNREFUSED' } } } })).toBe('ECONNREFUSED');
+      expect(commonService.extractErrorCode({ status: 503 })).toBe(503);
+      expect(commonService.extractErrorCode({}, 418)).toBe(418);
+
+      expect(commonService.extractErrorNumber({ error: { error: { errno: -111 } } })).toBe(-111);
+      expect(commonService.extractErrorNumber({ status: 502 })).toBe(502);
+      expect(commonService.extractErrorNumber({}, 500)).toBe(500);
+    });
+  });
+
+  describe('isVersionCompatible', () => {
+    it('should compare major, minor, and patch versions including v-prefixed strings', () => {
+      expect(commonService.isVersionCompatible('v0.18.3-beta', '0.18.3')).toBeTrue();
+      expect(commonService.isVersionCompatible('0.18.4', '0.18.3')).toBeTrue();
+      expect(commonService.isVersionCompatible('1.0.0', '0.99.9')).toBeTrue();
+      expect(commonService.isVersionCompatible('v24.08.1', '24.08.0')).toBeTrue();
+      expect(commonService.isVersionCompatible('0.17.9', '0.18.0')).toBeFalse();
+      expect(commonService.isVersionCompatible('0.18.2', '0.18.3')).toBeFalse();
+    });
+
+    it('should return false for empty or invalid version strings', () => {
+      expect(commonService.isVersionCompatible('', '0.18.0')).toBeFalse();
+      expect(commonService.isVersionCompatible('not-a-version', '0.18.0')).toBeFalse();
     });
   });
 });

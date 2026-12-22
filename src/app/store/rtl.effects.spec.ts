@@ -23,15 +23,15 @@ import { LoggerService } from '../shared/services/logger.service';
 import { DataService } from '../shared/services/data.service';
 import { WebSocketClientService } from '../shared/services/web-socket.service';
 import { ErrorMessageComponent } from '../shared/components/data-modal/error-message/error-message.component';
-import { API_END_POINTS, APICallStatusEnum, RTLActions, UI_MESSAGES } from '../shared/services/consts-enums-functions';
+import { API_END_POINTS, APICallStatusEnum, AuthenticateWith, CURRENCY_UNITS, RTLActions, UI_MESSAGES } from '../shared/services/consts-enums-functions';
 
 import { RTLEffects } from './rtl.effects';
 import { RTLState } from './rtl.state';
-import { updateRootAPICallStatus, openSpinner, closeSpinner, openAlert, resetRootStore, fetchRTLConfig, openSnackBar, fetchFile, login } from './rtl.actions';
+import { updateRootAPICallStatus, openSpinner, closeSpinner, openAlert, resetRootStore, fetchRTLConfig, openSnackBar, fetchFile, login, isAuthorized, updateNodeSettings, setSelectedNodeSettings, closeAllDialogs, logout } from './rtl.actions';
 import { rootAppConfig } from './rtl.selector';
 import { resetLNDStore, fetchInfoLND, fetchPageSettings as fetchPageSettingsLND } from '../lnd/store/lnd.actions';
-import { resetCLNStore } from '../cln/store/cln.actions';
-import { resetECLStore } from '../eclair/store/ecl.actions';
+import { resetCLNStore, fetchInfoCLN, fetchPageSettings as fetchPageSettingsCLN } from '../cln/store/cln.actions';
+import { resetECLStore, fetchInfoECL, fetchPageSettings as fetchPageSettingsECL } from '../eclair/store/ecl.actions';
 
 describe('RTL Root Effects', () => {
   let actions: ReplaySubject<any>;
@@ -575,6 +575,146 @@ describe('RTL Root Effects', () => {
       setTimeout(() => sub.unsubscribe());
     });
     httpTestingController.expectOne(API_END_POINTS.AUTHENTICATE_API + '/reset').flush({ token: 'new-token' });
+  });
+
+  describe('critical auth, settings, node initialization, and 401 flows', () => {
+    it('should authenticate with PASSWORD, NOAUTH, or JWT depending on login payload and reset all node stores', () => {
+      const storeDispatchSpy = spyOn(mockStore, 'dispatch').and.callThrough();
+      spyOn(router, 'navigate').and.stub();
+
+      actions = new ReplaySubject(1);
+      actions.next(login({ payload: { password: 'hashed-password', defaultPassword: false, twoFAToken: '654321' } }));
+      let sub = effects.authLogin.subscribe();
+      let req = httpTestingController.expectOne(API_END_POINTS.AUTHENTICATE_API);
+      expect(req.request.body).toEqual({
+        authenticateWith: AuthenticateWith.PASSWORD,
+        authenticationValue: 'hashed-password',
+        twoFAToken: '654321'
+      });
+      req.flush({ token: 'jwt-1' });
+      sub.unsubscribe();
+      expect(storeDispatchSpy).toHaveBeenCalledWith(resetLNDStore());
+      expect(storeDispatchSpy).toHaveBeenCalledWith(resetCLNStore());
+      expect(storeDispatchSpy).toHaveBeenCalledWith(resetECLStore());
+
+      actions = new ReplaySubject(1);
+      actions.next(login({ payload: { password: 'disabledAuth', defaultPassword: false } }));
+      sub = effects.authLogin.subscribe();
+      req = httpTestingController.expectOne(API_END_POINTS.AUTHENTICATE_API);
+      expect(req.request.body).toEqual({
+        authenticateWith: AuthenticateWith.NOAUTH,
+        authenticationValue: 'disabledAuth',
+        twoFAToken: ''
+      });
+      req.flush({ token: 'jwt-noauth' });
+      sub.unsubscribe();
+
+      actions = new ReplaySubject(1);
+      actions.next(login({ payload: { password: '', defaultPassword: false } }));
+      sub = effects.authLogin.subscribe();
+      req = httpTestingController.expectOne(API_END_POINTS.AUTHENTICATE_API);
+      expect(req.request.body.authenticateWith).toBe(AuthenticateWith.JWT);
+      req.flush({ token: 'jwt-2' });
+      sub.unsubscribe();
+    });
+
+    it('should navigate to ./login on a refused non-SSO login', () => {
+      (mockStore as any).overrideSelector(rootAppConfig, { ...mockRTLStoreState.root.appConfig, SSO: { rtlSSO: 0, logoutRedirectLink: '/rtl/login' } });
+      const routerNavigateSpy = spyOn(router, 'navigate').and.stub();
+      actions = new ReplaySubject(1);
+      actions.next(login({ payload: { password: 'wrong', defaultPassword: false } }));
+      const sub = effects.authLogin.subscribe();
+      httpTestingController.expectOne(API_END_POINTS.AUTHENTICATE_API).flush({ error: 'Invalid password' }, { status: 401, statusText: 'Unauthorized' });
+      sub.unsubscribe();
+      (mockStore as any).resetSelectors();
+
+      expect(routerNavigateSpy).toHaveBeenCalledWith(['./login'], { state: { logoutReason: 'Invalid password' } });
+    });
+
+    it('should emit IS_AUTHORIZED_RES with response on success and ERROR on failure', () => {
+      const emitted: any[] = [];
+      actions = new ReplaySubject(1);
+      const sub = effects.isAuthorized.subscribe((action) => emitted.push(action));
+
+      actions.next(isAuthorized({ payload: 'hashed-pw' }));
+      const okReq = httpTestingController.expectOne(API_END_POINTS.AUTHENTICATE_API);
+      expect(okReq.request.body).toEqual({ authenticateWith: AuthenticateWith.PASSWORD, authenticationValue: 'hashed-pw' });
+      okReq.flush({ token: 'ok-token' });
+
+      actions.next(isAuthorized({ payload: '' }));
+      const errReq = httpTestingController.expectOne(API_END_POINTS.AUTHENTICATE_API);
+      expect(errReq.request.body.authenticateWith).toBe(AuthenticateWith.JWT);
+      errReq.flush({ error: 'Denied' }, { status: 403, statusText: 'Forbidden' });
+      sub.unsubscribe();
+
+      expect(emitted).toEqual([
+        { type: RTLActions.IS_AUTHORIZED_RES, payload: { token: 'ok-token' } },
+        { type: RTLActions.IS_AUTHORIZED_RES, payload: 'ERROR' }
+      ]);
+    });
+
+    it('should close dialogs and dispatch logout on 401 for non-Login actions, but not for Login', () => {
+      const storeDispatchSpy = spyOn(mockStore, 'dispatch').and.callThrough();
+
+      effects.handleErrorWithAlert('FetchRTLConfig', UI_MESSAGES.GET_RTL_CONFIG, 'Failed', API_END_POINTS.CONF_API, { status: 401, error: 'Token expired' });
+      expect(storeDispatchSpy).toHaveBeenCalledWith(closeAllDialogs());
+      expect(storeDispatchSpy).toHaveBeenCalledWith(logout({ payload: 'Authentication Failed: "Token expired"' }));
+
+      storeDispatchSpy.calls.reset();
+      effects.handleErrorWithoutAlert('Login', UI_MESSAGES.NO_SPINNER, { status: 401, error: 'Bad password' });
+      expect(storeDispatchSpy).not.toHaveBeenCalledWith(closeAllDialogs());
+      expect(storeDispatchSpy.calls.allArgs().some(([action]: any) => action.type === RTLActions.LOGOUT)).toBeFalse();
+    });
+
+    it('should map status 0 Unknown Error to status 400 CORS alert in handleErrorWithAlert', () => {
+      const storeDispatchSpy = spyOn(mockStore, 'dispatch').and.callThrough();
+
+      effects.handleErrorWithAlert('FetchRTLConfig', UI_MESSAGES.GET_RTL_CONFIG, 'Config Error', API_END_POINTS.CONF_API, { status: 0, statusText: 'Unknown Error', error: {} });
+
+      const alertCall = storeDispatchSpy.calls.allArgs().map(([action]) => action as any).find((action) => action.type === RTLActions.OPEN_ALERT);
+      expect(alertCall).toBeDefined();
+      expect(alertCall.payload.data.message.code).toBe(400);
+      expect(alertCall.payload.data.message.message.trim()).toBe('Unknown Error / Cors Origin Not Allowed');
+    });
+
+    it('should strip currencyUnits and disabled currencyUnit before posting updateNodeSettings, then restore currencyUnits', () => {
+      const storeDispatchSpy = spyOn(mockStore, 'dispatch').and.callThrough();
+      const nodePayload = JSON.parse(JSON.stringify(mockActionsData.setSelectedNode));
+      nodePayload.settings.fiatConversion = false;
+      nodePayload.settings.currencyUnit = 'EUR';
+      nodePayload.settings.currencyUnits = ['Sats', 'BTC', 'EUR'];
+
+      const emitted: any[] = [];
+      actions = new ReplaySubject(1);
+      actions.next(updateNodeSettings({ payload: nodePayload }));
+      const sub = effects.updateNodeSettings.subscribe((action) => emitted.push(action));
+
+      const req = httpTestingController.expectOne(API_END_POINTS.CONF_API + '/node');
+      expect(req.request.body.settings.currencyUnits).toBeUndefined();
+      expect(req.request.body.settings.currencyUnit).toBeUndefined();
+      req.flush({ ...JSON.parse(JSON.stringify(mockActionsData.setSelectedNode)), settings: { ...mockActionsData.setSelectedNode.settings, currencyUnit: 'USD' } });
+      sub.unsubscribe();
+
+      const setNodeCall = storeDispatchSpy.calls.allArgs().map(([action]) => action as any).find((action) => action.type === setSelectedNodeSettings.type);
+      expect(setNodeCall.payload.settings.currencyUnits).toEqual([...CURRENCY_UNITS, 'USD']);
+      expect(emitted).toEqual([{ type: RTLActions.OPEN_SNACK_BAR, payload: 'Node settings updated successfully!' }]);
+    });
+
+    it('should initialize CLN and ECL nodes with their respective page settings and info actions', () => {
+      const storeDispatchSpy = spyOn(mockStore, 'dispatch').and.callThrough();
+      const wsSpy = spyOn(TestBed.inject(WebSocketClientService), 'connectWebSocket').and.stub();
+
+      effects.initializeNode({ index: 2, lnNode: 'CLN Node', lnImplementation: 'CLN' } as any, false);
+      expect(wsSpy).toHaveBeenCalledWith(jasmine.any(String), '2');
+      expect(storeDispatchSpy).toHaveBeenCalledWith(fetchPageSettingsCLN());
+      expect(storeDispatchSpy).toHaveBeenCalledWith(fetchInfoCLN({ payload: { loadPage: 'HOME' } }));
+
+      storeDispatchSpy.calls.reset();
+      effects.initializeNode({ index: 3, lnNode: 'ECL Node', lnImplementation: 'ECL' } as any, true);
+      expect(wsSpy).toHaveBeenCalledWith(jasmine.any(String), '3');
+      expect(storeDispatchSpy).toHaveBeenCalledWith(fetchPageSettingsECL());
+      expect(storeDispatchSpy).toHaveBeenCalledWith(fetchInfoECL({ payload: { loadPage: '' } }));
+    });
   });
 
   afterEach(() => {

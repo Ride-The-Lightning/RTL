@@ -1,5 +1,6 @@
-import { TestBed } from '@angular/core/testing';
+import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
+import { Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
@@ -16,10 +17,11 @@ import { SessionService } from '../../shared/services/session.service';
 import { LoggerService } from '../../shared/services/logger.service';
 import { DataService } from '../../shared/services/data.service';
 import { WebSocketClientService } from '../../shared/services/web-socket.service';
-import { UI_MESSAGES } from '../../shared/services/consts-enums-functions';
+import { LNDActions, LNDWSEventTypeEnum, RTLActions, UI_MESSAGES } from '../../shared/services/consts-enums-functions';
+import { closeAllDialogs, logout, setSelectedNode } from '../../store/rtl.actions';
 
 import { LNDEffects } from './lnd.effects';
-import { backupChannels, cancelInvoice, channelLookup, closeChannel, detachPeer, fetchGraphNode, getQueryRoutes, initWallet, invoiceLookup, paymentLookup, peerLookup, restoreChannels, saveNewPeer, sendPayment, updateInvoice, verifyChannel } from './lnd.actions';
+import { backupChannels, cancelInvoice, channelLookup, closeChannel, detachPeer, fetchGraphNode, fetchInfoLND, getQueryRoutes, initWallet, invoiceLookup, paymentLookup, peerLookup, restoreChannels, saveNewPeer, sendPayment, updateInvoice, verifyChannel } from './lnd.actions';
 import { allAPIsCallStatus } from './lnd.selector';
 import { initLNDState } from './lnd.state';
 
@@ -327,5 +329,147 @@ describe('LND Effects: cancelInvoice', () => {
   afterEach(() => {
     httpTestingController.verify();
     TestBed.resetTestingModule();
+  });
+});
+
+describe('LND Effects: infoFetch, WebSocket events, and 401 handling', () => {
+  let actions: ReplaySubject<any>;
+  let effects: LNDEffects;
+  let dispatchSpy: jasmine.Spy;
+  let routerNavigateSpy: jasmine.Spy;
+  let httpTestingController: HttpTestingController;
+  let wsService: WebSocketClientService;
+  let sessionService: SessionService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [BrowserAnimationsModule, SharedModule, RouterTestingModule, HttpClientTestingModule],
+      providers: [
+        LNDEffects, CommonService, HttpClient, WebSocketClientService,
+        { provide: SessionService, useClass: mockSessionService },
+        { provide: LoggerService, useClass: mockLoggerService },
+        { provide: DataService, useClass: mockDataService },
+        provideMockStore({ initialState: mockRTLStoreState, selectors: [{ selector: allAPIsCallStatus, value: initLNDState.apisCallStatus }] }),
+        provideMockActions(() => actions)
+      ]
+    });
+    effects = TestBed.inject(LNDEffects);
+    dispatchSpy = spyOn(TestBed.inject(Store), 'dispatch').and.callThrough();
+    routerNavigateSpy = spyOn(TestBed.inject(Router), 'navigate').and.stub();
+    httpTestingController = TestBed.inject(HttpTestingController);
+    wsService = TestBed.inject(WebSocketClientService);
+    sessionService = TestBed.inject(SessionService);
+    actions = new ReplaySubject(1);
+  });
+
+  afterEach(() => {
+    effects.ngOnDestroy();
+    httpTestingController.verify();
+    TestBed.resetTestingModule();
+  });
+
+  it('should emit SET_INFO_LND, set lndUnlocked, and navigate home for a Bitcoin LND node', () => {
+    const setItemSpy = spyOn(sessionService, 'setItem').and.callThrough();
+    const emitted: any[] = [];
+    actions.next(fetchInfoLND({ payload: { loadPage: 'HOME' } }));
+    const sub = effects.infoFetch.subscribe((action) => emitted.push(action));
+
+    httpTestingController.expectOne((req) => req.url.endsWith('/lnd/getinfo')).flush({
+      identity_pubkey: '02aaa',
+      alias: 'alice',
+      version: '0.18.3-beta commit=abc',
+      chains: [{ chain: 'bitcoin', network: 'regtest' }]
+    });
+    sub.unsubscribe();
+
+    expect(emitted.length).toBe(1);
+    expect(emitted[0].type).toBe(LNDActions.SET_INFO_LND);
+    expect(emitted[0].payload.lnImplementation).toBe('LND');
+    expect(setItemSpy).toHaveBeenCalledWith('lndUnlocked', 'true');
+    expect(routerNavigateSpy).toHaveBeenCalledWith(['/lnd/home']);
+  });
+
+  it('should reject non-Bitcoin chains with an alert and LOGOUT action', () => {
+    const emitted: any[] = [];
+    actions.next(fetchInfoLND({ payload: { loadPage: 'HOME' } }));
+    const sub = effects.infoFetch.subscribe((action) => emitted.push(action));
+
+    httpTestingController.expectOne((req) => req.url.endsWith('/lnd/getinfo')).flush({
+      identity_pubkey: '02aaa',
+      chains: [{ chain: 'litecoin', network: 'mainnet' }]
+    });
+    sub.unsubscribe();
+
+    expect(emitted).toEqual([{ type: RTLActions.LOGOUT }]);
+    expect(dispatchSpy.calls.allArgs().some(([action]) => action.type === RTLActions.OPEN_ALERT)).toBeTrue();
+  });
+
+  it('should redirect to /lnd/wallet when identity_pubkey is missing or wallet is locked', () => {
+    const removeItemSpy = spyOn(sessionService, 'removeItem').and.callThrough();
+    const emitted: any[] = [];
+    actions.next(fetchInfoLND({ payload: { loadPage: 'HOME' } }));
+    const sub = effects.infoFetch.subscribe((action) => emitted.push(action));
+
+    httpTestingController.expectOne((req) => req.url.endsWith('/lnd/getinfo')).flush({});
+    expect(emitted).toEqual([{ type: LNDActions.SET_INFO_LND, payload: {} }]);
+    expect(removeItemSpy).toHaveBeenCalledWith('lndUnlocked');
+    expect(routerNavigateSpy).toHaveBeenCalledWith(['/lnd/wallet']);
+
+    routerNavigateSpy.calls.reset();
+    actions.next(fetchInfoLND({ payload: { loadPage: 'HOME' } }));
+    httpTestingController.expectOne((req) => req.url.endsWith('/lnd/getinfo')).flush(
+      { message: 'GetInfo Error', error: 'wallet locked, unlock it to enable full RPC access' },
+      { status: 500, statusText: 'Internal Server Error' }
+    );
+    sub.unsubscribe();
+
+    expect(routerNavigateSpy).toHaveBeenCalledWith(['/lnd/wallet']);
+  });
+
+  it('should retry fetchInfoLND after 2000ms when LND reports starting up', fakeAsync(() => {
+    actions.next(fetchInfoLND({ payload: { loadPage: 'HOME' } }));
+    const sub = effects.infoFetch.subscribe();
+    httpTestingController.expectOne((req) => req.url.endsWith('/lnd/getinfo')).flush(
+      { message: 'GetInfo Error', error: 'the RPC server is in the process of starting up' },
+      { status: 500, statusText: 'Internal Server Error' }
+    );
+    tick(1999);
+    expect(dispatchSpy.calls.allArgs().some(([action]) => action.type === LNDActions.FETCH_INFO_LND)).toBeFalse();
+    tick(1);
+    expect(dispatchSpy).toHaveBeenCalledWith(fetchInfoLND({ payload: { loadPage: 'HOME' } }));
+    sub.unsubscribe();
+  }));
+
+  it('should navigate to /error on 503 and cancel an in-flight infoFetch on node switch', () => {
+    actions.next(fetchInfoLND({ payload: { loadPage: 'HOME' } }));
+    const sub = effects.infoFetch.subscribe();
+    httpTestingController.expectOne((req) => req.url.endsWith('/lnd/getinfo')).flush(
+      { message: 'Service Unavailable' },
+      { status: 503, statusText: 'Service Unavailable' }
+    );
+    expect(routerNavigateSpy).toHaveBeenCalledWith(['/error'], { state: { errorCode: 503, errorMessage: 'Unable to Connect to LND Server.' } });
+
+    actions.next(fetchInfoLND({ payload: { loadPage: 'HOME' } }));
+    const inFlight = httpTestingController.expectOne((req) => req.url.endsWith('/lnd/getinfo'));
+    actions.next(setSelectedNode({ payload: { uiMessage: UI_MESSAGES.NO_SPINNER, prevLnNodeIndex: 1, currentLnNode: { index: 2 } as any, isInitialSetup: false } }));
+    expect(inFlight.cancelled).toBeTrue();
+    sub.unsubscribe();
+  });
+
+  it('should dispatch updateInvoice when an LND WebSocket invoice event arrives', () => {
+    const invoice = { payment_request: 'lnbcrt10u1ws', state: 'SETTLED' };
+    wsService.lndWSMessages.next({ type: LNDWSEventTypeEnum.INVOICE, result: invoice });
+    expect(dispatchSpy).toHaveBeenCalledWith(updateInvoice({ payload: invoice }));
+  });
+
+  it('should close all dialogs and logout on 401 in handleErrorWithAlert and handleErrorWithoutAlert', () => {
+    effects.handleErrorWithAlert('FetchPeers', UI_MESSAGES.NO_SPINNER, 'Peers Failed', '/api/lnd/peers', { status: 401, error: 'Expired' });
+    expect(dispatchSpy).toHaveBeenCalledWith(closeAllDialogs());
+    expect(dispatchSpy).toHaveBeenCalledWith(logout({ payload: 'Authentication Failed: "Expired"' }));
+
+    dispatchSpy.calls.reset();
+    effects.handleErrorWithoutAlert('FetchPeers', UI_MESSAGES.NO_SPINNER, 'Failed', { status: 401, error: 'Invalid' });
+    expect(dispatchSpy).toHaveBeenCalledWith(closeAllDialogs());
+    expect(dispatchSpy).toHaveBeenCalledWith(logout({ payload: 'Authentication Failed: "Invalid"' }));
   });
 });

@@ -56,6 +56,10 @@ this release should add its entry under the appropriate section below.
   invoices, offers, peers, network, getInfo, utility), Eclair on-chain, LND on-chain/fees/switch/message,
   page settings, database service, and configuration loader
   ([#1872](https://github.com/Ride-The-Lightning/RTL/pull/1872)).
+- Added frontend unit tests covering the Root, LND, CLN, and Eclair NgRx reducers and selectors,
+  route auth guards, login/2FA flow, currency/on-chain send conversion, and critical node
+  initialization, WebSocket, channel balance, and 401 session-expiry effects
+  ([#1874](https://github.com/Ride-The-Lightning/RTL/pull/1874)).
 
 ## Developer Tooling
 

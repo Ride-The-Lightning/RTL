@@ -1,5 +1,6 @@
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
+import { Router } from '@angular/router';
 import { HttpClient, HttpRequest } from '@angular/common/http';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
@@ -15,10 +16,15 @@ import { SessionService } from '../../shared/services/session.service';
 import { LoggerService } from '../../shared/services/logger.service';
 import { DataService } from '../../shared/services/data.service';
 import { WebSocketClientService } from '../../shared/services/web-socket.service';
+import { ECLActions, ECLWSEventTypeEnum, RTLActions, UI_MESSAGES } from '../../shared/services/consts-enums-functions';
 
 import { ECLEffects, ECL_PAYMENT_STATUS_CHECK_DURATION_MS, ECL_PAYMENT_STATUS_CHECK_INTERVAL_MS } from './ecl.effects';
-import { closeChannel, disconnectPeer, getQueryRoutes, invoiceLookup, peerLookup, saveNewPeer, sendPayment, updateChannel } from './ecl.actions';
-import { openSnackBar } from '../../store/rtl.actions';
+import {
+  closeChannel, disconnectPeer, fetchChannels, fetchInfoECL, getQueryRoutes, invoiceLookup,
+  peerLookup, saveNewPeer, sendPayment, setActiveChannels, setChannelsStatus, setInactiveChannels,
+  setLightningBalance, setPendingChannels, updateChannel, updateChannelState, updateInvoice, updateRelayedPayment
+} from './ecl.actions';
+import { closeAllDialogs, logout, openSnackBar, setSelectedNode } from '../../store/rtl.actions';
 import { allAPIsCallStatus } from './ecl.selector';
 import { initECLState } from './ecl.state';
 
@@ -324,4 +330,145 @@ describe('ECL Effects: sendPayment outcome', () => {
     check.flush([[{ id: paymentId, parentId: paymentId, status: { type: 'sent' } }]]);
     expect(snackBarMessages()).toEqual(['Payment Submitted!', 'Payment Sent: with payment hash ' + paymentHash]);
   }));
+});
+
+describe('ECL Effects: infoFetch, channel categorization, WebSocket events, and 401 handling', () => {
+  let actions: ReplaySubject<any>;
+  let effects: ECLEffects;
+  let httpTestingController: HttpTestingController;
+  let wsService: WebSocketClientService;
+  let sessionService: SessionService;
+  let dispatchSpy: jasmine.Spy;
+  let routerNavigateSpy: jasmine.Spy;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [BrowserAnimationsModule, SharedModule, RouterTestingModule, HttpClientTestingModule],
+      providers: [
+        ECLEffects, CommonService, HttpClient, WebSocketClientService,
+        { provide: SessionService, useClass: mockSessionService },
+        { provide: LoggerService, useClass: mockLoggerService },
+        { provide: DataService, useClass: mockDataService },
+        provideMockStore({ initialState: mockRTLStoreState, selectors: [{ selector: allAPIsCallStatus, value: initECLState.apisCallStatus }] }),
+        provideMockActions(() => actions)
+      ]
+    });
+    effects = TestBed.inject(ECLEffects);
+    httpTestingController = TestBed.inject(HttpTestingController);
+    wsService = TestBed.inject(WebSocketClientService);
+    sessionService = TestBed.inject(SessionService);
+    dispatchSpy = spyOn(TestBed.inject(MockStore), 'dispatch').and.callThrough();
+    routerNavigateSpy = spyOn(TestBed.inject(Router), 'navigate').and.stub();
+    actions = new ReplaySubject(1);
+  });
+
+  afterEach(() => {
+    effects.ngOnDestroy();
+    httpTestingController.verify();
+    TestBed.resetTestingModule();
+  });
+
+  it('should emit SET_INFO_ECL, set eclUnlocked, navigate home, handle 503, and cancel on node switch', () => {
+    const setItemSpy = spyOn(sessionService, 'setItem').and.callThrough();
+    const emitted: any[] = [];
+    actions.next(fetchInfoECL({ payload: { loadPage: 'HOME' } }));
+    const sub = effects.infoFetchECL.subscribe((action) => emitted.push(action));
+
+    httpTestingController.expectOne((req) => req.url.endsWith('/ecl/getinfo')).flush({
+      nodeId: '02ecl',
+      alias: 'ecl-alice',
+      network: 'regtest',
+      version: '0.10.0'
+    });
+    expect(emitted.length).toBe(1);
+    expect(emitted[0].type).toBe(ECLActions.SET_INFO_ECL);
+    expect(setItemSpy).toHaveBeenCalledWith('eclUnlocked', 'true');
+    expect(routerNavigateSpy).toHaveBeenCalledWith(['/ecl/home']);
+
+    actions.next(fetchInfoECL({ payload: { loadPage: 'HOME' } }));
+    httpTestingController.expectOne((req) => req.url.endsWith('/ecl/getinfo')).flush(
+      { message: 'Service Unavailable' },
+      { status: 503, statusText: 'Service Unavailable' }
+    );
+    expect(routerNavigateSpy).toHaveBeenCalledWith(['/error'], { state: { errorCode: 503, errorMessage: 'Unable to Connect to Eclair Server.' } });
+
+    actions.next(fetchInfoECL({ payload: { loadPage: 'HOME' } }));
+    const inFlight = httpTestingController.expectOne((req) => req.url.endsWith('/ecl/getinfo'));
+    actions.next(setSelectedNode({ payload: { uiMessage: UI_MESSAGES.NO_SPINNER, prevLnNodeIndex: 1, currentLnNode: { index: 2 } as any, isInitialSetup: false } }));
+    expect(inFlight.cancelled).toBeTrue();
+    sub.unsubscribe();
+  });
+
+  it('should categorize channels into active/pending/inactive, sort active by balancedness, and compute balances', () => {
+    actions.next(fetchChannels());
+    const sub = effects.channelsFetch.subscribe();
+
+    httpTestingController.expectOne((req) => req.url.endsWith('/ecl/channels')).flush([
+      { channelId: 'c-unbal', state: 'NORMAL', toLocal: 90000, toRemote: 10000 },
+      { channelId: 'c-bal', state: 'NORMAL', toLocal: 50000, toRemote: 50000 },
+      { channelId: 'c-wait', state: 'WAIT_FOR_FUNDING_CONFIRMED', toLocal: 25000, toRemote: 0 },
+      { channelId: 'c-off', state: 'OFFLINE', toLocal: 15000, toRemote: 5000 }
+    ]);
+    sub.unsubscribe();
+
+    const dispatched = dispatchSpy.calls.allArgs().map(([action]) => action);
+    const activeAction = dispatched.find((a) => a.type === setActiveChannels.type);
+    const pendingAction = dispatched.find((a) => a.type === setPendingChannels.type);
+    const inactiveAction = dispatched.find((a) => a.type === setInactiveChannels.type);
+    const balanceAction = dispatched.find((a) => a.type === setLightningBalance.type);
+    const statusAction = dispatched.find((a) => a.type === setChannelsStatus.type);
+
+    expect(activeAction.payload.map((c: any) => c.channelId)).toEqual(['c-bal', 'c-unbal']);
+    expect(activeAction.payload[0].balancedness).toBe(1);
+    expect(activeAction.payload[1].balancedness).toBe(0.2);
+    expect(pendingAction.payload.map((c: any) => c.state)).toEqual(['WAIT FOR FUNDING CONFIRMED']);
+    expect(inactiveAction.payload.map((c: any) => c.channelId)).toEqual(['c-off']);
+    expect(balanceAction.payload).toEqual({ localBalance: 140000, remoteBalance: 60000 });
+    expect(statusAction.payload).toEqual({
+      active: { channels: 2, capacity: 140000 },
+      pending: { channels: 1, capacity: 25000 },
+      inactive: { channels: 1, capacity: 15000 }
+    });
+  });
+
+  it('should dispatch updateInvoice, updateRelayedPayment, and updateChannelState from WebSocket events', () => {
+    const receivedEvent = { type: ECLWSEventTypeEnum.PAYMENT_RECEIVED, paymentHash: 'h1', parts: [{ amount: 2000000, timestamp: 1700000000000 }] };
+    wsService.eclWSMessages.next(receivedEvent);
+    expect(dispatchSpy).toHaveBeenCalledWith(updateInvoice({ payload: receivedEvent }));
+
+    wsService.eclWSMessages.next({
+      source: 'ECL',
+      type: ECLWSEventTypeEnum.PAYMENT_RELAYED,
+      fromChannelId: 'c1',
+      toChannelId: 'c2',
+      amountIn: 5000000,
+      amountOut: 4990000,
+      timestamp: { unix: 1700000000 }
+    });
+    expect(dispatchSpy).toHaveBeenCalledWith(updateRelayedPayment({
+      payload: {
+        type: ECLWSEventTypeEnum.PAYMENT_RELAYED,
+        fromChannelId: 'c1',
+        toChannelId: 'c2',
+        amountIn: 5000,
+        amountOut: 4990,
+        timestamp: 1700000000000
+      } as any
+    }));
+
+    const stateEvent = { type: ECLWSEventTypeEnum.CHANNEL_STATE_CHANGED, channelId: 'c1', remoteNodeId: '02aaa', currentState: 'WAIT_FOR_CHANNEL_READY' };
+    wsService.eclWSMessages.next(stateEvent);
+    expect(dispatchSpy).toHaveBeenCalledWith(updateChannelState({ payload: stateEvent }));
+  });
+
+  it('should close all dialogs and logout on 401 in handleErrorWithAlert and handleErrorWithoutAlert', () => {
+    effects.handleErrorWithAlert('FetchPeers', UI_MESSAGES.NO_SPINNER, 'Peers Failed', '/api/ecl/peers', { status: 401, error: 'Expired' });
+    expect(dispatchSpy).toHaveBeenCalledWith(closeAllDialogs());
+    expect(dispatchSpy).toHaveBeenCalledWith(logout({ payload: 'Authentication Failed: "Expired"' }));
+
+    dispatchSpy.calls.reset();
+    effects.handleErrorWithoutAlert('FetchPeers', UI_MESSAGES.NO_SPINNER, 'Failed', { status: 401, error: 'Invalid' });
+    expect(dispatchSpy).toHaveBeenCalledWith(closeAllDialogs());
+    expect(dispatchSpy).toHaveBeenCalledWith(logout({ payload: 'Authentication Failed: "Invalid"' }));
+  });
 });
