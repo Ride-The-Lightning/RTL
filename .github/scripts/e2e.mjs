@@ -45,10 +45,10 @@ const build = () => {
   }
 };
 
-// Kept only after a run in which nothing failed: a flow that stopped half way can leave a channel that blocks the next open.
+// Kept only after a run that finished with nothing failed: a flow that stopped half way can leave a channel that blocks the next open.
 const startFixture = async () => {
   const previous = readResult();
-  const clean = previous?.fixture.state === 'up' && cells(previous).every((cell) => ['passed', 'not-run'].includes(cell.status));
+  const clean = previous?.fixture.state === 'up' && !previous.unfinished && cells(previous).every((cell) => ['passed', 'not-run'].includes(cell.status));
   const exists = compose(['ps', '--all', '--quiet']).trim() !== '';
   if (exists && (flag('--fresh') || !clean)) {
     say('Discarding the ' + env.COMPOSE_PROJECT_NAME + ' fixture' + (flag('--fresh') ? '' : ': the last run did not leave it clean'));
@@ -123,7 +123,7 @@ try {
   process.exit(2);
 }
 
-writeResult(emptyResult());
+writeResult({ ...emptyResult(), unfinished: true });
 if (stopped.length) {
   say('Stopping ' + stopped.join(', ') + ', to see how the failure is reported');
   compose(['stop', ...stopped], { stdio: 'inherit' });
