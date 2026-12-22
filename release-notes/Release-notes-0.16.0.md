@@ -48,6 +48,12 @@ this release should add its entry under the appropriate section below.
 
 ## Bug Fixes
 
+- Core Lightning: the Open Channel dialog no longer fails with "'feerate' should be an integer
+  with optional perkw/perkb, not ''" when no fee rate is chosen under Advanced Options. The
+  dialog sent an empty fee rate, which the node rejects (seen on v26.06.8); it is now left out,
+  so the node uses its default
+  ([#1877](https://github.com/Ride-The-Lightning/RTL/pull/1877)).
+
 ## Enhancements
 
 ## Code Health
