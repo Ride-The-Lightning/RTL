@@ -112,6 +112,23 @@ Key facts when working with the fixture:
   creates a dedicated `eclair` bitcoind wallet before it starts, else it grabs the mining
   wallet. Its channels confirm at 8 blocks (`channel.min-depth-blocks`), not 6. Helper: `bin/e-cli <eclair-cli args>`.
 
+## The end-to-end suite
+
+`npm run e2e` (repo root) drives RTL's screens in a browser against real nodes and prints six
+tables, each a step by column matrix or list: channel and payment between each pair of
+implementations, channel management, a routed payment, one node's screens, offers, and RTL
+itself (login, node change, settings, page layout, password, 2FA, default node, session end,
+lockout, default password). It builds this checkout and runs it in its own compose project,
+`rtle2e` (RTL on <http://localhost:3100/rtl/>), so it never touches the seeded `rtldev` network
+and both can be up together. Only that project has `cln2` and `eclair2`, a second node of each
+for the same-implementation pairs. Reach it with
+`docker compose --env-file .env --env-file e2e.env <command>` from `docker/`. A failure between
+different implementations is a warning (exit 0); between nodes of one implementation, on one
+node or in RTL itself it is an error (exit 1); a fixture that does not start is exit 2. A full
+run takes about 15 minutes; `npm run e2e -- --no-build <part of a spec file's name>` runs
+one table. `docker/README.md` § "End-to-end suite" has the options (`--headed`, `--ui`, `-g`,
+`--fresh`, `--stop <service>`), how the suite is built and how to add a check.
+
 ## Testing an unreleased branch against the fixture
 
 The `rtl` service defaults to a published image but is overridable — build your branch and
