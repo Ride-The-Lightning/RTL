@@ -35,8 +35,8 @@ networks:
   default:
     ipam:
       config:
-        - subnet: 172.30.0.0/24
-          ip_range: 172.30.0.128/25
+        - subnet: ${FIXTURE_NET:-172.30.0}.0/24
+          ip_range: ${FIXTURE_NET:-172.30.0}.128/25
 
 # No image here: the nodes deliberately run different LND versions, so each pins its own.
 # lightninglabs/lnd rather than Polar because Polar publishes nothing newer than 0.20.0-beta.
@@ -88,7 +88,7 @@ services:
     container_name: ${COMPOSE_PROJECT_NAME}_alice
     networks:
       default:
-        ipv4_address: 172.30.0.11
+        ipv4_address: ${FIXTURE_NET:-172.30.0}.11
     command:
       - --noseedbackup
       - --trickledelay=5000
@@ -121,7 +121,7 @@ services:
     container_name: ${COMPOSE_PROJECT_NAME}_bob
     networks:
       default:
-        ipv4_address: 172.30.0.12
+        ipv4_address: ${FIXTURE_NET:-172.30.0}.12
     command:
       - --noseedbackup
       - --trickledelay=5000
@@ -154,7 +154,7 @@ services:
     container_name: ${COMPOSE_PROJECT_NAME}_carol
     networks:
       default:
-        ipv4_address: 172.30.0.13
+        ipv4_address: ${FIXTURE_NET:-172.30.0}.13
     command:
       - --noseedbackup
       - --trickledelay=5000
@@ -194,7 +194,7 @@ services:
     container_name: ${COMPOSE_PROJECT_NAME}_dave
     networks:
       default:
-        ipv4_address: 172.30.0.17
+        ipv4_address: ${FIXTURE_NET:-172.30.0}.17
     command:
       - --noseedbackup
       - --trickledelay=5000
@@ -237,7 +237,7 @@ services:
     container_name: ${COMPOSE_PROJECT_NAME}_cln
     networks:
       default:
-        ipv4_address: 172.30.0.14
+        ipv4_address: ${FIXTURE_NET:-172.30.0}.14
     restart: unless-stopped
     depends_on:
       - bitcoind
@@ -310,7 +310,7 @@ services:
     container_name: ${COMPOSE_PROJECT_NAME}_eclair
     networks:
       default:
-        ipv4_address: 172.30.0.15
+        ipv4_address: ${FIXTURE_NET:-172.30.0}.15
     restart: unless-stopped
     depends_on:
       bitcoind:
@@ -516,7 +516,7 @@ services:
     image: lightninglabs/loopserver:v0.1.1
     networks:
       default:
-        ipv4_address: 172.30.0.16
+        ipv4_address: ${FIXTURE_NET:-172.30.0}.16
     restart: unless-stopped
     depends_on:
       - bob
