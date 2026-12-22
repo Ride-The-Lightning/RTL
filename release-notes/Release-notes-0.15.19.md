@@ -126,6 +126,15 @@ this release should add its entry under the appropriate section below.
   line, or 26.15.1 or later; Node.js 23 and 25, which Node.js no longer maintains, are outside
   the range.
 
+- **Node.js 22.24.0 / 24.24.0: the Docker image moves to the December 2026 Node.js security
+  releases** ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD),
+  [Node.js advisory](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)).
+  `Dockerfile` builds on `node:24-alpine` (and `node:22-alpine` for 32-bit ARM), so the v0.15.19
+  images are built on Node 24.24.0 and 22.24.0. None of the fixes reaches RTL as deployed: they are
+  in Node's HTTP/2 and TLS servers, its permission model, and TLS and crypto options RTL does not
+  use. The supported range in `engines.node` is unchanged; if you run RTL from source, updating
+  Node.js to the current release of your line is recommended all the same. No RTL code changes.
+
 - **Runtime packages updated: `ws` 8.23.4, `engine.io-client` 6.6.9, `semver` 7.8.6**
   ([#1868](https://github.com/Ride-The-Lightning/RTL/pull/1868)). `ws` carries RTL's WebSocket
   connections to the browser and to Eclair, and `engine.io-client` the one to Core Lightning; both
