@@ -1,0 +1,89 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+export const dockerDir = join(root, 'docker');
+export const envFiles = [join(dockerDir, '.env'), join(dockerDir, 'e2e.env')];
+export const outDir = process.env.RTL_E2E_OUT || join(tmpdir(), 'rtl-e2e');
+export const resultFile = join(outDir, 'results.json');
+
+const readEnv = (file) => Object.fromEntries(readFileSync(file, 'utf8').split('\n').
+  map((line) => (/^([A-Z_]+)=(.*)$/).exec(line.trim())).filter(Boolean).map((match) => [match[1], match[2]]));
+export const env = Object.assign({}, ...envFiles.map(readEnv));
+export const rtlUrl = 'http://localhost:' + env.RTL_PORT + '/rtl/';
+export const rtlPassword = env.RTL_PASSWORD;
+
+export const nodes = {
+  alice: { name: 'alice', implementation: 'LND', label: 'alice (LND)' },
+  bob: { name: 'bob', implementation: 'LND', label: 'bob (LND)' },
+  cln: { name: 'cln', implementation: 'CLN', label: 'cln (CLN)' },
+  eclair: { name: 'eclair', implementation: 'ECL', label: 'eclair (ECL)' }
+};
+
+export const compose = (args, options = {}) => execFileSync('docker', ['compose', ...envFiles.flatMap((file) => ['--env-file', file]), ...args],
+  { cwd: dockerDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, COMPOSE_PROGRESS: 'quiet' }, ...options });
+
+const inContainer = (service, args) => execFileSync('docker', ['exec', env.COMPOSE_PROJECT_NAME + '_' + service, ...args],
+  { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60000 }).trim();
+
+export const bitcoin = (...args) => inContainer('bitcoind', ['bitcoin-cli', '-regtest', '-rpcuser=' + env.BITCOIN_RPC_USER,
+  '-rpcpassword=' + env.BITCOIN_RPC_PASSWORD, '-rpcport=' + env.BITCOIN_RPC_PORT, ...args.map(String)]);
+const lnd = (node, ...args) => JSON.parse(inContainer(node, ['lncli', '--network=regtest', '--lnddir=/root/.lnd', ...args]));
+const cln = (...args) => JSON.parse(inContainer('cln', ['lightning-cli', '--network=regtest', ...args]));
+const eclair = (...args) => inContainer('eclair', ['eclair-cli', '-p', env.ECLAIR_API_PASSWORD || 'rtldev', ...args]);
+
+const cli = {
+  LND: {
+    info: (node) => { const info = lnd(node, 'getinfo'); return { pubkey: info.identity_pubkey, height: info.block_height, synced: info.synced_to_chain }; },
+    address: (node) => lnd(node, 'newaddress', 'p2wkh').address,
+    confirmedSats: (node) => +lnd(node, 'walletbalance').confirmed_balance
+  },
+  CLN: {
+    info: () => { const info = cln('getinfo'); return { pubkey: info.id, height: info.blockheight, synced: !info.warning_bitcoind_sync && !info.warning_lightningd_sync }; },
+    address: () => cln('newaddr').bech32,
+    confirmedSats: () => cln('listfunds').outputs.filter((output) => output.status === 'confirmed').reduce((sum, output) => sum + Math.floor(output.amount_msat / 1000), 0)
+  },
+  ECL: {
+    info: () => { const info = JSON.parse(eclair('getinfo')); return { pubkey: info.nodeId, height: info.blockHeight, synced: true }; },
+    address: () => eclair('getnewaddress').replace(/"/g, ''),
+    confirmedSats: () => JSON.parse(eclair('onchainbalance')).confirmed
+  }
+};
+const call = (method) => (name) => cli[nodes[name].implementation][method](name);
+export const nodeInfo = call('info');
+export const newAddress = call('address');
+export const confirmedSats = call('confirmedSats');
+export const uri = (name) => nodeInfo(name).pubkey + '@' + name + ':9735';
+
+const miningWallet = '-rpcwallet=rtldev';
+export const mine = (blocks = 1) => {
+  bitcoin(miningWallet, 'generatetoaddress', blocks, bitcoin(miningWallet, 'getnewaddress'));
+  return +bitcoin('getblockcount');
+};
+export const mempoolSize = () => JSON.parse(bitcoin('getrawmempool')).length;
+export const sendCoins = (address, btc) => bitcoin(miningWallet, 'sendtoaddress', address, btc);
+export const ensureMiningWallet = () => {
+  if (!JSON.parse(bitcoin('listwallets')).includes('rtldev')) {
+    try { bitcoin('createwallet', 'rtldev'); } catch { bitcoin('loadwallet', 'rtldev'); }
+  }
+};
+
+export const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+export const until = async (what, check, { timeout = 60000, interval = 1000 } = {}) => {
+  const deadline = Date.now() + timeout;
+  let last = '';
+  for (;;) {
+    try {
+      const value = await check();
+      if (value) { return value; }
+      last = '';
+    } catch (err) {
+      last = String(err.stderr || err.message || err).trim().split('\n').pop();
+    }
+    if (Date.now() + interval > deadline) { throw new Error('Timed out after ' + Math.round(timeout / 1000) + 's waiting for ' + what + (last ? ': ' + last : '')); }
+    await sleep(interval);
+  }
+};
