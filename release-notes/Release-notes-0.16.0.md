@@ -60,6 +60,11 @@ this release should add its entry under the appropriate section below.
   route auth guards, login/2FA flow, currency/on-chain send conversion, and critical node
   initialization, WebSocket, channel balance, and 401 session-expiry effects
   ([#1874](https://github.com/Ride-The-Lightning/RTL/pull/1874)).
+- Added frontend unit tests for the everyday node actions on LND, Core Lightning and Eclair: creating
+  an invoice, connecting a peer, opening and closing a channel, disconnecting a peer, generating an
+  on-chain address and sending a payment on Eclair, from the form to the request sent to the node
+  and what is shown when it succeeds or fails
+  ([#1875](https://github.com/Ride-The-Lightning/RTL/pull/1875)).
 
 ## Developer Tooling
 
