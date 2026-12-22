@@ -74,6 +74,14 @@ this release should add its entry under the appropriate section below.
   and what is shown when it succeeds or fails
   ([#1875](https://github.com/Ride-The-Lightning/RTL/pull/1875)).
 
+## Dependencies
+
+- Added `@playwright/test` 1.66.1 as a development dependency, for the end-to-end suite. It brings
+  three packages (`@playwright/test`, `playwright` and `playwright-core`, all Apache-2.0), runs
+  nothing at install and downloads no browser: the suite drives the Chrome that is already
+  installed. `npm ci --omit=dev` does not install it, and it is in neither the release package nor
+  the Docker image ([#1878](https://github.com/Ride-The-Lightning/RTL/pull/1878)).
+
 ## Developer Tooling
 
 - Pull requests no longer carry `frontend/` and `backend/`; `npm run check` and CI fail one
@@ -86,3 +94,13 @@ this release should add its entry under the appropriate section below.
 - The "Lint & Test" workflow's `actions/checkout`, `actions/setup-node` and `actions/cache` move to
   versions that run on Node 24 (v7, v7 and v6), which ends the Node 20 deprecation warning on
   every job ([#1876](https://github.com/Ride-The-Lightning/RTL/pull/1876)).
+- `npm run e2e` tests RTL in a browser against real nodes on the regtest fixture, through RTL's
+  own screens: a channel and a payment between two nodes of each implementation and between LND,
+  Core Lightning and Eclair in both directions, channel management (a chosen fee rate, the fee
+  policy, a backup, a forced close), a payment routed through a middle node, on-chain sends,
+  offers, and RTL itself (login, node change, settings, page layout, password change, two-factor
+  login, default node, session end, lockout). `npm run coverage` shows which step passed for
+  which implementations; a failure between different implementations is reported as a warning
+  and does not fail the run. In CI it has a workflow of its own, which runs when a pull request
+  is merged into `master` or when started by hand
+  ([#1878](https://github.com/Ride-The-Lightning/RTL/pull/1878)).

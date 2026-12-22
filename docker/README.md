@@ -370,6 +370,169 @@ self-signed certificate, which RTL accepts.
 Static address Loop In, which RTL has no screens for, and the L402 payment a client makes
 to a production Loop server through Aperture.
 
+## End-to-end suite
+
+`npm run e2e`, from the repository root, drives RTL's own screens in a browser against real
+nodes and reports which step works on which implementation. It is separate from
+`npm run test`, which needs no Docker, and takes about 15 minutes.
+
+```bash
+npm run e2e                      # build this checkout, start the fixture, run headless, print the result
+npm run e2e -- --headed          # the same, with the browser on screen
+npm run e2e -- --ui              # Playwright's UI mode: pick a check, step through it, see each action
+npm run e2e -- --debug           # the Playwright inspector, paused at the first action
+npm run e2e -- 5-channel         # only the spec files whose name has this in it
+npm run e2e -- -g "CLN ->"       # only the checks whose title matches ("Node change", "One node")
+npm run e2e -- --no-build        # reuse the frontend/ and backend/ already built
+npm run e2e -- --fresh           # discard the suite's fixture first
+npm run e2e -- --stop cln        # stop a node once the fixture is up, to see how a failure is reported
+```
+
+Anything else after `--` goes to Playwright. It needs Docker and Google Chrome: the suite drives
+the installed Chrome, as Karma does, and downloads no browser.
+
+**What runs.** Six tables. A column is a pair of nodes, a route, one node or one check of RTL;
+a row is a step. The pairs of one implementation are `alice` to `bob`, `cln` to `cln2` and
+`eclair` to `eclair2`; the mixed pairs use `alice`, `cln` and `eclair`.
+
+| Table | Columns | Steps |
+|---|---|---|
+| Channel and payment | LND→LND, CLN→CLN, Eclair→Eclair, LND↔CLN, LND↔Eclair, CLN↔Eclair | pick the node, connect the peer, open a channel, see it active, create an invoice on the receiver, pay it, see it paid, see it received, close the channel; from LND, see it in the Closed tab |
+| Channel management | LND→LND, CLN→CLN, Eclair→Eclair | open a private channel at a chosen fee rate, see it pending, see it active and private, change its fee policy and see the new one; on LND, back up the channels and verify the backup; force close (LND and Eclair) or close (Core Lightning, which RTL cannot force close); see it closing |
+| Routed payment | `alice`→`bob`→`carol`, `cln2`→`cln`→`alice`, `eclair2`→`eclair`→`alice` | open the two channels, find the route with Query Routes, find the receiver with Graph Lookup, pay an invoice through the middle node, see the forward and its peers on the middle node, see it in the routing report and the payment in the payer's report, sign a message and verify it (LND, Core Lightning), see the channels counted on the Network page (LND), close the two channels |
+| One node | LND, CLN, Eclair | the dashboard shows the node's info, a new on-chain address, a created invoice, the invoice looked up by its hash (LND); the on-chain balance is the node's own figure, funds sent to an address of the node, the funds listed once mined; an invoice of a node no payment can reach shows why it failed; the fee rates page (Core Lightning) |
+| Offers | Core Lightning (`cln`→`cln2`), LND 0.22 (`dave`) | Core Lightning: switch offers on, open a channel, create an offer, pay it, see the payment, see the offer used and its invoice paid, close the channel. LND: create an offer, see it listed and open it, disable it and enable it again |
+| RTL | ten checks | below |
+
+| RTL check | Steps |
+|---|---|
+| Authentication | a wrong password is refused, the password logs in, logout returns to the login screen, a page opened while logged out shows the login screen |
+| Node change | switch to each of the eight nodes from the node dropdown, and see its dashboard and its public key |
+| Settings | change a node setting (on `carol`), see it kept after a reload, change it back |
+| Page layout | add a column to the peers table (on `carol`), see the table show it, reset to default |
+| Password change | change the password, see the old one refused and the new one log in, change it back |
+| Two-factor login | switch 2FA on with a code for the secret RTL shows, see a wrong code refused, log in with the password and a code, switch 2FA off |
+| Default node | make `bob` the default, see RTL open on it once restarted, change it back |
+| Session end | an hour without activity logs out; a restart of RTL ends the session |
+| Lockout | five wrong passwords lock the login, the right password is refused while locked, it logs in once RTL is restarted |
+| Default password | a login with the default password opens the password change and nothing else, changing it opens RTL, the new password logs in |
+
+Everything happens through the screens. Only what RTL has no screen for happens outside them,
+all of it in `test/e2e/fixture.mjs`:
+
+- mining blocks and funding the wallets, through the nodes' CLIs;
+- working out a 2FA code, as an authenticator app would;
+- reading the fee rate of the funding transaction from bitcoind's mempool, to see that the
+  chosen rate reached the node;
+- stopping `bob` and starting it again: LND offers a forced close only for a channel whose
+  peer is away;
+- restarting RTL: it reads the default node when it starts, and keeps sessions and the login
+  lock in memory;
+- putting the default password into RTL's config, which is what a new install has;
+- moving the browser's clock an hour ahead, instead of waiting for the session to time out.
+
+The login checks run last and put back what they change. After starting a container the suite
+waits until its network interface has its address: at that moment Chrome drops every request
+in flight (`ERR_NETWORK_CHANGED`), and a screen that was loading then stays half loaded.
+
+**Failures.** A step that fails between nodes of one implementation, in a one-node check or in
+a check of RTL itself, is an error: the command exits 1. A step that fails between different
+implementations is a warning: it is reported with the message RTL showed, and the command still
+exits 0, so it never fails CI. The steps after a failed one are "skipped". Where the steps do
+not build on each other (what the screens show after a routed payment, the tools of one node)
+each runs whatever the one before it did. A `-` is a step the column does not have, because RTL
+has no such screen for that implementation or the column does it another way. A fixture that
+does not come up is neither an error nor a warning: no test ran, and the command exits 2.
+
+**How it is built.** Each layer knows one thing, and a new check touches the first three.
+
+| File | What it holds |
+|---|---|
+| `test/e2e/plan.mjs` | What is tested: every table, its columns and its steps, and whether a column's failure is an error or a warning. The specs, `results.json` and the printed tables all come from it |
+| `test/e2e/*.spec.mjs` | One file per table, numbered in the order they run. A file declares one Playwright test per column and runs the column's steps in order |
+| `test/e2e/screens.mjs` | How a step is done on RTL's screens, written once for the three implementations. The words that differ between them (a label, a tab, a state) are in the table at its top |
+| `test/e2e/app.mjs` | The parts of RTL every screen shares: login, the menu, the node dropdown, dialogs, table rows, settings. `step()` is here: it runs one step and records what RTL showed if it fails |
+| `test/e2e/channels.mjs` | Opening and closing a channel in one call, for a check that needs a channel without being about one |
+| `test/e2e/fixture.mjs` | Everything outside the browser: the compose project, the nodes' CLIs, mining, funding, restarting |
+| `test/e2e/define.mjs` | `cases()`, which turns a table of the plan into tests, and `apart()`, for steps that do not build on each other |
+| `test/e2e/reporter.mjs` | Turns what Playwright ran into `results.json`: one cell per step and column |
+| `.github/scripts/e2e.mjs` | The command: builds, starts the fixture, runs Playwright, collects the backend's coverage, sets the exit code |
+| `.github/scripts/coverage.mjs` | Prints the tables from `results.json` |
+
+To add a check:
+
+1. Name it in `plan.mjs`: a step in a table's `steps` (with `only: [...]` if not every column
+   has it), a column, or a table. It now shows in the result as "not run".
+2. Write what it does on screen as a function in `screens.mjs`, or in `app.mjs` if it is
+   about RTL and not a node. Find an element as a user does (label, role, button text) and
+   wait for the state it should reach, with a time limit. A word that differs between the
+   implementations goes into `words`, so the function stays one.
+3. Call it from the table's spec file: `await step(page, steps.<id>, () => screen.<function>(page, ...))`.
+   A step the column does not have is skipped by `step()` itself.
+4. Run it alone, `npm run e2e -- --no-build <part of the file name>`, and with `--ui` to watch
+   it. Anything it needs outside the browser goes into `fixture.mjs` and into the list above.
+
+To read the suite, start with `plan.mjs`, then one spec file next to `screens.mjs`:
+`4-channel-payment.spec.mjs` is the shortest path through all of it.
+
+**Its own fixture.** The suite never touches the seeded fixture. `e2e.env` and
+`docker-compose.e2e.yml` start the same services as a second compose project, `rtle2e`, with
+its own containers, volumes, network (`172.30.1.0/24`) and host ports, so both can be up at
+once:
+
+| | Seeded fixture (`rtldev`) | Suite (`rtle2e`) |
+|---|---|---|
+| RTL | <http://localhost:3000> | <http://localhost:3100/rtl/> |
+| LND REST (alice, bob, carol, dave) | 8081 to 8084 | 8181 to 8184 |
+| Core Lightning clnrest | 3010 | 3110 |
+| Eclair API | 8281 | 8381 |
+| bitcoind RPC | 18443 | 18453 |
+
+The suite's project also has a second Core Lightning node, `cln2`, and a second Eclair node,
+`eclair2`, which the seeded fixture does not: `docker-compose.e2e.yml` defines them, with no
+host port, and adds them to a copy of RTL's config. Its two Eclair nodes announce a new channel
+every 5 seconds instead of every minute, so a routed payment does not wait minutes for its
+route. All of it takes about 1 GB of memory.
+
+Its RTL is not the released image: a `node:24-alpine` container runs this checkout's `rtl.js`,
+`backend/`, `frontend/` and `node_modules/`, mounted read-only, so the suite tests the branch.
+It is not seeded. The command funds each node with 1 BTC and the checks make their own channels.
+To run a compose command against it, pass both files:
+
+```bash
+docker compose --env-file .env --env-file e2e.env ps
+docker compose --env-file .env --env-file e2e.env logs rtl
+docker compose --env-file .env --env-file e2e.env down -v     # remove it
+```
+
+The command leaves the fixture running and reuses it next time, but only after a run that
+finished with no failure and no warning. A check that stops half way can leave a channel that
+blocks the next open with that peer, or a changed password, so after anything else the next
+run discards the volumes and starts again.
+
+**Core Lightning's fee rates.** regtest has no fee estimates, so `lightningd` falls back to
+its floor of 253 sat/kw, and the mutual close of a channel it funded then never agrees a fee
+with LND or Eclair, which ask for more: the channel stays in `CLOSINGD_SIGEXCHANGE`. The
+suite's `cln` and `cln2` therefore get `cln/e2e.conf`, which sets `force-feerates` so that the range it
+accepts covers theirs. The seeded fixture is left as it was and has the same limit: close a
+channel there from the other side, or by force.
+
+**Results.** Output goes to `rtl-e2e/` in the OS temp folder (`RTL_E2E_OUT` moves it):
+`results.json`, an HTML report (`npx playwright show-report <folder>/report`), and for every
+check that failed a screenshot and a trace (`npx playwright show-trace <trace.zip>`).
+`npm run coverage -- e2e` prints the last result again, and a plain `npm run coverage` prints
+it under the unit-test tables. The backend's line, branch and function coverage during the run
+is reported as a table of its own, never added to the unit-test figure. The frontend's is not
+measured: tracing the browser's coverage back to `src/` needs a build with source maps, and
+that build's bundles are not the ones that ship.
+
+**In CI.** The suite has a workflow of its own, `e2e.yml` ("End-to-end"), because it takes far
+longer than `checks.yml`. It runs when a pull request is merged into `master`, and by hand:
+Actions, "End-to-end", "Run workflow", and the branch to test. It runs the same command, writes
+the tables to the run summary, annotates each warning and error, and uploads the folder as the
+`e2e-results` artifact when there is one. GitHub offers "Run workflow" only once `e2e.yml` is
+on `master`; until then the command is run locally.
+
 ## Notes and gotchas
 
 **RTL's config.** `rtl/RTL-Config.regtest.json` is the tracked template. RTL rewrites
