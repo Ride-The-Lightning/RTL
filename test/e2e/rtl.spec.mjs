@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { loggedOut, login, logout, nodeSetting, nodeSwitcher, publicKey, saveNodeSettings, selectNode, signIn, step } from './app.mjs';
+import {
+  changePassword, code, disableTwoFactor, enableTwoFactor, enterCode, loggedOut, login, logout, nodeSetting, nodeSwitcher, publicKey, saveNodeSettings, selectNode, signIn,
+  step, wrongCode
+} from './app.mjs';
 import { mempoolSize, mine, nodeInfo, nodes, rtlPassword, until } from './fixture.mjs';
 import { flowSteps, pairs, pairTitle, rtlChecks, singleNodes, singleSteps } from './plan.mjs';
 import screens from './screens.mjs';
@@ -10,12 +13,12 @@ const run = Date.now().toString(36);
 const channelSats = 5000000;
 const inMempool = () => until('a transaction to reach the mempool', () => mempoolSize() > 0, { timeout: 30000 });
 
-test.describe('RTL', () => {
-  const check = (id, body) => {
-    const entry = rtlChecks.find((candidate) => candidate.id === id);
-    test(entry.title, { annotation: { type: 'e2e', description: 'rtl:' + id } }, ({ page }) => body(page, byId(entry.steps), entry));
-  };
+const check = (id, body) => {
+  const entry = rtlChecks.find((candidate) => candidate.id === id);
+  test(entry.title, { annotation: { type: 'e2e', description: 'rtl:' + id } }, ({ page }) => body(page, byId(entry.steps), entry));
+};
 
+test.describe('RTL', () => {
   check('auth', async (page, steps) => {
     await step(page, steps.wrong, async () => {
       await page.goto('./');
@@ -136,6 +139,59 @@ test.describe('Channel and payment', () => {
         mine(6);
         await sender.channelGone(page, peer, open - 1);
       });
+    });
+  });
+});
+
+// Last in the file: a check that stops half way leaves a login that no later test could use.
+test.describe('RTL', () => {
+  check('password', async (page, steps) => {
+    const changed = rtlPassword + ' changed';
+    await step(page, steps.change, async () => {
+      await login(page);
+      await changePassword(page, rtlPassword, changed);
+    });
+    await step(page, steps.old, async () => {
+      await logout(page);
+      await signIn(page, rtlPassword);
+      await expect(page.getByText(/Invalid password/i)).toBeVisible();
+      await loggedOut(page);
+    });
+    await step(page, steps.new, async () => {
+      await signIn(page, changed);
+      await expect(nodeSwitcher(page)).toBeVisible();
+    });
+    await step(page, steps.restore, async () => {
+      await changePassword(page, changed, rtlPassword);
+      await logout(page);
+      await signIn(page, rtlPassword);
+      await expect(nodeSwitcher(page)).toBeVisible();
+    });
+  });
+
+  check('twofa', async (page, steps) => {
+    let secret = '';
+    await step(page, steps.enable, async () => {
+      await login(page);
+      secret = await enableTwoFactor(page);
+    });
+    await step(page, steps.wrong, async () => {
+      await logout(page);
+      await signIn(page, rtlPassword);
+      await enterCode(page, wrongCode(secret));
+      await expect(page.getByText(/Invalid password or 2FA token/i)).toBeVisible();
+      await loggedOut(page);
+    });
+    await step(page, steps.login, async () => {
+      await signIn(page, rtlPassword);
+      await enterCode(page, code(secret));
+      await expect(nodeSwitcher(page)).toBeVisible();
+    });
+    await step(page, steps.disable, async () => {
+      await disableTwoFactor(page);
+      await logout(page);
+      await signIn(page, rtlPassword);
+      await expect(nodeSwitcher(page)).toBeVisible();
     });
   });
 });

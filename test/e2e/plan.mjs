@@ -50,6 +50,18 @@ export const rtlChecks = [
     { id: 'save', title: 'A changed node setting is saved' },
     { id: 'kept', title: 'The change is kept after a reload' },
     { id: 'restore', title: 'The setting is changed back' }
+  ] },
+  { id: 'password', title: 'Password change', steps: [
+    { id: 'change', title: 'The password is changed' },
+    { id: 'old', title: 'The old password is refused' },
+    { id: 'new', title: 'The new password logs in' },
+    { id: 'restore', title: 'The password is changed back' }
+  ] },
+  { id: 'twofa', title: 'Two-factor login', steps: [
+    { id: 'enable', title: 'Two-factor authentication is switched on' },
+    { id: 'wrong', title: 'A wrong code is refused' },
+    { id: 'login', title: 'The password and a code log in' },
+    { id: 'disable', title: 'Two-factor authentication is switched off' }
   ] }
 ];
 

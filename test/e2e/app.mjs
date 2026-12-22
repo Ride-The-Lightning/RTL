@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { authenticator } from 'otplib';
 import { rtlPassword } from './fixture.mjs';
 
 const homeUrl = { LND: 'lnd', CLN: 'cln', ECL: 'ecl' };
@@ -140,4 +141,63 @@ export const nodeSetting = async (page, name) => {
 export const saveNodeSettings = async (page) => {
   await page.getByRole('button', { name: 'Update', exact: true }).click();
   await settled(page, page.getByText('Node settings updated successfully!'));
+};
+
+const authSettings = async (page) => {
+  await page.getByRole('button', { name: 'RTL Logo' }).click();
+  await page.getByRole('menuitem', { name: 'Settings' }).click();
+  await tab(page, 'Authentication');
+};
+
+export const changePassword = async (page, from, to) => {
+  await authSettings(page);
+  await page.getByLabel('Current Password').fill(from);
+  await page.getByLabel('New Password', { exact: true }).fill(to);
+  await page.getByLabel('Confirm New Password').fill(to);
+  await page.getByRole('button', { name: 'Change Password' }).click();
+  await settled(page, page.getByText('Password Reset Successful!').last());
+};
+
+export const code = (secret) => authenticator.generate(secret);
+// RTL also takes the code of the 30 seconds before and after, so a wrong code is one that is none of the three.
+export const wrongCode = (secret) => {
+  const taken = [-30, 0, 30].map((shift) => authenticator.clone({ epoch: Date.now() + (shift * 1000) }).generate(secret));
+  return ['000000', '111111', '222222', '333333'].find((candidate) => !taken.includes(candidate));
+};
+
+const twoFactorDialog = async (page, action) => {
+  await authSettings(page);
+  await page.getByRole('button', { name: action, exact: true }).click();
+  const setup = dialog(page, 'Setup Two Factor Authentication');
+  await setup.getByRole('textbox', { name: 'Password' }).fill(rtlPassword);
+  await setup.getByRole('button', { name: 'Confirm' }).click();
+  return setup;
+};
+
+export const enableTwoFactor = async (page) => {
+  const setup = await twoFactorDialog(page, 'Enable 2FA');
+  const shown = setup.getByRole('textbox', { name: 'Secret Code' });
+  await expect(shown).toHaveValue(/^[A-Z2-7]{16,}$/);
+  const secret = await shown.inputValue();
+  await setup.getByRole('button', { name: 'Next' }).click();
+  await setup.getByRole('textbox', { name: 'Token' }).fill(code(secret));
+  await setup.getByRole('button', { name: 'Verify', exact: true }).click();
+  await expect(setup.getByText('Success! You are all set.')).toBeVisible();
+  await setup.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('button', { name: 'Disable 2FA' })).toBeVisible();
+  return secret;
+};
+
+export const disableTwoFactor = async (page) => {
+  const setup = await twoFactorDialog(page, 'Disable 2FA');
+  await setup.getByRole('button', { name: 'Disable', exact: true }).click();
+  await expect(setup.getByText('Two factor authentication removed from RTL.')).toBeVisible();
+  await setup.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('button', { name: 'Enable 2FA' })).toBeVisible();
+};
+
+export const enterCode = async (page, token) => {
+  const prompt = dialog(page, 'Two Factor Token');
+  await prompt.getByRole('textbox', { name: 'Token' }).fill(token);
+  await prompt.getByRole('button', { name: 'Verify Token' }).click();
 };
