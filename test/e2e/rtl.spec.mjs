@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { login, publicKey, selectNode, step } from './app.mjs';
-import { mempoolSize, mine, nodeInfo, nodes, until } from './fixture.mjs';
-import { flowSteps, pairs, pairTitle, singleNodes, singleSteps } from './plan.mjs';
+import { loggedOut, login, logout, nodeSetting, nodeSwitcher, publicKey, saveNodeSettings, selectNode, signIn, step } from './app.mjs';
+import { mempoolSize, mine, nodeInfo, nodes, rtlPassword, until } from './fixture.mjs';
+import { flowSteps, pairs, pairTitle, rtlChecks, singleNodes, singleSteps } from './plan.mjs';
 import screens from './screens.mjs';
 
 const byId = (steps) => Object.fromEntries(steps.map((entry) => [entry.id, entry]));
@@ -9,6 +9,65 @@ const run = Date.now().toString(36);
 // Eclair lets a funding transaction cost 0.1% of the channel at most, which a small channel does not cover on regtest.
 const channelSats = 5000000;
 const inMempool = () => until('a transaction to reach the mempool', () => mempoolSize() > 0, { timeout: 30000 });
+
+test.describe('RTL', () => {
+  const check = (id, body) => {
+    const entry = rtlChecks.find((candidate) => candidate.id === id);
+    test(entry.title, { annotation: { type: 'e2e', description: 'rtl:' + id } }, ({ page }) => body(page, byId(entry.steps), entry));
+  };
+
+  check('auth', async (page, steps) => {
+    await step(page, steps.wrong, async () => {
+      await page.goto('./');
+      await signIn(page, 'not ' + rtlPassword);
+      await expect(page.getByText(/Invalid password/i)).toBeVisible();
+      await loggedOut(page);
+    });
+    await step(page, steps.login, async () => {
+      await signIn(page, rtlPassword);
+      await expect(nodeSwitcher(page)).toBeVisible();
+      await expect(page.getByText(/^Welcome \w+!/)).toBeVisible();
+    });
+    await step(page, steps.logout, () => logout(page));
+    await step(page, steps.guard, async () => {
+      await page.goto('./lnd/home');
+      await loggedOut(page);
+    });
+  });
+
+  check('nodes', async (page, steps, entry) => {
+    for (const [index, { id }] of entry.steps.entries()) {
+      await step(page, steps[id], async () => {
+        if (!index) { await login(page); }
+        await selectNode(page, nodes[id]);
+        expect(await publicKey(page)).toBe(nodeInfo(id).pubkey);
+      });
+    }
+  });
+
+  check('settings', async (page, steps, entry) => {
+    const name = 'Open Unannounced Channels';
+    let original = false;
+    await step(page, steps.save, async () => {
+      await login(page);
+      await selectNode(page, nodes[entry.node]);
+      const toggle = await nodeSetting(page, name);
+      original = await toggle.isChecked();
+      await toggle.click();
+      await saveNodeSettings(page);
+    });
+    await step(page, steps.kept, async () => {
+      await page.reload();
+      await expect(await nodeSetting(page, name)).toBeChecked({ checked: !original });
+    });
+    await step(page, steps.restore, async () => {
+      await (await nodeSetting(page, name)).click();
+      await saveNodeSettings(page);
+      await page.reload();
+      await expect(await nodeSetting(page, name)).toBeChecked({ checked: original });
+    });
+  });
+});
 
 test.describe('One node', () => {
   const steps = byId(singleSteps);

@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // Runs the end-to-end suite (test/e2e) against its own copy of the docker/ fixture and reports the result.
 // Usage: npm run e2e [-- --fresh] [--no-build] [--stop <service>] [--headed | --ui | --debug] [other Playwright options]
-// Exit code: 0 passed or warnings only, 1 an error (same-implementation pair or single-node check), 2 the fixture did not come up.
+// Exit code: 0 passed or warnings only, 1 an error (same-implementation pair, single-node check or RTL check), 2 the fixture did not come up.
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   compose, confirmedSats, ensureMiningWallet, env, bitcoin, mine, newAddress, nodeInfo, nodes, outDir, resultFile, root, rtlUrl, sendCoins, until
 } from '../../test/e2e/fixture.mjs';
-import { flowSteps, pairTitle, singleSteps } from '../../test/e2e/plan.mjs';
+import { flowSteps, pairTitle, rtlChecks, singleSteps } from '../../test/e2e/plan.mjs';
 import { emptyResult, writeResult } from '../../test/e2e/reporter.mjs';
 
 const own = ['--fresh', '--no-build'];
@@ -21,7 +21,12 @@ const interactive = flag('--ui');
 const say = (text) => console.log('\n==> ' + text);
 const run = (command, commandArgs, options = {}) => spawnSync(command, commandArgs, { cwd: root, stdio: 'inherit', ...options }).status;
 const readResult = () => { try { return JSON.parse(readFileSync(resultFile, 'utf8')); } catch { return null; } };
-const cells = (result) => [...Object.values(result.flows), ...Object.values(result.single)].flatMap((column) => Object.entries(column.steps).map(([step, cell]) => ({ column, step, ...cell })));
+const columns = (result) => [
+  ...Object.values(result.flows).map((column) => ({ ...column, where: pairTitle(column.id) + ' (' + column.from + ' -> ' + column.to + ')', stepList: flowSteps })),
+  ...Object.values(result.single).map((column) => ({ ...column, where: column.id + ' (' + column.node + ')', stepList: singleSteps })),
+  ...rtlChecks.map((check) => ({ ...result.rtl?.[check.id], where: 'RTL, ' + check.title, stepList: check.steps }))
+];
+const cells = (result) => columns(result).flatMap((column) => column.stepList.map((step) => ({ where: column.where + ': ' + step.title, ...column.steps?.[step.id] })));
 const fundSats = 100000000;
 
 const build = () => {
@@ -40,10 +45,10 @@ const build = () => {
   }
 };
 
-// Kept only after a run in which every flow passed: a flow that stopped half way can leave a channel that blocks the next open.
+// Kept only after a run in which nothing failed: a flow that stopped half way can leave a channel that blocks the next open.
 const startFixture = async () => {
   const previous = readResult();
-  const clean = previous?.fixture.state === 'up' && Object.values(previous.flows).every((flow) => Object.values(flow.steps).every((cell) => ['passed', 'not-run'].includes(cell.status)));
+  const clean = previous?.fixture.state === 'up' && cells(previous).every((cell) => ['passed', 'not-run'].includes(cell.status));
   const exists = compose(['ps', '--all', '--quiet']).trim() !== '';
   if (exists && (flag('--fresh') || !clean)) {
     say('Discarding the ' + env.COMPOSE_PROJECT_NAME + ' fixture' + (flag('--fresh') ? '' : ': the last run did not leave it clean'));
@@ -89,13 +94,11 @@ const collectBackendCoverage = () => {
 
 const annotate = (result) => {
   const escape = (text) => text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
-  const titles = Object.fromEntries([...flowSteps, ...singleSteps].map((step) => [step.id, step.title]));
   const findings = cells(result).filter((cell) => cell.status === 'failed' || cell.status === 'warning');
   if (process.env.GITHUB_ACTIONS) {
     findings.forEach((cell) => {
-      const where = (cell.column.from ? pairTitle(cell.column.id) + ' (' + cell.column.from + ' -> ' + cell.column.to + ')' : cell.column.id + ' (' + cell.column.node + ')') + ': ' + titles[cell.step];
       const message = (cell.shown ? 'RTL showed: ' + cell.shown + '\n' : '') + cell.error;
-      console.log('::' + (cell.status === 'failed' ? 'error' : 'warning') + ' title=' + escape('End-to-end, ' + where) + '::' + escape(message));
+      console.log('::' + (cell.status === 'failed' ? 'error' : 'warning') + ' title=' + escape('End-to-end, ' + cell.where) + '::' + escape(message));
     });
   }
   if (process.env.GITHUB_OUTPUT) { appendFileSync(process.env.GITHUB_OUTPUT, 'findings=' + (findings.length > 0) + '\n'); }

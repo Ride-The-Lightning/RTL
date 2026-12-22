@@ -26,15 +26,31 @@ export const settled = async (page, done, { timeout = 30000 } = {}) => {
   if (await failure.count() && !(await done.isVisible())) { throw new Error('RTL showed an error: ' + await shownOnScreen(page)); }
 };
 
+// The node switcher has no label; it is the dropdown that shows the selected node, "alice (LND)".
+export const nodeSwitcher = (page) => page.getByRole('combobox', { name: /\((LND|CLN|ECL)\)$/ });
+
+export const signIn = async (page, password) => {
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Login' }).click();
+};
+
 export const login = async (page) => {
   await page.goto('./');
-  await page.getByLabel('Password', { exact: true }).fill(rtlPassword);
-  await page.getByRole('button', { name: 'Login' }).click();
+  await signIn(page, rtlPassword);
   await expect(nodeSwitcher(page)).toBeVisible();
 };
 
-// The node switcher has no label; it is the dropdown that shows the selected node, "alice (LND)".
-const nodeSwitcher = (page) => page.getByRole('combobox', { name: /\((LND|CLN|ECL)\)$/ });
+export const loggedOut = async (page) => {
+  await expect(page).toHaveURL(/\/rtl\/login$/);
+  await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
+  await expect(nodeSwitcher(page)).toHaveCount(0);
+};
+
+export const logout = async (page) => {
+  await menu(page, 'Logout');
+  await dialog(page, 'Logout from this device?').getByRole('button', { name: 'Logout' }).click();
+  await loggedOut(page);
+};
 
 export const selectNode = async (page, node) => {
   await closeDialogs(page);
@@ -110,4 +126,18 @@ export const publicKey = async (page) => {
   const key = (/0[23][0-9a-f]{64}/).exec(await shown.innerText())[0];
   await close(shown);
   return key;
+};
+
+export const nodeSetting = async (page, name) => {
+  await menu(page, 'Node Config');
+  const panel = page.getByRole('button', { name, exact: true });
+  if (await panel.getAttribute('aria-expanded') !== 'true') { await panel.click(); }
+  const toggle = page.getByRole('switch', { name, exact: true });
+  await expect(toggle).toBeVisible();
+  return toggle;
+};
+
+export const saveNodeSettings = async (page) => {
+  await page.getByRole('button', { name: 'Update', exact: true }).click();
+  await settled(page, page.getByText('Node settings updated successfully!'));
 };

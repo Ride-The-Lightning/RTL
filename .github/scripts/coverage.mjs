@@ -133,28 +133,37 @@ const e2e = () => {
       ...steps.map((step) => step.title.padEnd(label) + columns.map((column, idx) => word[column.steps[step.id].status].padEnd(widths[idx])).join('').trimEnd())].join('\n');
   };
   const uncovered = result.notCovered.map((pair) => ({ ...pair, steps: Object.fromEntries(result.flowSteps.map((step) => [step.id, { status: 'not-covered' }])) }));
-  const flows = Object.values(result.flows);
-  const single = Object.values(result.single);
-  const titles = Object.fromEntries([...result.flowSteps, ...result.singleSteps].map((step) => [step.id, step.title]));
-  const findings = [...flows, ...single].flatMap((column) => Object.entries(column.steps).filter(([, cell]) => cell.status === 'failed' || cell.status === 'warning').map(([step, cell]) =>
-    [word[cell.status] + '  ' + column.title + ' (' + (column.from ? column.from + ' -> ' + column.to : column.node) + '), ' + titles[step],
-      ...(cell.shown ? ['RTL showed: ' + cell.shown] : []), ...cell.error.split('\n'), ...(column.attachments || [])].join('\n    ')));
-  const count = (status) => [...flows, ...single].flatMap((column) => Object.values(column.steps)).filter((cell) => cell.status === status).length;
-  const ran = [...flows, ...single].filter((column) => Object.values(column.steps).some((cell) => cell.status !== 'not-run')).length;
+  const flows = Object.values(result.flows).map((column) => ({ ...column, where: column.title + ' (' + column.from + ' -> ' + column.to + ')', stepList: result.flowSteps }));
+  const single = Object.values(result.single).map((column) => ({ ...column, where: column.title + ' (' + column.node + ')', stepList: result.singleSteps }));
+  const checks = result.rtlChecks.map((check) => ({ ...result.rtl[check.id], where: 'RTL, ' + check.title, stepList: check.steps }));
+  const all = [...flows, ...single, ...checks];
+  const list = (title, columns) => {
+    const rows = columns.flatMap((column) => column.stepList.map((step, idx) => [idx ? '' : column.title, step.title, word[column.steps[step.id].status]]));
+    const widths = [0, 1].map((idx) => Math.max(...rows.map((row) => row[idx].length)) + 2);
+    return [title, ...rows.map((row) => row[0].padEnd(widths[0]) + row[1].padEnd(widths[1]) + row[2])].join('\n');
+  };
+  const findings = all.flatMap((column) => column.stepList.filter((step) => ['failed', 'warning'].includes(column.steps[step.id].status)).map((step) => {
+    const cell = column.steps[step.id];
+    return [word[cell.status] + '  ' + column.where + ', ' + step.title, ...(cell.shown ? ['RTL showed: ' + cell.shown] : []), ...cell.error.split('\n'), ...(column.attachments || [])].join('\n    ');
+  }));
+  const count = (status) => all.flatMap((column) => Object.values(column.steps)).filter((cell) => cell.status === status).length;
+  const ran = all.filter((column) => Object.values(column.steps).some((cell) => cell.status !== 'not-run')).length;
   const covered = readV8(join(e2eOut, 'backend-v8'), 'file:///RTL/backend/');
   const figure = totals(covered);
   const lines = [
     matrix('Channel and payment', result.flowSteps, [...flows, ...uncovered]), '',
     matrix('One node', result.singleSteps, single), '',
+    list('RTL', checks), '',
     'Run of ' + (result.commit || 'an unknown commit') + (result.uncommitted ? ' with uncommitted changes' : '') + ', finished ' + result.finishedAt + '.',
     'A column is the implementation that opens the channel and pays > the one that receives. WARNING is a failure between two',
-    'implementations and does not fail the run; FAILED is one between two nodes of one implementation, or on one node, and does.',
-    'skipped: an earlier step of that flow failed. not covered: ' + [...new Set(result.notCovered.map((pair) => pair.reason))].join('; ') + '.',
+    'implementations and does not fail the run; FAILED is one between two nodes of one implementation, on one node or in',
+    'RTL itself, and does. skipped: an earlier step of that flow failed.',
+    'not covered: ' + [...new Set(result.notCovered.map((pair) => pair.reason))].join('; ') + '.',
     ...(findings.length ? ['', ...findings] : []),
     ...(covered.length ? ['', table({ title: 'Backend, end-to-end', passed: true, files: covered, all: [] }),
       'Measured on the RTL the suite drove. It is not part of the unit-test figures.'] : [])
   ];
-  const headline = 'End-to-end: ' + ran + ' of ' + (flows.length + single.length) + ' flows ran, ' + count('failed') + ' error' + (count('failed') === 1 ? '' : 's') + ', ' + count('warning') + ' warning' + (count('warning') === 1 ? '' : 's') + '.' +
+  const headline = 'End-to-end: ' + ran + ' of ' + all.length + ' flows ran, ' + count('failed') + ' error' + (count('failed') === 1 ? '' : 's') + ', ' + count('warning') + ' warning' + (count('warning') === 1 ? '' : 's') + '.' +
       (covered.length ? ' Backend coverage of the run: ' + percent(figure[0], figure[1]) + ' of lines and ' + percent(figure[2], figure[3]) + ' of branches.' : '');
   return { headline, text: lines.join('\n') };
 };
