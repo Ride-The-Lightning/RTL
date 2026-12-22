@@ -1,0 +1,29 @@
+# Used with e2e.env by npm run e2e: RTL runs this checkout's build, not a published image (README.md, "End-to-end suite").
+services:
+  cln:
+    volumes:
+      - ./cln/e2e.conf:/root/.lightning/config:ro
+
+  rtl:
+    image: node:24-alpine
+    working_dir: /RTL
+    command: ["node", "rtl"]
+    # rtl.js exits on SIGINT, and only a clean exit writes NODE_V8_COVERAGE.
+    stop_signal: SIGINT
+    environment:
+      PORT: ${RTL_PORT}
+      NODE_V8_COVERAGE: /tmp/e2e-v8
+    # A stopped node's name takes Docker's DNS 5s to fail, and those lookups hold up RTL's calls to the other nodes.
+    extra_hosts:
+      - "alice:${FIXTURE_NET}.11"
+      - "bob:${FIXTURE_NET}.12"
+      - "carol:${FIXTURE_NET}.13"
+      - "cln:${FIXTURE_NET}.14"
+      - "eclair:${FIXTURE_NET}.15"
+      - "dave:${FIXTURE_NET}.17"
+    volumes:
+      - ../rtl.js:/RTL/rtl.js:ro
+      - ../package.json:/RTL/package.json:ro
+      - ../frontend:/RTL/frontend:ro
+      - ../backend:/RTL/backend:ro
+      - ../node_modules:/RTL/node_modules:ro
