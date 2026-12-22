@@ -313,6 +313,13 @@ describe('CLN Effects: a new invoice, a channel opened and closed, a peer discon
     request.flush({});
   });
 
+  it('leaves the fee rate out of a new channel when none was chosen', () => {
+    const { request } = run(effects.openNewChannelCL, saveNewChannel({ payload: { ...NEW_CHANNEL, feeRate: '' } }));
+
+    expect(request.request.body).toEqual({ id: PEER_ID, amount: '250000', announce: true });
+    request.flush({});
+  });
+
   it('posts the confirmations, the coins and the liquidity lease chosen for a new channel', () => {
     const { request } = run(effects.openNewChannelCL, saveNewChannel({
       payload: { ...NEW_CHANNEL, amount: 'all', minconf: 3, utxos: ['e'.repeat(64) + ':0', 'f'.repeat(64) + ':1'], requestAmount: '100000', compactLease: '029a002d000000004c4b40' }
