@@ -22,7 +22,9 @@ export const nodes = {
   carol: { name: 'carol', implementation: 'LND', label: 'carol (LND)' },
   dave: { name: 'dave', implementation: 'LND', label: 'dave (LND)' },
   cln: { name: 'cln', implementation: 'CLN', label: 'cln (CLN)' },
-  eclair: { name: 'eclair', implementation: 'ECL', label: 'eclair (ECL)' }
+  cln2: { name: 'cln2', implementation: 'CLN', label: 'cln2 (CLN)' },
+  eclair: { name: 'eclair', implementation: 'ECL', label: 'eclair (ECL)' },
+  eclair2: { name: 'eclair2', implementation: 'ECL', label: 'eclair2 (ECL)' }
 };
 
 export const compose = (args, options = {}) => execFileSync('docker', ['compose', ...envFiles.flatMap((file) => ['--env-file', file]), ...args],
@@ -34,8 +36,8 @@ const inContainer = (service, args) => execFileSync('docker', ['exec', env.COMPO
 export const bitcoin = (...args) => inContainer('bitcoind', ['bitcoin-cli', '-regtest', '-rpcuser=' + env.BITCOIN_RPC_USER,
   '-rpcpassword=' + env.BITCOIN_RPC_PASSWORD, '-rpcport=' + env.BITCOIN_RPC_PORT, ...args.map(String)]);
 const lnd = (node, ...args) => JSON.parse(inContainer(node, ['lncli', '--network=regtest', '--lnddir=/root/.lnd', ...args]));
-const cln = (...args) => JSON.parse(inContainer('cln', ['lightning-cli', '--network=regtest', ...args]));
-const eclair = (...args) => inContainer('eclair', ['eclair-cli', '-p', env.ECLAIR_API_PASSWORD || 'rtldev', ...args]);
+const cln = (node, ...args) => JSON.parse(inContainer(node, ['lightning-cli', '--network=regtest', ...args]));
+const eclair = (node, ...args) => inContainer(node, ['eclair-cli', '-p', env.ECLAIR_API_PASSWORD || 'rtldev', ...args]);
 
 const cli = {
   LND: {
@@ -44,14 +46,14 @@ const cli = {
     confirmedSats: (node) => +lnd(node, 'walletbalance').confirmed_balance
   },
   CLN: {
-    info: () => { const info = cln('getinfo'); return { pubkey: info.id, height: info.blockheight, synced: !info.warning_bitcoind_sync && !info.warning_lightningd_sync }; },
-    address: () => cln('newaddr').bech32,
-    confirmedSats: () => cln('listfunds').outputs.filter((output) => output.status === 'confirmed').reduce((sum, output) => sum + Math.floor(output.amount_msat / 1000), 0)
+    info: (node) => { const info = cln(node, 'getinfo'); return { pubkey: info.id, height: info.blockheight, synced: !info.warning_bitcoind_sync && !info.warning_lightningd_sync }; },
+    address: (node) => cln(node, 'newaddr').bech32,
+    confirmedSats: (node) => cln(node, 'listfunds').outputs.filter((output) => output.status === 'confirmed').reduce((sum, output) => sum + Math.floor(output.amount_msat / 1000), 0)
   },
   ECL: {
-    info: () => { const info = JSON.parse(eclair('getinfo')); return { pubkey: info.nodeId, height: info.blockHeight, synced: true }; },
-    address: () => eclair('getnewaddress').replace(/"/g, ''),
-    confirmedSats: () => JSON.parse(eclair('onchainbalance')).confirmed
+    info: (node) => { const info = JSON.parse(eclair(node, 'getinfo')); return { pubkey: info.nodeId, height: info.blockHeight, synced: true }; },
+    address: (node) => eclair(node, 'getnewaddress').replace(/"/g, ''),
+    confirmedSats: (node) => JSON.parse(eclair(node, 'onchainbalance')).confirmed
   }
 };
 const call = (method) => (name) => cli[nodes[name].implementation][method](name);

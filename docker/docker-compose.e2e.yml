@@ -1,8 +1,115 @@
 # Used with e2e.env by npm run e2e: RTL runs this checkout's build, not a published image (README.md, "End-to-end suite").
+volumes:
+  cln2_data:
+  eclair2_data:
+
 services:
   cln:
     volumes:
       - ./cln/e2e.conf:/root/.lightning/config:ro
+
+  # A second Core Lightning and Eclair node, in this project only: CLN to CLN and Eclair to Eclair need two of each.
+  cln2:
+    image: elementsproject/lightningd:v26.06.8
+    container_name: ${COMPOSE_PROJECT_NAME}_cln2
+    networks:
+      default:
+        ipv4_address: ${FIXTURE_NET}.18
+    restart: unless-stopped
+    depends_on:
+      - bitcoind
+    environment:
+      LIGHTNINGD_NETWORK: regtest
+    command:
+      - --alias=cln2
+      - --bitcoin-rpcconnect=${BITCOIN_HOST}
+      - --bitcoin-rpcport=${BITCOIN_RPC_PORT}
+      - --bitcoin-rpcuser=${BITCOIN_RPC_USER}
+      - --bitcoin-rpcpassword=${BITCOIN_RPC_PASSWORD}
+      - --bitcoin-retry-timeout=3600
+      - --addr=0.0.0.0:9735
+      - --announce-addr=cln2:9735
+      - --large-channels
+      - --clnrest-host=0.0.0.0
+      - --clnrest-port=3010
+    volumes:
+      - cln2_data:/root/.lightning
+      - ./cln/create-rune.sh:/opt/create-rune.sh:ro
+      - ./cln/e2e.conf:/root/.lightning/config:ro
+    healthcheck:
+      test: ["CMD-SHELL", "sh /opt/create-rune.sh && test -f /root/.lightning/rtl.rune"]
+      interval: 5s
+      timeout: 10s
+      retries: 40
+
+  # Each Eclair node needs a bitcoind wallet of its own.
+  eclair-wallet-init:
+    command:
+      - |
+        bcli() { bitcoin-cli -regtest -rpcconnect=${BITCOIN_HOST} -rpcport=${BITCOIN_RPC_PORT} -rpcuser=${BITCOIN_RPC_USER} -rpcpassword=${BITCOIN_RPC_PASSWORD} "$$@"; }
+        i=0
+        until bcli getblockchaininfo >/dev/null 2>&1; do
+          i=$$((i+1)); [ "$$i" -ge 60 ] && echo "bitcoind never came up" && exit 1
+          sleep 1
+        done
+        for wallet in eclair eclair2; do
+          bcli -named createwallet wallet_name=$$wallet load_on_startup=true >/dev/null 2>&1 \
+            || bcli loadwallet $$wallet true >/dev/null 2>&1 \
+            || true
+          bcli -rpcwallet=$$wallet getwalletinfo >/dev/null
+        done
+        echo "eclair wallets ready"
+
+  eclair2:
+    build: ./eclair
+    image: rtldev/eclair:0.14.2
+    container_name: ${COMPOSE_PROJECT_NAME}_eclair2
+    networks:
+      default:
+        ipv4_address: ${FIXTURE_NET}.19
+    restart: unless-stopped
+    depends_on:
+      bitcoind:
+        condition: service_started
+      eclair-wallet-init:
+        condition: service_completed_successfully
+    command:
+      - --node-alias=eclair2
+      - --server.public-ips.0=eclair2
+      - --server.port=9735
+      - --api.enabled=true
+      - --api.binding-ip=0.0.0.0
+      - --api.port=8080
+      - --api.password=${ECLAIR_API_PASSWORD:-rtldev}
+      - --chain=regtest
+      - --bitcoind.host=${BITCOIN_HOST}
+      - --bitcoind.rpcport=${BITCOIN_RPC_PORT}
+      - --bitcoind.rpcuser=${BITCOIN_RPC_USER}
+      - --bitcoind.rpcpassword=${BITCOIN_RPC_PASSWORD}
+      - --bitcoind.zmqblock=tcp://${BITCOIN_HOST}:${BITCOIN_ZMQ_HASHBLOCK_PORT:-28336}
+      - --bitcoind.zmqtx=tcp://${BITCOIN_HOST}:${BITCOIN_ZMQ_TX_PORT}
+      - --bitcoind.wallet=eclair2
+      - --datadir=/home/eclair/.eclair
+      - --printToConsole=true
+      - --on-chain-fees.feerate-tolerance.ratio-low=0.00001
+      - --on-chain-fees.feerate-tolerance.ratio-high=10000.0
+    volumes:
+      - eclair2_data:/home/eclair
+
+  # RTL's config is the seeded fixture's, with the two second nodes added as copies of the first ones.
+  rtl-config-init:
+    image: node:24-alpine
+    command:
+      - node
+      - -e
+      - |
+        const fs = require('fs');
+        const config = JSON.parse(fs.readFileSync('/template/RTL-Config.regtest.json', 'utf8'));
+        for (const name of ['cln', 'eclair']) {
+          const first = JSON.stringify(config.nodes.find((node) => node.lnNode === name));
+          config.nodes.push({ ...JSON.parse(first.replaceAll(name, name + '2')), index: config.nodes.length + 1 });
+        }
+        fs.writeFileSync('/config/RTL-Config.json', JSON.stringify(config, null, 2));
 
   rtl:
     image: node:24-alpine
@@ -21,7 +128,15 @@ services:
       - "cln:${FIXTURE_NET}.14"
       - "eclair:${FIXTURE_NET}.15"
       - "dave:${FIXTURE_NET}.17"
+      - "cln2:${FIXTURE_NET}.18"
+      - "eclair2:${FIXTURE_NET}.19"
+    depends_on:
+      cln2:
+        condition: service_healthy
+      eclair2:
+        condition: service_started
     volumes:
+      - cln2_data:/cln2:ro
       - ../rtl.js:/RTL/rtl.js:ro
       - ../package.json:/RTL/package.json:ro
       - ../frontend:/RTL/frontend:ro
