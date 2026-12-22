@@ -184,10 +184,34 @@ jobs:
         run: npm ci --legacy-peer-deps
 
       - name: Run tests
-        if: matrix.node-version != '24.x'
         run: npm run test
 
-      # The same tests as above; this leg also writes their coverage to the run summary.
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    needs: prepare
+    env:
+      CI: true
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+
+      - name: Cache node_modules
+        uses: actions/cache@v4
+        id: cache-npm-packages
+        with:
+          path: node_modules
+          key: ${{ runner.OS }}-24.x-build-${{ hashFiles('**/package-lock.json') }}
+
+      - name: Install NPM dependencies
+        if: steps.cache-npm-packages.outputs.cache-hit != 'true'
+        run: npm ci --legacy-peer-deps
+
       - name: Run tests with coverage
-        if: matrix.node-version == '24.x'
         run: npm run coverage
+
