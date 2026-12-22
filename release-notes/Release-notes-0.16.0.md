@@ -52,6 +52,11 @@ this release should add its entry under the appropriate section below.
 
 ## Code Health
 
+- Added backend unit tests covering the previously untested CLN controllers (on-chain, channels,
+  invoices, offers, peers, network, getInfo, utility), Eclair on-chain, LND on-chain/fees/switch/message,
+  page settings, database service, and configuration loader
+  ([#1872](https://github.com/Ride-The-Lightning/RTL/pull/1872)).
+
 ## Developer Tooling
 
 - Pull requests no longer carry `frontend/` and `backend/`; `npm run check` and CI fail one
