@@ -95,6 +95,17 @@ export const startNode = async (name) => {
   await started('start', name);
   await until(name + ' to be back', () => nodeInfo(name).synced, { timeout: 120000 });
 };
+export const restartRtl = async () => {
+  await started('restart', 'rtl');
+  await until('RTL to answer on ' + rtlUrl, async () => (await fetch(rtlUrl)).ok, { timeout: 60000 });
+};
+export const defaultPassword = 'password';
+// What a new install has: no hash of a password yet, and the password of the sample config.
+export const setDefaultPassword = async () => {
+  inContainer('rtl', ['node', '-e', 'const fs = require("fs"); const file = process.env.RTL_CONFIG_PATH + "/RTL-Config.json"; const config = JSON.parse(fs.readFileSync(file, "utf8")); ' +
+    'delete config.multiPassHashed; config.multiPass = "' + defaultPassword + '"; fs.writeFileSync(file, JSON.stringify(config, null, 2));']);
+  await restartRtl();
+};
 
 export const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 export const until = async (what, check, { timeout = 60000, interval = 1000 } = {}) => {

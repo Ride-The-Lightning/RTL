@@ -37,6 +37,13 @@ export const signIn = async (page, password) => {
   await page.getByRole('button', { name: 'Login' }).click();
 };
 
+// For a login that leaves the screen as it was: returns once RTL has answered it.
+export const signInAnswered = async (page, password) => {
+  const answered = page.waitForResponse((response) => response.url().includes('/api/authenticate') && response.request().method() === 'POST');
+  await signIn(page, password);
+  await answered;
+};
+
 export const login = async (page) => {
   await page.goto('./');
   await signIn(page, rtlPassword);
@@ -154,19 +161,71 @@ export const saveNodeSettings = async (page) => {
   await settled(page, page.getByText('Node settings updated successfully!'));
 };
 
-const authSettings = async (page) => {
+// Each table's columns are a dropdown of its own in the page layout; the peers table's is the one with the public key.
+const layoutColumns = async (page) => {
+  await menu(page, 'Node Config');
+  await tab(page, 'Page Layout');
+  const panel = page.getByRole('button', { name: 'Peers Channels', exact: true });
+  if (await panel.getAttribute('aria-expanded') !== 'true') { await panel.click(); }
+  const columns = page.getByRole('region', { name: 'Peers Channels' }).getByRole('combobox', { name: 'Column selection (Desktop Resolution)' }).filter({ hasText: 'Public Key' });
+  await expect(columns).toBeVisible();
+  return columns;
+};
+const saveLayout = async (page) => {
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await settled(page, page.getByText('Page Layout Updated Successfully!'));
+};
+
+export const addPeersColumn = async (page, name) => {
+  await (await layoutColumns(page)).click();
+  await page.getByRole('option', { name, exact: true }).click();
+  await page.keyboard.press('Escape');
+  await saveLayout(page);
+};
+
+export const resetLayout = async (page) => {
+  await layoutColumns(page);
+  await page.getByRole('button', { name: 'Reset to Default', exact: true }).click();
+  await saveLayout(page);
+};
+
+export const peersColumn = async (page, name) => {
+  await menu(page, 'Lightning', 'Peers/Channels');
+  await tab(page, 'Peers');
+  await expect(page.getByRole('columnheader', { name: 'Public Key', exact: true })).toBeVisible();
+  return page.getByRole('columnheader', { name, exact: true });
+};
+
+const settings = async (page) => {
   await page.getByRole('button', { name: 'RTL Logo' }).click();
   await page.getByRole('menuitem', { name: 'Settings' }).click();
+};
+
+export const setDefaultNode = async (page, node) => {
+  await settings(page);
+  await page.getByRole('combobox', { name: 'Default Node' }).click();
+  await page.getByRole('option', { name: node.label, exact: true }).click();
+  await page.getByRole('button', { name: 'Update', exact: true }).click();
+  await settled(page, page.getByText('Default Node Updated.'));
+};
+
+const authSettings = async (page) => {
+  await settings(page);
   await tab(page, 'Authentication');
 };
 
-export const changePassword = async (page, from, to) => {
-  await authSettings(page);
+// On the password form, which a login with a default password opens by itself.
+export const enterPasswordChange = async (page, from, to) => {
   await page.getByLabel('Current Password').fill(from);
   await page.getByLabel('New Password', { exact: true }).fill(to);
   await page.getByLabel('Confirm New Password').fill(to);
   await page.getByRole('button', { name: 'Change Password' }).click();
   await settled(page, page.getByText('Password Reset Successful!').last());
+};
+
+export const changePassword = async (page, from, to) => {
+  await authSettings(page);
+  await enterPasswordChange(page, from, to);
 };
 
 export const code = (secret) => authenticator.generate(secret);
