@@ -68,12 +68,16 @@ export const mine = (blocks = 1) => {
   return +bitcoin('getblockcount');
 };
 export const mempoolSize = () => JSON.parse(bitcoin('getrawmempool')).length;
+export const inMempool = () => until('a transaction to reach the mempool', () => mempoolSize() > 0, { timeout: 30000 });
 export const sendCoins = (address, btc) => bitcoin(miningWallet, 'sendtoaddress', address, btc);
 export const ensureMiningWallet = () => {
   if (!JSON.parse(bitcoin('listwallets')).includes('rtldev')) {
     try { bitcoin('createwallet', 'rtldev'); } catch { bitcoin('loadwallet', 'rtldev'); }
   }
 };
+
+// Tells one run's invoices and offers from an earlier run's on a fixture that was kept.
+export const run = Date.now().toString(36);
 
 export const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 export const until = async (what, check, { timeout = 60000, interval = 1000 } = {}) => {

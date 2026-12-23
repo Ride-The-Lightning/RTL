@@ -10,12 +10,14 @@ export const shownOnScreen = async (page) => {
   return [...new Set(texts.map((text) => text.replace(/\s+/g, ' ').trim()).filter(Boolean))].join(' | ').slice(0, 600);
 };
 
-export const step = (page, { id, title }, body) => test.step(title, async () => {
+// A step the column does not have (plan.mjs, `only`) is left out.
+export const step = (page, entry, body, { screenshot = false } = {}) => entry && test.step(entry.title, async () => {
   try {
     return await body();
   } catch (err) {
     const message = await shownOnScreen(page);
-    if (message) { test.info().annotations.push({ type: 'rtl-message', description: id + '\n' + message }); }
+    if (message) { test.info().annotations.push({ type: 'rtl-message', description: entry.id + '\n' + message }); }
+    if (screenshot) { await test.info().attach(entry.id + '.png', { body: await page.screenshot().catch(() => Buffer.alloc(0)), contentType: 'image/png' }); }
     throw err;
   }
 });

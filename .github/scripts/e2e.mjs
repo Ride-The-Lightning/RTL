@@ -8,7 +8,6 @@ import { join } from 'node:path';
 import {
   compose, confirmedSats, ensureMiningWallet, env, bitcoin, mine, newAddress, nodeInfo, nodes, outDir, resultFile, root, rtlUrl, sendCoins, until
 } from '../../test/e2e/fixture.mjs';
-import { flowSteps, pairTitle, rtlChecks, singleSteps } from '../../test/e2e/plan.mjs';
 import { emptyResult, writeResult } from '../../test/e2e/reporter.mjs';
 
 const own = ['--fresh', '--no-build'];
@@ -21,12 +20,7 @@ const interactive = flag('--ui');
 const say = (text) => console.log('\n==> ' + text);
 const run = (command, commandArgs, options = {}) => spawnSync(command, commandArgs, { cwd: root, stdio: 'inherit', ...options }).status;
 const readResult = () => { try { return JSON.parse(readFileSync(resultFile, 'utf8')); } catch { return null; } };
-const columns = (result) => [
-  ...Object.values(result.flows).map((column) => ({ ...column, where: pairTitle(column.id) + ' (' + column.from + ' -> ' + column.to + ')', stepList: flowSteps })),
-  ...Object.values(result.single).map((column) => ({ ...column, where: column.id + ' (' + column.node + ')', stepList: singleSteps })),
-  ...rtlChecks.map((check) => ({ ...result.rtl?.[check.id], where: 'RTL, ' + check.title, stepList: check.steps }))
-];
-const cells = (result) => columns(result).flatMap((column) => column.stepList.map((step) => ({ where: column.where + ': ' + step.title, ...column.steps?.[step.id] })));
+const cells = (result) => (result.tables || []).flatMap((table) => table.columns.flatMap((column) => column.steps.map((step) => ({ where: column.where + ': ' + step.title, ...column.cells[step.id] }))));
 const fundSats = 100000000;
 
 const build = () => {
@@ -48,7 +42,7 @@ const build = () => {
 // Kept only after a run that finished with nothing failed: a flow that stopped half way can leave a channel that blocks the next open.
 const startFixture = async () => {
   const previous = readResult();
-  const clean = previous?.fixture.state === 'up' && !previous.unfinished && cells(previous).every((cell) => ['passed', 'not-run'].includes(cell.status));
+  const clean = previous?.fixture.state === 'up' && previous.tables && !previous.unfinished && cells(previous).every((cell) => ['passed', 'not-run'].includes(cell.status));
   const exists = compose(['ps', '--all', '--quiet']).trim() !== '';
   if (exists && (flag('--fresh') || !clean)) {
     say('Discarding the ' + env.COMPOSE_PROJECT_NAME + ' fixture' + (flag('--fresh') ? '' : ': the last run did not leave it clean'));

@@ -123,36 +123,31 @@ const e2e = () => {
   const file = join(e2eOut, 'results.json');
   if (!existsSync(file)) { return { headline: 'End-to-end: no result. npm run e2e produces one (it needs Docker).', text: '' }; }
   const result = JSON.parse(readFileSync(file, 'utf8'));
+  if (!result.tables) { return { headline: 'End-to-end: the last result was written by an older version of the suite. npm run e2e produces a new one.', text: '' }; }
   if (result.fixture.state !== 'up') { return { headline: 'End-to-end: the fixture did not come up, so no test ran. ' + result.fixture.message.split('\n')[0], text: '' }; }
-  const word = { passed: 'passed', warning: 'WARNING', failed: 'FAILED', skipped: 'skipped', 'not-run': 'not run' };
-  const short = (id) => id.replace('-', '>');
-  const matrix = (title, steps, columns) => {
-    const widths = columns.map((column) => Math.max(short(column.id).length, ...steps.map((step) => word[column.steps[step.id].status].length)) + 2);
+  const word = { passed: 'passed', warning: 'WARNING', failed: 'FAILED', skipped: 'skipped', 'not-run': 'not run', none: '-' };
+  const matrix = ({ title, steps, columns }) => {
+    const widths = columns.map((column) => Math.max(column.title.length, ...steps.map((step) => word[column.cells[step.id].status].length)) + 2);
     const label = Math.max(title.length, ...steps.map((step) => step.title.length)) + 2;
-    return [title.padEnd(label) + columns.map((column, idx) => short(column.id).padEnd(widths[idx])).join('').trimEnd(),
-      ...steps.map((step) => step.title.padEnd(label) + columns.map((column, idx) => word[column.steps[step.id].status].padEnd(widths[idx])).join('').trimEnd())].join('\n');
+    return [title.padEnd(label) + columns.map((column, idx) => column.title.padEnd(widths[idx])).join('').trimEnd(),
+      ...steps.map((step) => step.title.padEnd(label) + columns.map((column, idx) => word[column.cells[step.id].status].padEnd(widths[idx])).join('').trimEnd())].join('\n');
   };
-  const flows = Object.values(result.flows).map((column) => ({ ...column, where: column.title + ' (' + column.from + ' -> ' + column.to + ')', stepList: result.flowSteps }));
-  const single = Object.values(result.single).map((column) => ({ ...column, where: column.title + ' (' + column.node + ')', stepList: result.singleSteps }));
-  const checks = result.rtlChecks.map((check) => ({ ...result.rtl[check.id], where: 'RTL, ' + check.title, stepList: check.steps }));
-  const all = [...flows, ...single, ...checks];
-  const list = (title, columns) => {
-    const rows = columns.flatMap((column) => column.stepList.map((step, idx) => [idx ? '' : column.title, step.title, word[column.steps[step.id].status]]));
+  const list = ({ title, columns }) => {
+    const rows = columns.flatMap((column) => column.steps.map((step, idx) => [idx ? '' : column.title, step.title, word[column.cells[step.id].status]]));
     const widths = [0, 1].map((idx) => Math.max(...rows.map((row) => row[idx].length)) + 2);
     return [title, ...rows.map((row) => row[0].padEnd(widths[0]) + row[1].padEnd(widths[1]) + row[2])].join('\n');
   };
-  const findings = all.flatMap((column) => column.stepList.filter((step) => ['failed', 'warning'].includes(column.steps[step.id].status)).map((step) => {
-    const cell = column.steps[step.id];
+  const all = result.tables.flatMap((entry) => entry.columns);
+  const findings = all.flatMap((column) => column.steps.filter((step) => ['failed', 'warning'].includes(column.cells[step.id].status)).map((step) => {
+    const cell = column.cells[step.id];
     return [word[cell.status] + '  ' + column.where + ', ' + step.title, ...(cell.shown ? ['RTL showed: ' + cell.shown] : []), ...cell.error.split('\n'), ...(column.attachments || [])].join('\n    ');
   }));
-  const count = (status) => all.flatMap((column) => Object.values(column.steps)).filter((cell) => cell.status === status).length;
-  const ran = all.filter((column) => Object.values(column.steps).some((cell) => cell.status !== 'not-run')).length;
+  const count = (status) => all.flatMap((column) => Object.values(column.cells)).filter((cell) => cell.status === status).length;
+  const ran = all.filter((column) => column.steps.some((step) => column.cells[step.id].status !== 'not-run')).length;
   const covered = readV8(join(e2eOut, 'backend-v8'), 'file:///RTL/backend/');
   const figure = totals(covered);
   const lines = [
-    matrix('Channel and payment', result.flowSteps, flows), '',
-    matrix('One node', result.singleSteps, single), '',
-    list('RTL', checks), '',
+    ...result.tables.flatMap((entry) => [entry.steps ? matrix(entry) : list(entry), '']),
     'Run of ' + (result.commit || 'an unknown commit') + (result.uncommitted ? ' with uncommitted changes' : '') + ', finished ' + result.finishedAt + '.',
     'A column is the implementation that opens the channel and pays > the one that receives. WARNING is a failure between two',
     'implementations and does not fail the run; FAILED is one between two nodes of one implementation, on one node or in',
