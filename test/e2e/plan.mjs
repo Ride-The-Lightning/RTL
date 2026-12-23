@@ -9,11 +9,17 @@ const pair = (from, to) => ({
   id: implementation(from) + '-' + implementation(to), title: implementation(from) + '>' + implementation(to), from, to, severity: severity(from, to),
   where: implementations[implementation(from)] + ' -> ' + implementations[implementation(to)] + ' (' + from + ' -> ' + to + ')'
 });
+const route = (from, through, to) => ({
+  id: [from, through, to].map(implementation).join('-'), title: [from, through, to].map(implementation).join('>'), from, through, to, severity: severity(from, through, to),
+  where: [from, through, to].map((name) => implementations[implementation(name)]).join(' -> ') + ' (' + from + ' -> ' + through + ' -> ' + to + ')'
+});
 const single = (node) => ({ id: implementation(node), title: implementation(node), node, severity: 'error', where: implementation(node) + ' (' + node + ')' });
-const rtl = (id, title, steps, extra = {}) => ({ id, title, steps, severity: 'error', where: 'RTL, ' + title, ...extra });
+const listed = (group) => (id, title, steps, extra = {}) => ({ id, title, steps, severity: 'error', where: group + ', ' + title, ...extra });
+const offers = listed('Offers');
+const rtl = listed('RTL');
 
 // A table with `steps` prints as a matrix, one column per entry of `columns`; without, as a list, each column with steps of its own.
-// A step with `only` exists for those columns alone: RTL has no such screen for the others.
+// A step with `only` exists for those columns alone: RTL has no such screen for the others. `part` names the test of the column that runs the step.
 export const tables = [
   { id: 'flow', title: 'Channel and payment', steps: [
     { id: 'select', title: 'Pick the node' },
@@ -24,16 +30,63 @@ export const tables = [
     { id: 'pay', title: 'Pay the invoice' },
     { id: 'paid', title: 'Payment shows as paid' },
     { id: 'received', title: 'Invoice shows as received' },
-    { id: 'close', title: 'Close the channel' }
+    { id: 'close', title: 'Close the channel' },
+    { id: 'closed', title: 'Closed channel is listed', only: ['LND-LND', 'LND-CLN', 'LND-ECL'] }
   ], columns: [
     pair('alice', 'bob'), pair('cln', 'cln2'), pair('eclair', 'eclair2'), pair('alice', 'cln'), pair('cln', 'alice'),
     pair('alice', 'eclair'), pair('eclair', 'alice'), pair('cln', 'eclair'), pair('eclair', 'cln')
   ] },
+  { id: 'manage', title: 'Channel management', steps: [
+    { id: 'open', title: 'Open a private channel at a chosen fee rate' },
+    { id: 'pending', title: 'Channel shows as pending' },
+    { id: 'active', title: 'Channel shows as active and private' },
+    { id: 'policy', title: 'Update the channel\'s fee policy' },
+    { id: 'backup', title: 'Back up the channels and verify the backup', only: ['LND-LND'] },
+    { id: 'force', title: 'Force close the channel', only: ['LND-LND', 'ECL-ECL'] },
+    { id: 'close', title: 'Close the channel', only: ['CLN-CLN'] },
+    { id: 'closing', title: 'Channel shows as closing' }
+  ], columns: [pair('alice', 'bob'), pair('cln', 'cln2'), pair('eclair', 'eclair2')] },
+  // Two nodes of Core Lightning and of Eclair are all the fixture has, so their payments end on LND.
+  { id: 'route', title: 'Routed payment', steps: [
+    { id: 'open', title: 'Open the two channels' },
+    { id: 'query', title: 'Query Routes finds the route' },
+    { id: 'lookup', title: 'Graph Lookup finds the receiver' },
+    { id: 'pay', title: 'Pay an invoice through the middle node' },
+    { id: 'forward', title: 'Middle node lists the forward and its peers' },
+    { id: 'reports', title: 'Reports show the forward and the payment' },
+    // Here and not under One node: Core Lightning verifies a signature only of a node with an announced channel.
+    { id: 'sign', title: 'Middle node signs a message and verifies it', only: ['LND-LND-LND', 'CLN-CLN-LND'] },
+    { id: 'network', title: 'Network page counts the channels', only: ['LND-LND-LND'] },
+    { id: 'close', title: 'Close the two channels' }
+  ], columns: [route('alice', 'bob', 'carol'), route('cln2', 'cln', 'alice'), route('eclair2', 'eclair', 'alice')] },
   { id: 'single', title: 'One node', steps: [
-    { id: 'dashboard', title: 'Dashboard shows the node\'s info' },
-    { id: 'address', title: 'New on-chain address' },
-    { id: 'invoice', title: 'Create an invoice' }
+    { id: 'dashboard', title: 'Dashboard shows the node\'s info', part: 'basics' },
+    { id: 'address', title: 'New on-chain address', part: 'basics' },
+    { id: 'invoice', title: 'Create an invoice', part: 'basics' },
+    { id: 'lookup', title: 'Look the invoice up by its hash', part: 'basics', only: ['LND'] },
+    { id: 'funds', title: 'On-chain balance is the node\'s own figure', part: 'on-chain' },
+    { id: 'send', title: 'Send funds on-chain', part: 'on-chain' },
+    { id: 'sent', title: 'Sent funds are listed once mined', part: 'on-chain' },
+    { id: 'unpayable', title: 'A payment with no route shows the reason', part: 'tools' },
+    { id: 'rates', title: 'Fee rates are shown', part: 'tools', only: ['CLN'] }
   ], columns: [single('alice'), single('cln'), single('eclair')] },
+  { id: 'offer', title: 'Offers', columns: [
+    offers('CLN', 'Core Lightning', [
+      { id: 'enable', title: 'Offers are switched on in both nodes\' settings' },
+      { id: 'open', title: 'A channel to the node with the offer is opened' },
+      { id: 'create', title: 'An offer is created' },
+      { id: 'pay', title: 'The offer is paid' },
+      { id: 'paid', title: 'The payment is listed' },
+      { id: 'used', title: 'The offer shows as used and its invoice as paid' },
+      { id: 'close', title: 'The channel is closed' }
+    ], { from: 'cln', to: 'cln2', where: 'Offers, CLN -> CLN (cln -> cln2)' }),
+    // RTL has no screen that pays an offer from LND, and dave is the one node on LND 0.22.
+    offers('LND', 'LND 0.22', [
+      { id: 'create', title: 'An offer is created' },
+      { id: 'listed', title: 'The offer is listed and opens' },
+      { id: 'disable', title: 'The offer is disabled and enabled again' }
+    ], { node: 'dave', where: 'Offers, LND 0.22 (dave)' })
+  ] },
   { id: 'rtl', title: 'RTL', columns: [
     rtl('auth', 'Authentication', [
       { id: 'wrong', title: 'A wrong password is refused' },

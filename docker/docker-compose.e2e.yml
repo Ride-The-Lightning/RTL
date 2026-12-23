@@ -8,6 +8,11 @@ services:
     volumes:
       - ./cln/e2e.conf:/root/.lightning/config:ro
 
+  # Eclair tells its peers of a new channel once a minute unless told otherwise, and a routed payment waits for that.
+  eclair:
+    environment:
+      JAVA_OPTS: -Declair.router.broadcast-interval=5s
+
   # A second Core Lightning and Eclair node, in this project only: CLN to CLN and Eclair to Eclair need two of each.
   cln2:
     image: elementsproject/lightningd:v26.06.8
@@ -73,6 +78,8 @@ services:
         condition: service_started
       eclair-wallet-init:
         condition: service_completed_successfully
+    environment:
+      JAVA_OPTS: -Declair.router.broadcast-interval=5s
     command:
       - --node-alias=eclair2
       - --server.public-ips.0=eclair2

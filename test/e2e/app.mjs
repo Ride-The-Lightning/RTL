@@ -85,11 +85,12 @@ export const close = async (open) => {
   await expect(open).toHaveCount(0);
 };
 
+// A spinner is a dialog too, with nothing to close it by: it goes away by itself.
 export const closeDialogs = async (page) => {
-  const dialog = page.getByRole('dialog');
-  for (let open = await dialog.count(); open > 0; open--) {
-    await dialog.last().getByRole('button', { name: 'X', exact: true }).click();
-    await expect(dialog).toHaveCount(open - 1);
+  const closable = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'X', exact: true }) });
+  for (let open = await closable.count(); open > 0; open--) {
+    await closable.last().getByRole('button', { name: 'X', exact: true }).click();
+    await expect(closable).toHaveCount(open - 1);
   }
 };
 
@@ -97,6 +98,7 @@ export const closeDialogs = async (page) => {
 export const loaded = (page) => expect(page.locator('mat-progress-bar[mode="indeterminate"]')).toHaveCount(0);
 
 export const rows = (page, text) => page.getByRole('row').filter({ hasText: text });
+export const sats = (amount) => amount.toLocaleString('en-US');
 
 // A row's state is a dot whose only text is its tooltip, which is also its accessible description.
 export const stateOf = (row) => row.locator('.dot').first();
@@ -129,6 +131,13 @@ export const publicKey = async (page) => {
   const key = (/0[23][0-9a-f]{64}/).exec(await shown.innerText())[0];
   await close(shown);
   return key;
+};
+
+// A peer as its own node names it: the key in RTL's Public Key dialog, read on that node.
+export const asPeer = async (page, node) => {
+  await selectNode(page, node);
+  const pubkey = await publicKey(page);
+  return { ...node, pubkey, uri: pubkey + '@' + node.name + ':9735' };
 };
 
 export const nodeSetting = async (page, name) => {

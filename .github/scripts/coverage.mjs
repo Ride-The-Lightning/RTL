@@ -149,14 +149,16 @@ const e2e = () => {
   const lines = [
     ...result.tables.flatMap((entry) => [entry.steps ? matrix(entry) : list(entry), '']),
     'Run of ' + (result.commit || 'an unknown commit') + (result.uncommitted ? ' with uncommitted changes' : '') + ', finished ' + result.finishedAt + '.',
-    'A column is the implementation that opens the channel and pays > the one that receives. WARNING is a failure between two',
-    'implementations and does not fail the run; FAILED is one between two nodes of one implementation, on one node or in',
-    'RTL itself, and does. skipped: an earlier step of that flow failed.',
+    'A column names the implementations in the order the payment travels: the node that opens the channel and pays > the one',
+    'that receives, with the node that forwards between them in a routed payment. WARNING is a failure between two',
+    'implementations and does not fail the run; FAILED is one between nodes of one implementation, on one node or in RTL',
+    'itself, and does. skipped: an earlier step of that check failed. -: not a step of that column, because RTL has no such',
+    'screen for the implementation or the column does it another way.',
     ...(findings.length ? ['', ...findings] : []),
     ...(covered.length ? ['', table({ title: 'Backend, end-to-end', passed: true, files: covered, all: [] }),
       'Measured on the RTL the suite drove. It is not part of the unit-test figures.'] : [])
   ];
-  const headline = 'End-to-end: ' + ran + ' of ' + all.length + ' flows ran, ' + count('failed') + ' error' + (count('failed') === 1 ? '' : 's') + ', ' + count('warning') + ' warning' + (count('warning') === 1 ? '' : 's') + '.' +
+  const headline = 'End-to-end: ' + ran + ' of ' + all.length + ' checks ran, ' + count('failed') + ' error' + (count('failed') === 1 ? '' : 's') + ', ' + count('warning') + ' warning' + (count('warning') === 1 ? '' : 's') + '.' +
       (covered.length ? ' Backend coverage of the run: ' + percent(figure[0], figure[1]) + ' of lines and ' + percent(figure[2], figure[3]) + ' of branches.' : '');
   return { headline, text: lines.join('\n') };
 };

@@ -138,5 +138,5 @@ if (broke) {
   console.error('\nPlaywright stopped with status ' + status + ' and no step failed: its output above says why.');
   if (process.env.GITHUB_ACTIONS) { console.log('::error title=End-to-end suite did not run::Playwright stopped with status ' + status + ' before any step failed.'); }
 }
-console.log('The HTML report, and a screenshot and a trace of each flow that failed, are in ' + outDir + '.');
+console.log('The HTML report, and a screenshot and a trace of each check that failed, are in ' + outDir + '.');
 process.exit(errors || broke ? 1 : 0);
