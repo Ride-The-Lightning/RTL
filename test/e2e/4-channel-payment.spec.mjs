@@ -17,6 +17,7 @@ test.describe(titleOf('flow'), () => {
       const peer = { ...to };
       const invoice = { memo: 'e2e ' + column.id + ' ' + run, sats: 20000 + (index * 1000) };
       let channels = 0;
+      let closed = 0;
 
       await step(page, steps.select, async () => {
         await login(page);
@@ -50,11 +51,13 @@ test.describe(titleOf('flow'), () => {
       });
       await step(page, steps.close, async () => {
         await selectNode(page, from);
+        if (steps.closed) { closed = await sender.closedChannels(page, peer); }
         const open = await sender.closeChannel(page, peer);
         await inMempool();
         mine(6);
         await sender.channelGone(page, peer, open - 1);
       });
+      await step(page, steps.closed, () => sender.channelClosed(page, peer, closed + 1));
     });
   }
 });

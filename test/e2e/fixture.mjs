@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -68,6 +68,7 @@ export const mine = (blocks = 1) => {
   return +bitcoin('getblockcount');
 };
 export const mempoolSize = () => JSON.parse(bitcoin('getrawmempool')).length;
+export const mempoolFeeRates = () => Object.values(JSON.parse(bitcoin('getrawmempool', 'true'))).map((entry) => Math.round(entry.fees.base * 100000000) / entry.vsize);
 export const inMempool = () => until('a transaction to reach the mempool', () => mempoolSize() > 0, { timeout: 30000 });
 export const sendCoins = (address, btc) => bitcoin(miningWallet, 'sendtoaddress', address, btc);
 export const ensureMiningWallet = () => {
@@ -76,8 +77,24 @@ export const ensureMiningWallet = () => {
   }
 };
 
-// Tells one run's invoices and offers from an earlier run's on a fixture that was kept.
+// Tell one run's invoices, offers and amounts from an earlier run's on a fixture that was kept.
 export const run = Date.now().toString(36);
+export const runSats = Math.floor(Date.now() / 1000) % 9000;
+
+// A started container's network interface gets its address a second or two later, and Chrome then drops every request in flight.
+const addresses = '/proc/net/if_inet6';
+const unsettled = () => existsSync(addresses) && readFileSync(addresses, 'utf8').split('\n').map((line) => line.trim().split(/\s+/)).
+  some(([, , , , flags, device]) => device?.startsWith('veth') && (parseInt(flags, 16) & 0x40));
+const started = async (how, service) => {
+  compose([how, service]);
+  await until('the network interface of ' + service, () => !unsettled(), { timeout: 30000, interval: 100 });
+};
+
+export const stopNode = (name) => compose(['stop', name]);
+export const startNode = async (name) => {
+  await started('start', name);
+  await until(name + ' to be back', () => nodeInfo(name).synced, { timeout: 120000 });
+};
 
 export const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 export const until = async (what, check, { timeout = 60000, interval = 1000 } = {}) => {
