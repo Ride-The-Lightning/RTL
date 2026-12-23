@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { loggedOut, login, logout, nodeSetting, nodeSwitcher, publicKey, saveNodeSettings, selectNode, signIn, step } from './app.mjs';
+import {
+  addPeersColumn, loggedOut, login, logout, nodeSetting, nodeSwitcher, peersColumn, publicKey, resetLayout, saveNodeSettings, selectNode, signIn, step
+} from './app.mjs';
 import { cases, titleOf } from './define.mjs';
 import { nodeInfo, nodes, rtlPassword } from './fixture.mjs';
 
@@ -58,6 +60,27 @@ test.describe(titleOf('rtl'), () => {
         await saveNodeSettings(page);
         await page.reload();
         await expect(await nodeSetting(page, name)).toBeChecked({ checked: original });
+      });
+    });
+  }
+
+  for (const { title, details, column, steps } of cases('rtl', { pick: ['layout'] })) {
+    test(title, details, async ({ page }) => {
+      const name = 'Address';
+      await step(page, steps.add, async () => {
+        await login(page);
+        await selectNode(page, nodes[column.node]);
+        await expect(await peersColumn(page, name)).toHaveCount(0);
+        await addPeersColumn(page, name);
+      });
+      await step(page, steps.shown, async () => {
+        await page.reload();
+        await expect(await peersColumn(page, name)).toBeVisible();
+      });
+      await step(page, steps.reset, async () => {
+        await resetLayout(page);
+        await page.reload();
+        await expect(await peersColumn(page, name)).toHaveCount(0);
       });
     });
   }

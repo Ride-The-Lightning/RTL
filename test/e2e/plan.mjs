@@ -102,6 +102,11 @@ export const tables = [
       { id: 'kept', title: 'The change is kept after a reload' },
       { id: 'restore', title: 'The setting is changed back' }
     ], { node: 'carol' }),
+    rtl('layout', 'Page layout', [
+      { id: 'add', title: 'A column is added to a table' },
+      { id: 'shown', title: 'The table shows the column' },
+      { id: 'reset', title: 'Reset to default takes it away' }
+    ], { node: 'carol' }),
     rtl('password', 'Password change', [
       { id: 'change', title: 'The password is changed' },
       { id: 'old', title: 'The old password is refused' },
@@ -113,6 +118,25 @@ export const tables = [
       { id: 'wrong', title: 'A wrong code is refused' },
       { id: 'login', title: 'The password and a code log in' },
       { id: 'disable', title: 'Two-factor authentication is switched off' }
+    ]),
+    rtl('default', 'Default node', [
+      { id: 'set', title: 'Another node is made the default, and RTL restarted' },
+      { id: 'opens', title: 'The next login opens on that node' },
+      { id: 'restore', title: 'The default is changed back' }
+    ], { node: 'bob' }),
+    rtl('session', 'Session end', [
+      { id: 'idle', title: 'An hour without activity logs out' },
+      { id: 'restart', title: 'A restart of RTL ends the session' }
+    ]),
+    rtl('lockout', 'Lockout', [
+      { id: 'lock', title: 'Five wrong passwords lock the login' },
+      { id: 'refused', title: 'The password is refused while locked' },
+      { id: 'restart', title: 'The password logs in once RTL is restarted' }
+    ]),
+    rtl('forced', 'Default password', [
+      { id: 'parked', title: 'A login with the default password opens the password change' },
+      { id: 'change', title: 'Changing the password opens RTL' },
+      { id: 'login', title: 'The new password logs in' }
     ])
   ] }
 ];
