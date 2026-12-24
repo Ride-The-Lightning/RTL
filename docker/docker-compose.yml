@@ -51,7 +51,7 @@ services:
   bitcoind:
     container_name: ${COMPOSE_PROJECT_NAME}_bitcoind
     build: ./bitcoind
-    image: rtldev/bitcoind:31.1
+    image: rtldev/bitcoind:32.1
     restart: unless-stopped
     command:
       - bitcoind
@@ -84,7 +84,7 @@ services:
   # (https://alice:8080) or TLS validation fails.
   alice:
     <<: *lnd
-    image: lightninglabs/lnd:v0.21.2-beta
+    image: lightninglabs/lnd:v0.21.8-beta
     container_name: ${COMPOSE_PROJECT_NAME}_alice
     networks:
       default:
@@ -117,7 +117,7 @@ services:
 
   bob:
     <<: *lnd
-    image: lightninglabs/lnd:v0.20.3-beta
+    image: lightninglabs/lnd:v0.21.8-beta
     container_name: ${COMPOSE_PROJECT_NAME}_bob
     networks:
       default:
@@ -150,7 +150,7 @@ services:
 
   carol:
     <<: *lnd
-    image: lightninglabs/lnd:v0.21.2-beta
+    image: lightninglabs/lnd:v0.21.8-beta
     container_name: ${COMPOSE_PROJECT_NAME}_carol
     networks:
       default:
@@ -233,7 +233,7 @@ services:
   # 127.0.0.1 would only be reachable from inside this container. Protocol stays https
   # (clnrest default, self-signed) — RTL connects with rejectUnauthorized:false.
   cln:
-    image: elementsproject/lightningd:v26.06.8
+    image: elementsproject/lightningd:v26.12.1
     container_name: ${COMPOSE_PROJECT_NAME}_cln
     networks:
       default:
@@ -280,7 +280,7 @@ services:
   eclair-wallet-init:
     container_name: ${COMPOSE_PROJECT_NAME}_eclair_wallet_init
     build: ./bitcoind
-    image: rtldev/bitcoind:31.1
+    image: rtldev/bitcoind:32.1
     depends_on:
       - bitcoind
     entrypoint: ["/bin/sh", "-c"]
@@ -306,7 +306,7 @@ services:
   # so that arg must still be present for the substitution to happen.
   eclair:
     build: ./eclair
-    image: rtldev/eclair:0.14.2
+    image: rtldev/eclair:0.14.10
     container_name: ${COMPOSE_PROJECT_NAME}_eclair
     networks:
       default:

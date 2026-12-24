@@ -1,17 +1,17 @@
 # bitcoind for the regtest fixture, from Bitcoin Core's official release binaries.
 #
-# Polar publishes nothing newer than bitcoind 30.0, and Eclair 0.14.1+ needs 31.x.
+# Polar publishes nothing newer than bitcoind 30.0, and Eclair 0.14.8+ needs 32.x.
 # The tarball is checked against the SHA-256 below, copied from the release's
 # SHA256SUMS. To bump: download SHA256SUMS and SHA256SUMS.asc from
 # https://bitcoincore.org/bin/bitcoin-core-<version>/, verify the signatures
 # against https://github.com/bitcoin-core/guix.sigs/tree/main/builder-keys, then
-# update the version and both hashes. 31.1: 11 good builder signatures, 0 bad.
+# update the version and both hashes. 32.1: 8 good builder signatures, 0 bad.
 
 FROM debian:bookworm-slim
 
-ARG BITCOIN_VERSION=31.1
-ARG SHA256_X86_64=b80d9c3e04da78fb6f0569685673418cf686fadba9042d926d13fb87ff503f9e
-ARG SHA256_AARCH64=dcf1873f2208ba4f962f3398d47e154c39c0084be8f4553e05c940d0ace3d004
+ARG BITCOIN_VERSION=32.1
+ARG SHA256_X86_64=61545c17c3120fb7412f896d248b11993af04ec8817aad3649c55b2afb044963
+ARG SHA256_AARCH64=7ed37c7373eb6aa3e3f72842596a1afeba1b223717033cade9842b25773e1922
 ARG TARGETARCH
 
 RUN set -eux; \
