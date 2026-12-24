@@ -261,6 +261,10 @@ button.mdc-button.mat-mdc-button-base {
   padding-bottom: $gap*2 !important;
 }
 
+.page-sub-title-container div[fxLayout="row"] > mat-form-field + mat-form-field {
+  margin-left: $gap;
+}
+
 .overflow-wrap {
   overflow-wrap: break-word !important;
   overflow: hidden;
