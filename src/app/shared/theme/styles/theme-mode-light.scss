@@ -176,9 +176,9 @@
     border: 1px solid $foreground-divider;
   }
   .dashboard-card .mat-mdc-card-header .mat-mdc-card-title {
-    color:  $foreground-disabled;
+    color:  $foreground-secondary-text;
     & .ng-fa-icon {
-      color:  $foreground-disabled;
+      color:  $foreground-secondary-text;
     }
   }
   .dashboard-info-title {
