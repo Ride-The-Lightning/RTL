@@ -9,7 +9,7 @@
         <div *ngFor="let link of links" routerLink="{{link.link}}" tabindex="1" role="tab" mat-tab-link class="mat-tab-label" [active]="activeLink === link.link" (click)="activeLink = link.link">{{link.name}}</div>
       </nav>
       <mat-tab-nav-panel #tabPanel />
-      <div fxLayout="column" fxFlex="100" fxLayoutAlign="space-between stretch" class="mat-tab-body-wrapper">
+      <div fxLayout="column" fxFlex="100" fxLayoutAlign="space-between stretch" class="padding-gap-x-large">
         <router-outlet />
       </div>
     </mat-card-content>
