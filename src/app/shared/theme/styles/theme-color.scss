@@ -12,7 +12,7 @@
   $accent: map.get($theme, accent);
   $accent-color: map.get($accent, 500);
   $warn: map.get($theme, warn);
-  $warn-color: map.get($warn, 500);
+  $warn-color: map.get($warn, default);
   $foreground: map.get($theme, foreground);
   $foreground-base: map.get($foreground, base); // 1
   $foreground-text: map.get($foreground, text); //.87
