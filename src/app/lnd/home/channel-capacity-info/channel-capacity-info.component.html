@@ -2,12 +2,12 @@
   <div fxLayout="column" fxFlex="8" fxLayoutAlign="end start">
     <span class="dashboard-capacity-header this-channel-capacity">Total Capacity</span>
     <div fxLayout="row" fxLayoutAlign="space-between start" class="w-100">
-      <mat-hint fxFlex="40" fxLayoutAlign="start center" class="font-size-90"><strong class="font-weight-900 mr-5px">Local:</strong>{{channelBalances?.localBalance || 0 | number}} Sats</mat-hint>
+      <mat-hint fxFlex="40" fxLayoutAlign="start center" class="font-size-90"><strong class="font-bold-700 mr-5px">Local:</strong>{{channelBalances?.localBalance || 0 | number}} Sats</mat-hint>
       <mat-hint fxFlex="20" fxLayoutAlign="center center" class="font-size-90">
         <fa-icon class="mr-3px" matTooltip="Balance Score" [icon]="faBalanceScale" />
         ({{channelBalances?.balancedness || 0 | number}})
       </mat-hint>
-      <mat-hint fxFlex="40" fxLayoutAlign="end center" class="font-size-90"><strong class="font-weight-900 mr-5px">Remote:</strong>{{channelBalances?.remoteBalance || 0 | number}} Sats</mat-hint>
+      <mat-hint fxFlex="40" fxLayoutAlign="end center" class="font-size-90"><strong class="font-bold-700 mr-5px">Remote:</strong>{{channelBalances?.remoteBalance || 0 | number}} Sats</mat-hint>
     </div>
     <mat-progress-bar value="{{channelBalances?.localBalance && channelBalances?.localBalance > 0 ? ((+channelBalances?.localBalance/((+channelBalances?.localBalance)+(+channelBalances?.remoteBalance)))*100) : 0}}" class="dashboard-progress-bar this-channel-bar" mode="determinate" color="accent" />
   </div>
@@ -19,12 +19,12 @@
           {{(channel.remote_alias || channel.remote_pubkey || '') | slice:0:24}}{{(channel.remote_alias || channel.remote_pubkey || '').length > 25 ? '...' : ''}}
         </a>
         <div fxLayout="row" fxLayoutAlign="space-between start" class="w-100">
-          <mat-hint fxFlex="40" fxLayoutAlign="start center" class="font-size-90 color-primary"><strong class="font-weight-900 mr-5px">Local:</strong>{{channel.local_balance || 0 | number}} Sats</mat-hint>
+          <mat-hint fxFlex="40" fxLayoutAlign="start center" class="font-size-90 color-primary"><strong class="font-bold-700 mr-5px">Local:</strong>{{channel.local_balance || 0 | number}} Sats</mat-hint>
           <mat-hint fxFlex="20" fxLayoutAlign="center center" class="font-size-90 color-primary">
             <fa-icon class="color-primary mr-3px" matTooltip="Balance Score" [icon]="faBalanceScale" />
             ({{channel.balancedness || 0 | number}})
           </mat-hint>
-          <mat-hint fxFlex="40" fxLayoutAlign="end center" class="font-size-90 color-primary"><strong class="font-weight-900 mr-5px">Remote:</strong>{{channel.remote_balance || 0 | number}} Sats</mat-hint>
+          <mat-hint fxFlex="40" fxLayoutAlign="end center" class="font-size-90 color-primary"><strong class="font-bold-700 mr-5px">Remote:</strong>{{channel.remote_balance || 0 | number}} Sats</mat-hint>
         </div>
         <mat-progress-bar value="{{channel.local_balance && channel.local_balance > 0 ? ((+channel.local_balance/((+channel.local_balance)+(+channel.remote_balance)))*100) : 0}}" class="dashboard-progress-bar" mode="determinate" />
       </div>
