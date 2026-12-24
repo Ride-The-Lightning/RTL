@@ -1,0 +1,126 @@
+@use 'sass:map';
+
+$font-family: 'Roboto', sans-serif;
+
+$gap: 0.5rem;
+$space: (
+  'xs': $gap * 0.5,
+  'sm': $gap,
+  'md': $gap * 1.25,
+  'lg': $gap * 2,
+  'xl': $gap * 2.5,
+  '2xl': $gap * 4,
+  '3xl': $gap * 5
+);
+
+$radius: 2px;
+$radius-round: 50%;
+
+$font-size: (
+  'caption': 0.8rem,
+  'small': 0.9rem,
+  'body': 1rem,
+  'title': 1.1rem,
+  'heading': 1.2rem,
+  'display': 3rem
+);
+$font-weight: (
+  'regular': 400,
+  'medium': 500,
+  'bold': 700
+);
+
+$yellow-color: #ffbd2e;
+$yellow-alert-color: #856404;
+$yellow-background-color: #fff3cd;
+$green-color: #28ca43;
+$green-background-color: #d4edda;
+$red-color: #c62828;
+$red-background-color: #f8d7da;
+$blue-color: #004085;
+$blue-background-color: #cce5ff;
+$grey-color: #CCCCCC;
+$dark-background-color: #050505;
+$dark-card-background-color: #121212;
+
+$status: (
+  'success': $green-color,
+  'warning': $yellow-color,
+  'danger': $red-color,
+  'neutral': $grey-color
+);
+
+$alert: (
+  'day': (
+    'info': ('text': $blue-color, 'background': $blue-background-color, 'border': $blue-color),
+    'warn': ('text': $yellow-alert-color, 'background': $yellow-background-color, 'border': $yellow-alert-color),
+    'danger': ('text': $red-color, 'background': $red-background-color, 'border': $red-color),
+    'success': ('text': $green-color, 'background': $green-background-color, 'border': $green-color)
+  ),
+  'night': (
+    'info': ('text': $blue-color, 'background': $blue-background-color, 'border': $blue-color),
+    'warn': ('text': $yellow-alert-color, 'background': $yellow-background-color, 'border': $yellow-alert-color),
+    'danger': ('text': $red-color, 'background': $red-background-color, 'border': $red-color),
+    'success': ('text': $green-color, 'background': $green-background-color, 'border': $green-color)
+  )
+);
+
+@function space($step) {
+  @if not map.has-key($space, $step) {
+    @error 'Unknown spacing step `#{$step}`.';
+  }
+  @return map.get($space, $step);
+}
+
+@function font-size($step) {
+  @if not map.has-key($font-size, $step) {
+    @error 'Unknown font size `#{$step}`.';
+  }
+  @return map.get($font-size, $step);
+}
+
+@function font-weight($step) {
+  @if not map.has-key($font-weight, $step) {
+    @error 'Unknown font weight `#{$step}`.';
+  }
+  @return map.get($font-weight, $step);
+}
+
+@mixin custom-properties {
+  @each $step, $value in $space {
+    --rtl-space-#{$step}: #{$value};
+  }
+  --rtl-radius: #{$radius};
+  --rtl-radius-round: #{$radius-round};
+  @each $step, $value in $font-size {
+    --rtl-font-size-#{$step}: #{$value};
+  }
+  @each $step, $value in $font-weight {
+    --rtl-font-weight-#{$step}: #{$value};
+  }
+  @each $name, $value in $status {
+    --rtl-color-#{$name}: #{$value};
+  }
+}
+
+@mixin mode-custom-properties($mode) {
+  @each $variant, $roles in map.get($alert, $mode) {
+    @each $role, $value in $roles {
+      --rtl-alert-#{$variant}-#{$role}: #{$value};
+    }
+  }
+}
+
+@mixin skin-custom-properties($theme) {
+  $primary: map.get($theme, primary);
+  $foreground: map.get($theme, foreground);
+  --rtl-color-primary: #{map.get($primary, 500)};
+  --rtl-color-primary-lighter: #{map.get($primary, lighter)};
+  --rtl-color-primary-darker: #{map.get($primary, darker)};
+  --rtl-color-accent: #{map.get(map.get($theme, accent), 500)};
+  --rtl-color-warn: #{map.get(map.get($theme, warn), 500)};
+  --rtl-color-text: #{map.get($foreground, text)};
+  --rtl-color-text-secondary: #{map.get($foreground, secondary-text)};
+  --rtl-color-text-disabled: #{map.get($foreground, disabled)};
+  --rtl-color-divider: #{map.get($foreground, divider)};
+}
