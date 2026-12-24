@@ -1,18 +1,18 @@
-<div fxLayout="row" fxLayoutAlign="space-between stretch" fxFlex="100" class="padding-gap-x">
-  <div fxLayout="row" fxLayoutAlign="start center" fxFlex="20">
+<div fxLayout="row" fxLayout.xs="row wrap" fxLayoutAlign="space-between stretch" fxFlex="100" class="padding-gap-x">
+  <div fxLayout="row" fxLayoutAlign="start center" fxFlex="20" fxFlex.xs="50" fxFlexOrder.xs="2">
     <button mat-icon-button color="primary" type="button" class="pr-4" (click)="onStepChange('FIRST')"><mat-icon>skip_previous</mat-icon></button>
     <button mat-icon-button color="primary" type="button" [disabled]="disablePrev" (click)="onStepChange('PREVIOUS')"><mat-icon>navigate_before</mat-icon></button>
   </div>
   <ng-container *ngIf="animationDirection === 'forward'" [ngTemplateOutlet]="controlsPanel" [ngTemplateOutletContext]="{animationDirection:'forward'}" />
   <ng-container *ngIf="animationDirection === 'backward'" [ngTemplateOutlet]="controlsPanel" [ngTemplateOutletContext]="{animationDirection:'backward'}" />
   <ng-container *ngIf="animationDirection === ''" [ngTemplateOutlet]="controlsPanel" [ngTemplateOutletContext]="{animationDirection:''}" />
-  <div fxLayout="row" fxLayoutAlign="end center" fxFlex="20">
+  <div fxLayout="row" fxLayoutAlign="end center" fxFlex="20" fxFlex.xs="50" fxFlexOrder.xs="3">
     <button mat-icon-button color="primary" type="button" class="pr-4" [disabled]="disableNext" (click)="onStepChange('NEXT')"><mat-icon>navigate_next</mat-icon></button>
     <button mat-icon-button color="primary" type="button" (click)="onStepChange('LAST')"><mat-icon>skip_next</mat-icon></button>
   </div>
 </div>
 <ng-template #controlsPanel let-item='animationDirection'>
-  <div fxLayout="row" fxLayoutAlign="center center" fxFlex="58" [@sliderAnimation]="animationDirection">
+  <div fxLayout="row" fxLayoutAlign="center center" fxLayoutAlign.xs="center start" fxFlex="58" fxFlex.xs="100" fxFlexOrder.xs="1" [@sliderAnimation]="animationDirection">
     <div fxFlex="50" fxLayoutAlign="center center" fxLayoutAlign.gt-xs="end center" class="font-bold-700">
       <mat-form-field subscriptSizing="dynamic" fxLayout="column" fxFlex="100" fxFlex.gt-sm="40" fxLayoutAlign="center end">
         <mat-label>Scroll Range</mat-label>
@@ -24,14 +24,14 @@
       </mat-form-field>
     </div>
     <div fxFlex="50" fxLayout="row" fxLayoutAlign="center center" fxLayoutAlign.gt-xs="start center">
-      <mat-form-field *ngIf="selScrollRange === scrollRanges[0]" monthlyDate fxLayoutAlign="center center">
+      <mat-form-field *ngIf="selScrollRange === scrollRanges[0]" monthlyDate fxLayout.xs="column" fxFlex.xs="100" fxLayoutAlign="center center">
         <mat-label>Monthly Date</mat-label>
         <input #monthlyDt="ngModel" matInput name="monthlyDate"
         readonly [matDatepicker]="monthlyDatepicker" [min]="first" [max]="last" [(ngModel)]="selectedValue">
         <mat-datepicker-toggle matSuffix [for]="monthlyDatepicker" />
         <mat-datepicker #monthlyDatepicker startView="year" [startAt]="selectedValue" (monthSelected)="onMonthSelected($event)" (dateSelected)="onMonthSelected($event)" />
       </mat-form-field>
-      <mat-form-field *ngIf="selScrollRange === scrollRanges[1]" yearlyDate fxLayoutAlign="center center">
+      <mat-form-field *ngIf="selScrollRange === scrollRanges[1]" yearlyDate fxLayout.xs="column" fxFlex.xs="100" fxLayoutAlign="center center">
         <mat-label>Yearly Date</mat-label>
         <input #yearlyDt="ngModel" matInput name="yearlyDate"
         readonly [matDatepicker]="yearlyDatepicker" [min]="first" [max]="last" [(ngModel)]="selectedValue">
