@@ -134,6 +134,9 @@
     background: none;
     & thead tr th:not(:first-of-type), tbody tr td:not(:first-of-type) {
       padding-left: ($gap*1.25);
+      @include for_screensize(phone) {
+        padding-left: $gap;
+      }
     }
     & tbody tr td.mat-mdc-cell {
       @include for_screensize(tab-land) {
@@ -193,15 +196,6 @@
     color: $foreground-text;
     font-weight: var(--rtl-font-weight-medium);
     padding: $gap $gap $gap $gap*2;
-    @include for_screensize(tab-land) {
-      padding: $gap $gap $gap $gap;
-    }
-    @include for_screensize(tab-port) {
-      padding: $gap $gap $gap math.div($gap, 2);
-    }
-    @include for_screensize(phone) {
-      padding: $gap $gap $gap math.div($gap, 4);
-    }
     & .page-title-img svg {
       color: $foreground-text;
     }
@@ -242,10 +236,16 @@
     min-height: ($gap*4.5);
     float: right;
     min-width: $table-actions-min-width;
+    @include for_screensize(phone) {
+      min-width: $table-actions-min-width - 1rem;
+    }
   }
 
   .table-actions-button {
     min-width: $table-actions-min-width;
+    @include for_screensize(phone) {
+      min-width: $table-actions-min-width - 1rem;
+    }
   }
 
   .mat-drawer-inner-container {

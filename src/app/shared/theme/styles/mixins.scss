@@ -54,6 +54,10 @@ ORDER: Base + typography > general layout + grid > page layout > components
     min-width: $table-actions-min-width;
     width: $table-actions-min-width;
     margin: 0;
+    @include for_screensize(phone) {
+      min-width: $table-actions-min-width - 1rem;
+      width: $table-actions-min-width - 1rem;
+    }
   }
   & .btn-#{$prefix}-info {
     min-width: $table-actions-min-width - 1rem;
