@@ -53,6 +53,11 @@ this release should add its entry under the appropriate section below.
   dialog sent an empty fee rate, which the node rejects (seen on v26.06.8); it is now left out,
   so the node uses its default
   ([#1877](https://github.com/Ride-The-Lightning/RTL/pull/1877)).
+- Eclair: Routing (Forwarding History, Routing Peers) and Reports (Routing, Transactions) no
+  longer stay empty until Lightning > Transactions has been opened, and empty again after each
+  page reload. Since 0.15.1 the payments these screens read were fetched only by the payments
+  table; they are now fetched when the node loads, as on LND and Core Lightning
+  ([#1880](https://github.com/Ride-The-Lightning/RTL/pull/1880)).
 
 ## Enhancements
 
