@@ -21,8 +21,8 @@ import { ECLInvoiceInformationComponent } from '../transactions/invoice-informat
 
 import { ECLEffects, ECL_PAYMENT_STATUS_CHECK_DURATION_MS, ECL_PAYMENT_STATUS_CHECK_INTERVAL_MS } from './ecl.effects';
 import {
-  closeChannel, createInvoice, disconnectPeer, fetchChannels, fetchInfoECL, fetchOnchainBalance, fetchPeers, getNewAddress, getQueryRoutes, invoiceLookup,
-  peerLookup, removePeer, saveNewChannel, saveNewPeer, sendPayment, setActiveChannels, setChannelsStatus, setInactiveChannels,
+  closeChannel, createInvoice, disconnectPeer, fetchChannels, fetchInfoECL, fetchOnchainBalance, fetchPayments, fetchPeers, getNewAddress, getQueryRoutes,
+  invoiceLookup, peerLookup, removePeer, resetECLStore, saveNewChannel, saveNewPeer, sendPayment, setActiveChannels, setChannelsStatus, setInactiveChannels,
   setLightningBalance, setNewAddress, setPendingChannels, updateChannel, updateChannelState, updateECLAPICallStatus, updateInvoice, updateRelayedPayment
 } from './ecl.actions';
 import { closeAllDialogs, closeSpinner, logout, openSnackBar, setSelectedNode } from '../../store/rtl.actions';
@@ -398,6 +398,49 @@ describe('ECL Effects: infoFetch, channel categorization, WebSocket events, and 
     actions.next(setSelectedNode({ payload: { uiMessage: UI_MESSAGES.NO_SPINNER, prevLnNodeIndex: 1, currentLnNode: { index: 2 } as any, isInitialSetup: false } }));
     expect(inFlight.cancelled).toBeTrue();
     sub.unsubscribe();
+  });
+
+  // The routing screens and the reports read the payments, and no screen of theirs asks for them.
+  describe('payments of a node that has just loaded', () => {
+    const paymentFetches = () => dispatchSpy.calls.allArgs().map(([action]) => action).filter((action) => action.type === fetchPayments.type);
+    const loadNode = () => {
+      actions.next(fetchInfoECL({ payload: { loadPage: 'HOME' } }));
+      const sub = effects.infoFetchECL.subscribe();
+      httpTestingController.expectOne((req) => req.url.endsWith('/ecl/getinfo')).flush({ nodeId: '02ecl', alias: 'ecl-alice', network: 'regtest', version: '0.10.0' });
+      sub.unsubscribe();
+    };
+    const callsAre = (FetchChannels: APICallStatusEnum, FetchPeers: APICallStatusEnum) => {
+      const store = TestBed.inject(MockStore);
+      store.overrideSelector(allAPIsCallStatus, { ...initECLState.apisCallStatus, FetchChannels: { status: FetchChannels }, FetchPeers: { status: FetchPeers } });
+      store.refreshState();
+    };
+
+    it('are all fetched, once, when the channels and the peers are in the store', () => {
+      loadNode();
+      expect(paymentFetches()).toEqual([]);
+      callsAre(APICallStatusEnum.COMPLETED, APICallStatusEnum.INITIATED);
+      expect(paymentFetches()).toEqual([]);
+      callsAre(APICallStatusEnum.COMPLETED, APICallStatusEnum.COMPLETED);
+      expect(paymentFetches()).toEqual([fetchPayments({ payload: { count: 1000000, skip: 0 } })]);
+      callsAre(APICallStatusEnum.INITIATED, APICallStatusEnum.COMPLETED);
+      callsAre(APICallStatusEnum.COMPLETED, APICallStatusEnum.COMPLETED);
+      expect(paymentFetches().length).toBe(1);
+    });
+
+    it('are fetched when the channels or the peers could not be', () => {
+      loadNode();
+      callsAre(APICallStatusEnum.ERROR, APICallStatusEnum.INITIATED);
+      expect(paymentFetches()).toEqual([]);
+      callsAre(APICallStatusEnum.ERROR, APICallStatusEnum.ERROR);
+      expect(paymentFetches()).toEqual([fetchPayments({ payload: { count: 1000000, skip: 0 } })]);
+    });
+
+    it('are not fetched when the store is reset for another node first', () => {
+      loadNode();
+      actions.next(resetECLStore());
+      callsAre(APICallStatusEnum.COMPLETED, APICallStatusEnum.COMPLETED);
+      expect(paymentFetches()).toEqual([]);
+    });
   });
 
   it('should categorize channels into active/pending/inactive, sort active by balancedness, and compute balances', () => {

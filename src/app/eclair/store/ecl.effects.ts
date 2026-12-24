@@ -860,6 +860,12 @@ export class ECLEffects implements OnDestroy {
     this.store.dispatch(fetchFees());
     this.store.dispatch(fetchOnchainBalance());
     this.store.dispatch(fetchPeers());
+    // Payments take their channel and peer aliases from the store when they arrive, so they are fetched once both are in.
+    this.store.select(allAPIsCallStatus).pipe(
+      filter((calls: ApiCallsListECL) => [calls.FetchChannels, calls.FetchPeers].every((call) => call.status === APICallStatusEnum.COMPLETED || call.status === APICallStatusEnum.ERROR)),
+      take(1),
+      takeUntil(this.actions.pipe(ofType(ECLActions.RESET_ECL_STORE)))
+    ).subscribe(() => this.store.dispatch(fetchPayments({ payload: { count: 1000000, skip: 0 } })));
   }
 
   handleErrorWithoutAlert(actionName: string, uiMessage: string, genericErrorMessage: string, err: { status: number, error: any }) {
