@@ -54,12 +54,6 @@
     }
   }
   .mdc-tab__text-label {
-    &.mdc-tab__text-label-active {
-      color: $primary-darker;
-      & .tab-badge .mat-badge-content {
-        background: $primary-darker;
-      }
-    }
     & .tab-badge .mat-badge-content {
       color: $dark-card-background-color;
       background: $foreground-secondary-text;
@@ -104,27 +98,10 @@
       color: $accent-color;
     }
   }
-  .mat-mdc-tab-group.mat-primary .mat-ink-bar, .mat-mdc-tab-nav-bar.mat-primary .mat-ink-bar {
-    background-color: $primary-darker;
-  }
   .cc-data-block .cc-data-title {
     color: $primary-darker;
   }
-  .mat-stroked-button.mat-primary {
-    border-color: $primary-darker;
-    color: $primary-darker;
-  }
-  .mat-stroked-button.mat-primary:hover .mat-button-focus-overlay {
-    background-color: white;
-    opacity: 0.09;
-  }    
-  .mat-stroked-button.mat-accent {
-    border-color: $accent-color;
-  }
-  .mat-stroked-button.mat-warn {
-    border-color: $warn-color;
-  }
-  .active-link, .active-link .fa-icon-small, .mat-select-panel .mat-option.mat-active, .mat-select-panel .mat-option.mat-active .fa-icon-small {
+  .active-link, .active-link .fa-icon-small {
     color: $primary-darker; 
     font-weight: var(--rtl-font-weight-medium);
     cursor: pointer;
@@ -208,17 +185,11 @@
     border-color: $primary-darker;
   }
   .mdc-list-item--selected .mdc-list-item__primary-text, .mdc-list-item--activated .mdc-list-item__primary-text,  
-  .mat-mdc-tab:not(.mat-mdc-tab-disabled).mdc-tab--active .mdc-tab__text-label, .mat-mdc-tab-link:not(.mat-mdc-tab-disabled).mdc-tab--active .mdc-tab__text-label,  .mat-autocomplete-panel .mat-option.mat-selected:not(.mat-active):not(:hover):not(.mat-option-disabled),
-  .mat-autocomplete-panel .mat-option.mat-selected:not(.mat-active):not(:hover),
-  .mat-option.mat-selected:not(.mat-option-multiple):not(.mat-option-disabled) {
+  .mat-mdc-tab:not(.mat-mdc-tab-disabled).mdc-tab--active .mdc-tab__text-label, .mat-mdc-tab-link:not(.mat-mdc-tab-disabled).mdc-tab--active .mdc-tab__text-label {
     color: $primary-darker; 
   }
 
-  .mat-tree-node:hover, .mat-nested-tree-node-parent:hover, .mat-select-panel .mat-option:hover, .mat-menu-panel .mat-menu-content .mat-menu-item:hover,
-    .mat-autocomplete-panel .mat-option.mat-active,
-    .mat-autocomplete-panel .mat-option.mat-selected.mat-active,
-    .mat-autocomplete-panel .mat-option:hover:not(.mat-option-disabled),
-    .mat-autocomplete-panel .mat-option:focus:not(.mat-option-disabled) {
+  .mat-tree-node:hover, .mat-nested-tree-node-parent:hover {
     color: $primary-darker; 
     cursor: pointer;
     background: $hover-background-dark;
@@ -236,9 +207,6 @@
   .selected-color {
     border-color: $primary-lighter;
   }
-  .mat-progress-bar-fill::after {
-    background-color: map.get($primary, 600);
-  }
   .chart-legend .legend-label:hover, .chart-legend .legend-label .active .legend-label-text {
     color: $foreground-text !important;
   } 
@@ -246,20 +214,11 @@
     & .cdk-overlay-dark-backdrop {
       background: rgba(0, 0, 0, 0.6);
     }
-    & .cdk-global-overlay-wrapper .mat-dialog-container .spinner-container {
-      color: $primary-darker;
-    }
     & .mat-mdc-progress-spinner .mdc-circular-progress__determinate-circle,
     & .mat-mdc-progress-spinner .mdc-circular-progress__indeterminate-circle-graphic {
       stroke: $primary-darker;
     }
   }
-  .mat-primary .mat-option.mat-selected:not(.mat-option-disabled) {
-    color: $primary-darker;
-  }
-  .mat-select-panel {
-    background-color: $dark-card-background-color;
-  }  
   .mat-tree {
     background: $dark-card-background-color;
   }
@@ -280,12 +239,6 @@
   }
   .dashboard-capacity-header {
     color: $foreground-text;
-  }
-  .mat-progress-bar.this-channel-bar .mat-progress-bar-fill::after {
-    background-color: map.get($accent, A200);
-  }
-  .mat-progress-bar.this-channel-bar .mat-progress-bar-buffer {
-    background-color: map.get($accent, 400);
   }
   .color-primary {
     color:  $primary-darker !important;
@@ -353,45 +306,11 @@
     & .fill-color-primary-lighter { fill: $primary-lighter; }
     & .fill-color-primary-darker { fill: $primary-darker; }
   }
-  .mat-select-value, .mat-select-arrow {
-    color: $foreground-text;
-  }
   
-  .mat-form-field-disabled {
-    & .mat-form-field-underline{
-      background-color: transparent;
-      background-image: linear-gradient(90deg,rgba(0,0,0,.42) 0,rgba(0,0,0,.42) 33%,transparent 0);
-      background-size: 5px 100%;
-      height: 1.4px;
-    }
-    & .mat-form-field-flex {
-      background-color: $hover-background-dark;
-    }
-  }  
-
-  .mat-slide-toggle-bar, .mat-step-header .mat-step-icon:not(.mat-step-icon-selected) {
+  .mat-step-header .mat-step-icon:not(.mat-step-icon-selected) {
     background-color: map.get($background, lightest-background);
   }
 
-  .mat-slide-toggle.mat-disabled {
-    opacity: 1;
-    & .mat-slide-toggle-content {
-      background-color: $hover-background-dark;
-    }
-    & .mat-slide-toggle-label {
-      cursor: not-allowed !important;
-    }
-  }
-
-  .mat-button.mat-primary, .mat-icon-button.mat-primary, .mat-stroked-button.mat-primary {
-    color: $primary-darker;
-  }
-
-  tr.alert.alert-warn {
-    & .mat-cell, .mat-header-cell, .mat-footer-cell {
-      color: $yellow-alert-color;
-    }
-  }
   .material-icons {
     &.info-icon {
       font-size: 100%;
