@@ -19,7 +19,7 @@
                 <rtl-loop-quote termCaption="min" [quote]="minQuote" [panelExpanded]="false" [showPanel]="true" />
                 <rtl-loop-quote termCaption="max" [quote]="maxQuote" [panelExpanded]="false" [showPanel]="true" />
               </div>
-              <div fxLayout="row wrap" fxFlex="100" fxLayoutAlign="space-between center" class="mt-1">
+              <div fxLayout="row wrap" fxFlex="100" fxLayoutAlign="space-between center" class="mt-1 gap-x">
                 <mat-form-field [ngClass]="direction === LoopTypeEnum.LOOP_OUT ? 'flex-35' : 'flex-48'">
                   <mat-label>Amount</mat-label>
                   <input autoFocus matInput type="number" tabindex="1" formControlName="amount" required [step]="1000">

@@ -1354,6 +1354,7 @@ th.mdc-data-table__header-cell:last-of-type, td.mdc-data-table__cell:last-of-typ
 .flex-83 { flex: 1 1 83%; }
 .flex-91 { flex: 1 1 91%; }
 .flex-100 { flex: 1 1 100%; }
+.gap-x { column-gap: $gap; }
 
 .align-center-start {
   display: flex;
