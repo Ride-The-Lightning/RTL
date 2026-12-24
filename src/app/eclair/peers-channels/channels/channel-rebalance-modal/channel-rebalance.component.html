@@ -1,13 +1,8 @@
 <div *ngIf="!flgShowInfo" fxLayout="column" [@opacityAnimation]>
-  <mat-card-header class="modal-info-header">
-    <div fxLayout="row" fxFlex="100" fxLayoutAlign="space-between center">
-      <div fxLayoutAlign="start center"><span class="page-title">Channel Rebalance</span></div>
-      <div fxLayoutAlign="end center">
-        <button tabindex="21" class="btn-close-x p-0" mat-button (click)="showInfo()">?</button>
-        <button tabindex="22" class="btn-close-x p-0" mat-button (click)="onClose()">X</button>
-      </div>
-    </div>
-  </mat-card-header>
+  <rtl-dialog-header [closeTabindex]="22" (closed)="onClose()">
+    Channel Rebalance
+    <button rtlDialogHeaderAction tabindex="21" class="btn-close-x p-0" mat-button (click)="showInfo()">?</button>
+  </rtl-dialog-header>
   <mat-card-content class="padding-gap-x-large" [ngClass]="screenSize === screenSizeEnum.XS ? 'xs-scroll-y' : 'info-scroll-y'">
     <div fxLayout="column">
       <div fxLayout="column" fxLayout.gt-sm="row wrap" fxLayoutAlign="space-between stretch">

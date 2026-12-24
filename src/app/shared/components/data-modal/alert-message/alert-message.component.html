@@ -3,12 +3,7 @@
     <qr-code *ngIf="showQRField !== ''" errorCorrectionLevel="L" [value]="showQRField" [size]="200" />
   </div>
   <div [ngClass]="showQRField === '' || screenSize === screenSizeEnum.XS || screenSize === screenSizeEnum.SM ? 'flex-100' : 'flex-70'">
-    <mat-card-header fxLayout="row" fxLayoutAlign="space-between center" class="modal-info-header">
-      <div fxFlex="95" fxLayoutAlign="start start">
-        <span class="page-title">{{data.alertTitle || alertTypeEnum[data.type]}}</span>
-      </div>
-      <button tabindex="3" fxFlex="5" fxLayoutAlign="center center" class="btn-close-x p-0" mat-button (click)="onClose()">X</button>
-    </mat-card-header>
+    <rtl-dialog-header [closeTabindex]="3" (closed)="onClose()">{{data.alertTitle || alertTypeEnum[data.type]}}</rtl-dialog-header>
     <ng-container *ngIf="data.scrollable">
       <mat-card-content #scrollContainer class="padding-gap-x-large" [perfectScrollbar] [ngClass]="{'h-40': data.scrollable}">
         <ng-container *ngTemplateOutlet="contentBlock" />

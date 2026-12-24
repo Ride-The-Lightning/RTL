@@ -1,0 +1,11 @@
+<mat-card-header fxLayout="row" fxLayoutAlign="space-between center" class="modal-info-header">
+  <div fxFlex="95" fxLayoutAlign="start start">
+    <fa-icon *ngIf="icon" class="page-title-img mr-1" [icon]="icon" />
+    <span class="page-title"><ng-content /></span>
+  </div>
+  <ng-content select="[rtlDialogHeaderAction]" />
+  <button *ngIf="closed.observed; else closeDialog" type="button" fxFlex="5" fxLayoutAlign="center center" class="btn-close-x p-0" mat-button [tabindex]="closeTabindex" (click)="closed.emit()">X</button>
+  <ng-template #closeDialog>
+    <button fxFlex="5" fxLayoutAlign="center center" class="btn-close-x p-0" mat-button [tabindex]="closeTabindex" [mat-dialog-close]="false">X</button>
+  </ng-template>
+</mat-card-header>

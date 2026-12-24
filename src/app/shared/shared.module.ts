@@ -72,6 +72,7 @@ import { OnChainGeneratedAddressComponent } from './components/data-modal/on-cha
 import { SpinnerDialogComponent } from './components/data-modal/spinner-dialog/spinner-dialog.component';
 import { AlertMessageComponent } from './components/data-modal/alert-message/alert-message.component';
 import { ConfirmationMessageComponent } from './components/data-modal/confirmation-message/confirmation-message.component';
+import { DialogHeaderComponent } from './components/data-modal/dialog-header/dialog-header.component';
 import { ErrorMessageComponent } from './components/data-modal/error-message/error-message.component';
 import { IsAuthorizedComponent } from './components/data-modal/is-authorized/is-authorized.component';
 import { TwoFactorAuthComponent } from './components/data-modal/two-factor-auth/two-factor-auth.component';
@@ -241,6 +242,7 @@ export const DEFAULT_DATE_FORMAT: MatDateFormats = {
     NodeSettingsComponent,
     PageSettingsComponent,
     ExperimentalSettingsComponent,
+    DialogHeaderComponent,
     CurrencyUnitConverterComponent,
     HorizontalScrollerComponent,
     TransactionsReportTableComponent,
@@ -289,6 +291,7 @@ export const DEFAULT_DATE_FORMAT: MatDateFormats = {
     SpinnerDialogComponent,
     AlertMessageComponent,
     ConfirmationMessageComponent,
+    DialogHeaderComponent,
     ErrorMessageComponent,
     IsAuthorizedComponent,
     TwoFactorAuthComponent,

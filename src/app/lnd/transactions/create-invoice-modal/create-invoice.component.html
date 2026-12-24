@@ -1,11 +1,6 @@
 <div fxLayout="row">
   <div fxFlex="100">
-    <mat-card-header fxLayout="row" fxLayoutAlign="space-between center" class="modal-info-header">
-      <div fxFlex="95" fxLayoutAlign="start start">
-        <span class="page-title">Create Invoice</span>
-      </div>
-      <button fxFlex="5" fxLayoutAlign="center center" class="btn-close-x p-0" default mat-button [mat-dialog-close]="false">X</button>
-    </mat-card-header>
+    <rtl-dialog-header>Create Invoice</rtl-dialog-header>
     <mat-card-content class="padding-gap-x-large">
       <form #addInvoiceForm="ngForm" fxLayout="row wrap" fxLayoutAlign="space-between start" fxFlex="100">
         <mat-form-field fxLayout="column" fxFlex="100" fxLayoutAlign="end start">
