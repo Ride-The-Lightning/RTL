@@ -358,7 +358,7 @@
               <p *ngIf="(!pendingWaitClosingChannels || !pendingWaitClosingChannels?.data || pendingWaitClosingChannels?.data?.length<1) && apiCallStatus.status === apiCallStatusEnum.ERROR">{{errorMessage}}</p>
             </td>
           </ng-container>
-          <tr *matFooterRowDef="['no_pending_wait_closing']" mat-footer-row fxLayoutAlign="start center" [ngClass]="{'py-0': true, 'display-none': pendingWaitClosingChannels && pendingWaitClosingChannels?.data && pendingWaitClosingChannels?.data?.length>0}"></tr>
+          <tr *matFooterRowDef="['no_pending_wait_closing']" mat-footer-row fxLayoutAlign="start center" [ngClass]="{'py-1': true, 'display-none': pendingWaitClosingChannels && pendingWaitClosingChannels?.data && pendingWaitClosingChannels?.data?.length>0}"></tr>
           <tr *matHeaderRowDef="displayedWaitClosingColumns" mat-header-row></tr>
           <tr *matRowDef="let row; columns: displayedWaitClosingColumns;" mat-row></tr>
         </table>

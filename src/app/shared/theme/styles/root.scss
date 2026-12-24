@@ -765,16 +765,6 @@ mat-card-content.mat-mdc-card-content:first-child {
   }
 }
 
-.pl-15px {
-  padding-left: ($gap*2) !important;
-  @include for_screensize(tab-port) {
-    padding-left: math.div($gap, 1.5) !important;
-  }
-  @include for_screensize(phone) {
-    padding-left: math.div($gap, 2) !important;
-  }
-}
-
 .pr-0 {
   padding-right: 0 !important;
 }
@@ -836,16 +826,6 @@ mat-card-content.mat-mdc-card-content:first-child {
   }
   @include for_screensize(phone) {
     padding: 0 2px !important;
-  }
-}
-
-.py-0 {
-  padding: ($gap*1.25) 0 !important;
-  @include for_screensize(tab-port) {
-    padding: $gap 0 !important;
-  }
-  @include for_screensize(phone) {
-    padding: $gap 0 !important;
   }
 }
 
