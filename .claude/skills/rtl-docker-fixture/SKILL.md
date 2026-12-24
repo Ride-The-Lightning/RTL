@@ -11,7 +11,7 @@ BOLT 12 offers on + a **Core Lightning node** (`cln`, with channels to alice and
 Eclair node + RTL wired to all six. bob sits in the middle so it accrues
 forwarding history and RTL's routing screens have data; the CLN node gives RTL's Core
 Lightning screens a real backend (it talks to RTL over clnrest with rune auth). LND comes from
-`lightninglabs/lnd`, CLN from `elementsproject/lightningd`; bitcoind (31.1) and Eclair (0.14.2)
+`lightninglabs/lnd`, CLN from `elementsproject/lightningd`; bitcoind (32.1) and Eclair (0.14.10)
 are built locally from official release artifacts, checked against pinned SHA-256s
 (`docker/bitcoind/`, `docker/eclair/`). All multi-arch, so it works on Apple Silicon.
 **Dev only; every credential is throwaway.**
