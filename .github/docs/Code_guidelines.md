@@ -89,6 +89,41 @@ one; fix each warning or explain it in the pull request. The rest need a person.
   make no real HTTP request, and use `fakeAsync` rather than a real wait for timers.
 - **Add no `eslint-disable`.**
 
+## Styles (`src/app/shared/theme` and component SCSS)
+
+- **Take values from the tokens.** Spacing, corner radius, font sizes and weights, and the
+  status and alert colours are defined once in `shared/theme/styles/tokens.scss`, as Sass
+  values (`$gap`, `space()`, `font-size()`, `font-weight()`) and as `--rtl-*` custom
+  properties. A new rule uses one of them, not a literal, and a new value is added there.
+- **One corner radius.** Use `var(--rtl-radius)`, or `var(--rtl-radius-round)` for a dot.
+  Material components take theirs from the `--mat-*-container-shape` tokens set on
+  `.rtl-container` in `root.scss`; a new Material component gets its token there.
+- **Three font weights**: regular (400), medium (500) and bold (700). Roboto ships no 600, and
+  900 is not used.
+- **Select Material by the classes it renders now** (`.mat-mdc-*`, `.mdc-*`). A selector with
+  a name from before Material 15 (`.mat-button`, `.mat-dialog-container`, `.mat-cell`) compiles
+  and matches nothing, which is how the theme's radius came to apply to half the components.
+- **A rule more than one component needs goes in the theme**, as a class in `root.scss` or a
+  mixin in `mixins.scss` (`table-icon-column`, `table-balancedness-column`,
+  `table-group-actions`), not as a copy in each component's SCSS. Delete a rule when the
+  last template that names its class goes.
+- **Page and tab insets.** A top-level page wraps its content in `inner-sidenav-content`. On
+  a page with tabs, the element around the `router-outlet` carries `padding-gap-x-large`, and
+  the routed component adds no horizontal padding of its own. A component that is also shown
+  on the dashboard (payments, invoices) keeps its own padding.
+- **Nothing sits closer than one spacing step (`$gap`) to the edge of what frames it**: a
+  dialog, card, bordered box, table or panel. Controls side by side are a step apart, and a
+  dialog keeps two steps. This holds at every screen width: on a phone, shrink the padding of
+  a wrapper that has no border, not the padding next to one. Check a new screen at 360px, 768px
+  and full width.
+- **Readable in both modes.** Text is at least 12px and has 4.5:1 contrast on its background,
+  in day and in night mode. Red comes from `var(--rtl-color-danger)`, which is lighter in
+  night mode; the theme's `disabled` colour is for disabled things only. A pressable control
+  is at least 24px on each side.
+- **A dialog starts with `<rtl-dialog-header>`**: the title is its content, `[icon]` and
+  `[closeTabindex]` are optional, and `(closed)` is bound only when the dialog does more on
+  close than `dialogRef.close(false)`. An extra header button takes `rtlDialogHeaderAction`.
+
 ## Frontend libraries
 
 - **RxJS.** `combineLatest` emits nothing until every source has emitted, and
