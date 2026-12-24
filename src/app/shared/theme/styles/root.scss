@@ -1148,7 +1148,7 @@ th.mdc-data-table__header-cell:last-of-type, td.mdc-data-table__cell:last-of-typ
 
 .alert {
   margin-bottom: ($gap*1.25);
-  padding: math.div($gap, 1.5) ($gap*1.25);
+  padding: $gap ($gap*1.25);
   border-radius: var(--rtl-radius);
 }
 
