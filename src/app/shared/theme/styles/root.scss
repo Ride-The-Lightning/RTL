@@ -17,6 +17,10 @@ html {
   }
 }
 
+html {
+  @include custom-properties;
+}
+
 body {
   box-sizing: border-box;
   height: 100%;
