@@ -74,7 +74,7 @@
         <th *matHeaderCellDef mat-header-cell mat-sort-header>Balance Score</th>
         <td *matCellDef="let channel" mat-cell>
           <div fxLayout="row">
-            <mat-hint fxFlex="100" fxLayoutAlign="center center" class="font-size-80">{{channel?.balancedness || 0 | number}}</mat-hint>
+            <mat-hint fxFlex="100" fxLayoutAlign="center center" class="font-size-90">{{channel?.balancedness || 0 | number}}</mat-hint>
           </div>
           <mat-progress-bar value="{{channel.toLocal && channel.toLocal > 0 ? ((+channel.toLocal/((+channel.toLocal)+(+channel.toRemote)))*100) : 0}}" mode="determinate" />
         </td>
