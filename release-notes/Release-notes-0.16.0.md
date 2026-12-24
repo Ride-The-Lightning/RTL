@@ -104,3 +104,8 @@ this release should add its entry under the appropriate section below.
   and does not fail the run. In CI it has a workflow of its own, which runs when a pull request
   is merged into `master` or when started by hand
   ([#1878](https://github.com/Ride-The-Lightning/RTL/pull/1878)).
+- The end-to-end suite also runs once a night on the newest `Release-x.y.z` branch, when
+  something was pushed to it since the previous night's run. The scheduled run takes its steps
+  from `master`'s `e2e.yml` and the suite from the release branch, and a failed one notifies
+  only the person who last edited the workflow's cron line
+  ([#1879](https://github.com/Ride-The-Lightning/RTL/pull/1879)).
