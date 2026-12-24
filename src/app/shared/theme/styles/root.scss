@@ -161,6 +161,10 @@ button.mdc-button {
   }
 }
 
+button.mdc-button.btn-close-x {
+  min-width: 40px;
+}
+
 button.mdc-button.mat-mdc-button-base {
   font-size: 103%;
   font-weight: var(--rtl-font-weight-medium);
