@@ -1,24 +1,26 @@
-<div fxLayout="row" fxLayoutAlign="start center" class="page-title-container">
-  <fa-icon class="page-title-img mr-1" [icon]="faInfinity" />
-  <span class="page-title">Loop (v{{loopInfo?.version || ' Unknown'}})</span>
-  <span *ngIf="autoloopOn" class="ml-2" fxLayoutAlign="start center"><span class="dot tiny-dot green" matTooltip="Loop starts Loop Out swaps by itself" matTooltipPosition="right"></span>Easy Autoloop On</span>
-</div>
-<div fxLayout="column" class="padding-gap-x">
-  <mat-card>
-    <mat-card-content fxLayout="column">
-      <nav mat-tab-nav-bar mat-stretch-tabs="false" mat-align-tabs="start" [tabPanel]="tabPanel">
-        <div *ngFor="let link of links" tabindex="1" mat-tab-link class="mat-tab-label" [active]="activeTab.link === link.link" [routerLink]="['../', link.link]" (click)="onSelectedIndexChange(link)">{{link.name}}</div>
-      </nav>
-      <mat-tab-nav-panel #tabPanel />
-      <ng-container *ngIf="activeTab.link !== 'autoloop'; else autoloopTab">
-        <div fxLayout="row" fxLayoutAlign="start start" class="padding-gap-x-large mt-1">
-          <button mat-flat-button color="primary" type="button" tabindex="2" (click)="onLoop(selectedSwapType)">Start {{activeTab.name}}</button>
-        </div>
-        <rtl-swaps fxLayout="row" fxFlex="100" [selectedSwapType]="selectedSwapType" [swapsData]="filteredSwaps" [flgLoading]="flgLoading" [emptyTableMessage]="emptyTableMessage" />
-      </ng-container>
-      <ng-template #autoloopTab>
-        <rtl-loop-autoloop fxLayout="row" fxFlex="100" />
-      </ng-template>
-    </mat-card-content>
-  </mat-card>
+<div class="inner-sidenav-content" fxLayout="column" fxFlex="100" fxLayoutAlign="start stretch">
+  <div fxLayout="row" fxLayoutAlign="start center" class="page-title-container">
+    <fa-icon class="page-title-img mr-1" [icon]="faInfinity" />
+    <span class="page-title">Loop (v{{loopInfo?.version || ' Unknown'}})</span>
+    <span *ngIf="autoloopOn" class="ml-2" fxLayoutAlign="start center"><span class="dot tiny-dot green" matTooltip="Loop starts Loop Out swaps by itself" matTooltipPosition="right"></span>Easy Autoloop On</span>
+  </div>
+  <div fxLayout="column" class="padding-gap-x">
+    <mat-card>
+      <mat-card-content fxLayout="column">
+        <nav mat-tab-nav-bar mat-stretch-tabs="false" mat-align-tabs="start" [tabPanel]="tabPanel">
+          <div *ngFor="let link of links" tabindex="1" mat-tab-link class="mat-tab-label" [active]="activeTab.link === link.link" [routerLink]="['../', link.link]" (click)="onSelectedIndexChange(link)">{{link.name}}</div>
+        </nav>
+        <mat-tab-nav-panel #tabPanel />
+        <ng-container *ngIf="activeTab.link !== 'autoloop'; else autoloopTab">
+          <div fxLayout="row" fxLayoutAlign="start start" class="padding-gap-x-large mt-1">
+            <button mat-flat-button color="primary" type="button" tabindex="2" (click)="onLoop(selectedSwapType)">Start {{activeTab.name}}</button>
+          </div>
+          <rtl-swaps fxLayout="row" fxFlex="100" [selectedSwapType]="selectedSwapType" [swapsData]="filteredSwaps" [flgLoading]="flgLoading" [emptyTableMessage]="emptyTableMessage" />
+        </ng-container>
+        <ng-template #autoloopTab>
+          <rtl-loop-autoloop fxLayout="row" fxFlex="100" />
+        </ng-template>
+      </mat-card-content>
+    </mat-card>
+  </div>
 </div>
