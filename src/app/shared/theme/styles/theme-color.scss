@@ -234,8 +234,8 @@
       }
     }
     &.error-border {
-      border: 1px solid red;
-      box-shadow: 0 3px 1px -2px rgba(255,0,0,.2), 0 2px 2px 0 rgba(255,0,0,.14), 0 1px 5px 0 rgba(255,0,0,.12) !important;
+      border: 1px solid var(--rtl-color-danger);
+      box-shadow: 0 3px 1px -2px rgba($red-color, .2), 0 2px 2px 0 rgba($red-color, .14), 0 1px 5px 0 rgba($red-color, .12) !important;
     }
   }
 
@@ -251,7 +251,7 @@
   .mat-expansion-panel {
     border: 1px solid $foreground-divider;
     &.error-border {
-      border: 1px solid red;
+      border: 1px solid var(--rtl-color-danger);
     }
   }
 
@@ -414,47 +414,21 @@
     color: $foreground-base;
     background-color: $hover-background;
 
-    &.alert-info {
-      border: 1px solid $blue-color;
-      background-color: $blue-background-color;
-      color: $blue-color;
+    @each $variant in ('info', 'warn', 'danger', 'success') {
+      &.alert-#{$variant} {
+        border: 1px solid var(--rtl-alert-#{$variant}-border);
+        background-color: var(--rtl-alert-#{$variant}-background);
+        color: var(--rtl-alert-#{$variant}-text);
         & .alert-icon.ng-fa-icon {
-          color: $blue-color;
+          color: var(--rtl-alert-#{$variant}-text);
         }
-        & a {
-          color: $blue-color;
-        }        
-      }
-  
-    &.alert-warn {
-      border: 1px solid $yellow-alert-color; 
-      background-color: $yellow-background-color;
-      color: $yellow-alert-color;
-      & .alert-icon.ng-fa-icon {
-        color: $yellow-alert-color;
-      }
-      & a {
-        color: $yellow-alert-color;
       }
     }
-  
+    &.alert-info a, &.alert-warn a {
+      color: inherit;
+    }
     &.alert-danger {
-      border: 1px solid $red-color;
-      background-color: $red-background-color;
-      color: $red-color;
       overflow-wrap: break-word;
-      & .alert-icon.ng-fa-icon {
-        color: $red-color;
-      }
-    }    
-  
-    &.alert-success {
-      border: 1px solid $green-color;
-      background-color: $green-background-color;
-      color: $green-color;
-      & .alert-icon.ng-fa-icon {
-        color: $green-color;
-      }
     }
   }
   .mat-form-field-appearance-legacy .mat-form-field-prefix .mat-datepicker-toggle-default-icon,
