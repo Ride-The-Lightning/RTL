@@ -62,35 +62,38 @@ RTL talks to its HTTP API with basic auth.
 
 The Core Lightning image is the official [`elementsproject/lightningd`](https://hub.docker.com/r/elementsproject/lightningd)
 and the LND nodes use the official [`lightninglabs/lnd`](https://hub.docker.com/r/lightninglabs/lnd).
-bitcoind (Bitcoin Core 31.1) and Eclair (0.14.2) are **built locally** from their projects'
+bitcoind (Bitcoin Core 32.1) and Eclair (0.14.10) are **built locally** from their projects'
 official release artifacts, because no maintained multi-arch image of a current release exists:
 Polar stopped at bitcoind 30.0 and Eclair 0.13.1, and `acinq/eclair` is amd64-only with no
-current versioned tag. Eclair 0.14.1+ needs Bitcoin Core 31. Everything is multi-arch
+current versioned tag. Eclair 0.14.8+ needs Bitcoin Core 32. Everything is multi-arch
 (amd64 + arm64), so this works on Apple Silicon.
 
 | Image | Built from | Pinned by |
 |---|---|---|
-| `docker/bitcoind/` | `bitcoin-31.1-{x86_64,aarch64}-linux-gnu.tar.gz` from bitcoincore.org on `debian:bookworm-slim` | SHA-256 per architecture, from the release's `SHA256SUMS` |
-| `docker/eclair/` | `eclair-node-0.14.2-3dd8d2d-bin.zip` from ACINQ's GitHub release on `eclipse-temurin:21-jre-noble` | SHA-256 from the release's `SHA256SUMS.asc` |
+| `docker/bitcoind/` | `bitcoin-32.1-{x86_64,aarch64}-linux-gnu.tar.gz` from bitcoincore.org on `debian:bookworm-slim` | SHA-256 per architecture, from the release's `SHA256SUMS` |
+| `docker/eclair/` | `eclair-node-0.14.10-2f91c40-bin.zip` from ACINQ's GitHub release on `eclipse-temurin:21-jre-noble` | SHA-256 from the release's `SHA256SUMS.asc` |
 
 The build fails if a download does not match its hash. To bump either one, verify the new
 release's signatures first (each Dockerfile says how), then update the version and hashes.
 The first `docker compose up` builds both images (a minute or two); later runs reuse them.
 After changing a Dockerfile, rebuild with `docker compose build bitcoind eclair`.
 
-**The LND nodes deliberately run three different versions**, so that version-gated UI can be
-checked against a node on either side of a gate without editing the fixture:
+**The LND nodes deliberately run two versions**, so that version-gated UI can be checked
+against a node on either side of a gate without editing the fixture:
 
 | Node    | LND version    |
 |---------|----------------|
-| `alice` | `v0.21.2-beta` |
-| `bob`   | `v0.20.3-beta` |
-| `carol` | `v0.21.2-beta` |
+| `alice` | `v0.21.8-beta` |
+| `bob`   | `v0.21.8-beta` |
+| `carol` | `v0.21.8-beta` |
 | `dave`  | `v0.22.0-beta` |
 
-`bob` is the one held back because it is the routing middle node, so every forwarded payment in
-the fixture crosses a version boundary. LND comes from `lightninglabs/lnd` rather than Polar
-because Polar publishes nothing newer than `0.20.0-beta`; that image's entrypoint is already
+No node runs LND 0.20, as `bob` did while bitcoind was on 31: on Bitcoin Core 32 it stops at
+startup with `node backend does not support taproot`. Core 32 no longer lists taproot among the
+deployments of `getdeploymentinfo`, and LND reads the call's `script_flags` only from 0.21.0.
+
+LND comes from `lightninglabs/lnd` rather than Polar because Polar publishes nothing newer than
+`0.20.0-beta`; that image's entrypoint is already
 `lnd`, so the `command:` lists start at the first flag, and its datadir is `/root/.lnd` rather
 than Polar's `/home/lnd/.lnd` — which is why `bin/ln-cli` and `scripts/seed.sh` pass `--lnddir`.
 

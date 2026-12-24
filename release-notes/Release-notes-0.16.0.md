@@ -114,3 +114,6 @@ this release should add its entry under the appropriate section below.
   from `master`'s `e2e.yml` and the suite from the release branch, and a failed one notifies
   only the person who last edited the workflow's cron line
   ([#1879](https://github.com/Ride-The-Lightning/RTL/pull/1879)).
+- The regtest fixture and the end-to-end suite move to LND v0.21.8 and v0.22.0, Core Lightning
+  v26.12.1, Eclair 0.14.10 and Bitcoin Core 32.1
+  ([#1881](https://github.com/Ride-The-Lightning/RTL/pull/1881)).
