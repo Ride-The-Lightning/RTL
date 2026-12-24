@@ -61,6 +61,24 @@ this release should add its entry under the appropriate section below.
 
 ## Enhancements
 
+- The screens and dialogs were checked against each other for spacing, corners, type and
+  colours, and now follow one standard. Buttons, dialogs, form fields, menus and snackbars
+  have the 2px corners of cards and tables (they had 4px); alerts are readable in night mode,
+  where they kept their day colours; Settings, Node Config, Help and Loop have the page margin
+  of the node pages; and the content under a tab starts at the same inset on LND, Core
+  Lightning and Eclair, where it ranged from 17px to 80px. The theme's corner and several
+  other rules named Material classes that no longer exist since the move to MDC, and padding
+  had been added component by component. The values now come from design tokens
+  (`shared/theme/styles/tokens.scss`), dialogs share one header component, and 770 lines of
+  style rules that matched nothing are gone. On phones and tablets, where padding shrank to
+  2px, the content of a dialog, a box or a table now keeps its margin, buttons side by side
+  are a step apart, a dialog uses 95% of a phone's width (Material capped it at 80%), the
+  login card and the report scroller fit a phone, and a table wider than the screen scrolls
+  from its first column (14 tables were cut off on the left). The login logo is whole at
+  every width (it was cut in a window 506 to 600px or 901 to 959px wide, and beyond 3380px).
+  Dashboard card titles in day mode and red text in night mode now have readable contrast
+  ([#1882](https://github.com/Ride-The-Lightning/RTL/pull/1882)).
+
 ## Code Health
 
 - Test coverage at this release: backend 85.0% of lines and 85.0% of branches, frontend 68.3% of
