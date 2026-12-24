@@ -47,6 +47,7 @@ body {
   --mat-card-filled-container-shape: var(--rtl-radius);
   --mat-card-outlined-container-shape: var(--rtl-radius);
   --mat-dialog-container-shape: var(--rtl-radius);
+  --mat-dialog-container-small-max-width: 95vw;
   --mat-expansion-container-shape: var(--rtl-radius);
   --mat-form-field-filled-container-shape: var(--rtl-radius);
   --mat-form-field-outlined-container-shape: var(--rtl-radius);
@@ -200,6 +201,10 @@ button.mdc-button.mat-mdc-button-base {
   }
 }
 
+.bordered-box.padding-gap, .modal-qr-code-container.padding-gap {
+  padding: $gap !important;
+}
+
 .padding-gap-x {
   padding: 0 $gap 0 $gap !important;
   @include for_screensize(tab-land) {
@@ -215,14 +220,11 @@ button.mdc-button.mat-mdc-button-base {
 
 .padding-gap-large {
   padding: $gap * 2 !important;
-  @include for_screensize(tab-land) {
-    padding: $gap * 4 !important;
-  }
   @include for_screensize(tab-port) {
-    padding: math.div($gap, 2) !important;
+    padding: $gap * 1.5 !important;
   }
   @include for_screensize(phone) {
-    padding: math.div($gap, 4) !important;
+    padding: $gap !important;
   }
 }
 
@@ -239,14 +241,20 @@ button.mdc-button.mat-mdc-button-base {
   }
 }
 
+.bordered-box > .padding-gap-x-large, .bordered-box .mat-mdc-tab-body-content > * > .padding-gap-x-large {
+  @include for_screensize(tab-port) {
+    padding-left: $gap !important;
+    padding-right: $gap !important;
+  }
+}
+
+.mat-mdc-dialog-container .padding-gap-x-large {
+  padding-left: $gap*2 !important;
+  padding-right: $gap*2 !important;
+}
+
 .padding-gap-bottom-large {
   padding-bottom: $gap*2 !important;
-  @include for_screensize(tab-port) {
-    padding-bottom: $gap !important;
-  }
-  @include for_screensize(phone) {
-    padding-bottom: math.div($gap, 4) !important;
-  }
 }
 
 .overflow-wrap {
@@ -274,7 +282,7 @@ mat-card-content.mat-mdc-card-content:first-child {
     padding: $gap $gap !important;
   }
   @include for_screensize(phone) {
-    padding: math.div($gap, 2) math.div($gap, 4) !important;
+    padding: $gap $gap !important;
   }
 }
 
@@ -379,10 +387,7 @@ mat-card-content.mat-mdc-card-content:first-child {
 .ml-1 {
   margin-left: ($gap*1.25) !important;
   @include for_screensize(tab-port) {
-    margin-left: math.div($gap, 2) !important;
-  }
-  @include for_screensize(phone) {
-    margin-left: 2px !important;
+    margin-left: $gap !important;
   }
 }
 
@@ -405,20 +410,14 @@ mat-card-content.mat-mdc-card-content:first-child {
 .mr-1 {
   margin-right: ($gap*1.25) !important;
   @include for_screensize(tab-port) {
-    margin-right: math.div($gap, 2) !important;
-  }
-  @include for_screensize(phone) {
-    margin-right: 2px !important;
+    margin-right: $gap !important;
   }
 }
 
 .mx-1 {
   margin: 0 ($gap*1.25) !important;
   @include for_screensize(tab-port) {
-    margin: 0 math.div($gap, 2) !important;
-  }
-  @include for_screensize(phone) {
-    margin: 0 2px !important;
+    margin: 0 $gap !important;
   }
 }
 
@@ -537,18 +536,12 @@ mat-card-content.mat-mdc-card-content:first-child {
   @include for_screensize(tab-port) {
     margin-left: $gap !important;
   }
-  @include for_screensize(phone) {
-    margin-left: math.div($gap, 2) !important;
-  }
 }
 
 .mr-2 {
   margin-right: ($gap*2.5) !important;
   @include for_screensize(tab-port) {
     margin-right: $gap !important;
-  }
-  @include for_screensize(phone) {
-    margin-right: math.div($gap, 2) !important;
   }
 }
 
@@ -606,9 +599,6 @@ mat-card-content.mat-mdc-card-content:first-child {
   margin: 0 ($gap*2.5) !important;
   @include for_screensize(tab-port) {
     margin: 0 $gap !important;
-  }
-  @include for_screensize(phone) {
-    margin: 0 math.div($gap, 2) !important;
   }
 }
 
@@ -684,10 +674,7 @@ mat-card-content.mat-mdc-card-content:first-child {
 .pl-1 {
   padding-left: ($gap*1.25) !important;
   @include for_screensize(tab-port) {
-    padding-left: math.div($gap, 2) !important;
-  }
-  @include for_screensize(phone) {
-    padding-left: 2px !important;
+    padding-left: $gap !important;
   }
 }
 
@@ -698,10 +685,7 @@ mat-card-content.mat-mdc-card-content:first-child {
 .pr-1 {
   padding-right: ($gap*1.25) !important;
   @include for_screensize(tab-port) {
-    padding-right: math.div($gap, 2) !important;
-  }
-  @include for_screensize(phone) {
-    padding-right: 2px !important;
+    padding-right: $gap !important;
   }
 }
 
@@ -711,7 +695,7 @@ mat-card-content.mat-mdc-card-content:first-child {
     padding-right: ($gap*1.5) !important;
   }
   @include for_screensize(phone) {
-    padding-right: math.div($gap, 1.5) !important;
+    padding-right: $gap !important;
   }
 }
 
@@ -736,10 +720,7 @@ mat-card-content.mat-mdc-card-content:first-child {
 .px-1 {
   padding: 0 ($gap*1.25) !important;
   @include for_screensize(tab-port) {
-    padding: 0 math.div($gap, 2) !important;
-  }
-  @include for_screensize(phone) {
-    padding: 0 2px !important;
+    padding: 0 $gap !important;
   }
 }
 
@@ -798,9 +779,6 @@ mat-card-content.mat-mdc-card-content:first-child {
   @include for_screensize(tab-port) {
     padding-left: $gap !important;
   }
-  @include for_screensize(phone) {
-    padding-left: math.div($gap, 2) !important;
-  }
 }
 
 .pl-3 {
@@ -809,7 +787,7 @@ mat-card-content.mat-mdc-card-content:first-child {
     padding-left: ($gap*1.5) !important;
   }
   @include for_screensize(phone) {
-    padding-left: math.div($gap, 1.5) !important;
+    padding-left: $gap !important;
   }
 }
 
@@ -828,18 +806,12 @@ mat-card-content.mat-mdc-card-content:first-child {
   @include for_screensize(tab-port) {
     padding-right: $gap !important;
   }
-  @include for_screensize(phone) {
-    padding-right: math.div($gap, 2) !important;
-  }
 }
 
 .px-2 {
   padding: 0 ($gap*2.5) !important;
   @include for_screensize(tab-port) {
     padding: 0 $gap !important;
-  }
-  @include for_screensize(phone) {
-    padding: 0 math.div($gap, 2) !important;
   }
 }
 
@@ -849,7 +821,7 @@ mat-card-content.mat-mdc-card-content:first-child {
     padding: 0 ($gap*1.5) !important;
   }
   @include for_screensize(phone) {
-    padding: 0 math.div($gap, 1.5) !important;
+    padding: 0 $gap !important;
   }
 }
 
@@ -1079,24 +1051,12 @@ th.mdc-data-table__header-cell:first-of-type, td.mdc-data-table__cell:first-of-t
   @include for_screensize(tab-land) {
     padding-left: $gap !important;
   }
-  @include for_screensize(tab-port) {
-    padding-left: math.div($gap, 2) !important;
-  }
-  @include for_screensize(phone) {
-    padding-left: math.div($gap, 4) !important;
-  }
 }
 
 th.mdc-data-table__header-cell:last-of-type, td.mdc-data-table__cell:last-of-type, .mdc-data-table__header-cell:last-of-type {
   padding-right: $gap*2;
   @include for_screensize(tab-land) {
     padding-right: $gap !important;
-  }
-  @include for_screensize(tab-port) {
-    padding-right: math.div($gap, 2) !important;
-  }
-  @include for_screensize(phone) {
-    padding-right: math.div($gap, 4) !important;
   }
 }
 
@@ -1356,9 +1316,6 @@ th.mdc-data-table__header-cell:last-of-type, td.mdc-data-table__cell:last-of-typ
     @include for_screensize(tab-port) {
       padding: 0 $gap 0 $gap;
     }
-    @include for_screensize(phone) {
-      padding: 0 math.div($gap, 2) 0 math.div($gap, 2);
-    }
     & .mat-expansion-indicator {
       margin-top: -5px;
     }
@@ -1367,9 +1324,6 @@ th.mdc-data-table__header-cell:last-of-type, td.mdc-data-table__cell:last-of-typ
     padding: 0 $gap*3 $gap*2 $gap*3;
     @include for_screensize(tab-port) {
       padding: 0 $gap $gap $gap;
-    }
-    @include for_screensize(phone) {
-      padding: 0 math.div($gap, 2) math.div($gap, 4) math.div($gap, 2);
     }
     & .mat-expansion-panel-header-title, .mat-expansion-panel-header-description {
       @include for_screensize(tab-port) {
