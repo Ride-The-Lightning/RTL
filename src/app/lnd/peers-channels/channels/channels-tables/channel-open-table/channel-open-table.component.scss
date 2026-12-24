@@ -1,17 +1,13 @@
+@use '../../../../../shared/theme/styles/mixins' as *;
+
 .mat-column-active {
-  max-width: 2.2rem;
-  width: 2.2rem;
-  text-overflow: unset;
+  @include table-icon-column;
 }
 
 .mat-column-private {
-  max-width: 2.2rem;
-  width:2.2rem;
-  text-overflow: unset;
+  @include table-icon-column;
 }
 
 .mat-column-balancedness {
-  padding-left: 2rem;
-  min-width: 15rem;
-  max-width: 30rem;
+  @include table-balancedness-column;
 }

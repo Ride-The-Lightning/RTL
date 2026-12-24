@@ -1,11 +1,9 @@
+@use '../../../shared/theme/styles/mixins' as *;
+
 .mat-column-state {
-  max-width: 2.2rem;
-  width: 2.2rem;
-  text-overflow: unset;
+  @include table-icon-column;
 }
 
 .mat-column-private, .mat-column-is_keysend, .mat-column-is_amp {
-  max-width: 2.2rem;
-  width:2.2rem;
-  text-overflow: unset;
+  @include table-icon-column;
 }
