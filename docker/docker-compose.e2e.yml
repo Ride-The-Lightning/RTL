@@ -15,7 +15,7 @@ services:
 
   # A second Core Lightning and Eclair node, in this project only: CLN to CLN and Eclair to Eclair need two of each.
   cln2:
-    image: elementsproject/lightningd:v26.06.8
+    image: elementsproject/lightningd:v26.12.1
     container_name: ${COMPOSE_PROJECT_NAME}_cln2
     networks:
       default:
@@ -67,7 +67,7 @@ services:
 
   eclair2:
     build: ./eclair
-    image: rtldev/eclair:0.14.2
+    image: rtldev/eclair:0.14.10
     container_name: ${COMPOSE_PROJECT_NAME}_eclair2
     networks:
       default:

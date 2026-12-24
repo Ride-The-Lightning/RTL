@@ -8,13 +8,12 @@
 # SHA256SUMS.asc. To bump: download it from https://github.com/ACINQ/eclair/releases,
 # verify it with ACINQ's documented release key E04E48E72C205463
 # (https://acinq.co/pgp/drouinf2.asc), then update the version, commit and hash.
-# v0.14.3 was signed with a different key, so this stays on 0.14.2 for now.
 
 FROM eclipse-temurin:21-jre-noble
 
-ARG ECLAIR_VERSION=0.14.2
-ARG ECLAIR_COMMIT=3dd8d2d
-ARG ECLAIR_SHA256=5166d081e825932b936c75d24c7e71128893f7fe3939e0747c4eeb935a1685aa
+ARG ECLAIR_VERSION=0.14.10
+ARG ECLAIR_COMMIT=2f91c40
+ARG ECLAIR_SHA256=f2234daa68876d93cefac557f868b867a0ae862e323e5f717db3acae1b0023b1
 
 # curl and jq are runtime dependencies of eclair-cli.
 RUN set -eux; \
