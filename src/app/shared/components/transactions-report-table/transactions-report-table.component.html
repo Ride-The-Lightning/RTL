@@ -2,7 +2,7 @@
   <div fxLayout="column" fxLayoutAlign="start stretch">
     <div fxLayout="column" fxLayoutAlign="start stretch" fxLayout.gt-sm="row wrap" class="page-sub-title-container mt-1">
       <div fxFlex="70"></div>
-      <div fxFlex.gt-xs="30" fxLayoutAlign.gt-xs="space-between center" fxLayout="row" fxLayoutAlign="space-between stretch">
+      <div fxFlex.gt-sm="30" fxLayoutAlign.gt-sm="space-between center" fxLayout="row" fxLayoutAlign="space-between stretch">
         <mat-form-field fxLayout="column" fxFlex="49">
           <mat-label>Filter By</mat-label>
         <mat-select tabindex="1" name="filterBy" [(ngModel)]="selFilterBy" (selectionChange)="selFilter=''; applyFilter()">
