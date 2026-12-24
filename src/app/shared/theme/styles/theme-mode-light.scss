@@ -28,18 +28,6 @@
     & .cdk-overlay-dark-backdrop {
       background: rgba(0, 0, 0, 0.6);
     }
-    & .cdk-global-overlay-wrapper .mat-dialog-container .spinner-container {
-      color: white;
-      & .mat-progress-spinner circle, .mat-spinner circle {
-        stroke: white;
-      }
-    }
-  }
-  .mat-progress-bar.this-channel-bar .mat-progress-bar-fill::after {
-    background-color: map.get($accent, 700);
-  }
-  .mat-progress-bar.this-channel-bar .mat-progress-bar-buffer {
-    background-color: map.get($accent, 200);
   }
   .rtl-top-toolbar {
     border-bottom: 1px solid white;
@@ -109,11 +97,7 @@
     }
   }
 
-  .mat-tree-node:hover, .mat-nested-tree-node-parent:hover, .mat-select-panel .mat-option:hover, .mat-menu-panel .mat-menu-content .mat-menu-item:hover,
-    .mat-autocomplete-panel .mat-option.mat-active,
-    .mat-autocomplete-panel .mat-option.mat-selected.mat-active,
-    .mat-autocomplete-panel .mat-option:hover:not(.mat-option-disabled),
-    .mat-autocomplete-panel .mat-option:focus:not(.mat-option-disabled) {
+  .mat-tree-node:hover, .mat-nested-tree-node-parent:hover {
     color: $primary-color; 
     cursor: pointer;
     & .ng-fa-icon, & .mat-icon {
@@ -135,23 +119,11 @@
   //   }
   // }
 
-  .ng-fa-icon, .mat-nested-tree-node-parent .mat-icon, .mat-form-field-suffix {
+  .ng-fa-icon, .mat-nested-tree-node-parent .mat-icon {
     color: $foreground-secondary-text;
-  }
-  .mat-stroked-button.mat-primary {
-    border-color: $primary-color;
-  }
-  .mat-stroked-button.mat-accent {
-    border-color: $accent-color;
-  }
-  .mat-stroked-button.mat-warn {
-    border-color: $warn-color;
   }
   .selected-color {
     border-color: $primary-lighter;
-  }
-  .mat-stroked-button.mat-primary:hover .mat-button-focus-overlay {
-    opacity: 0.06;
   }
 
   table.mat-mdc-table {
@@ -165,7 +137,7 @@
       color: $foreground-disabled;  
     }
     color: $foreground-secondary-text;
-    .mat-input-element, .mat-radio-label-content, .theme-name {
+    .theme-name {
       color: $foreground-text;
     }  
   }
@@ -178,7 +150,7 @@
     cursor: pointer;
     fill: $primary-color; 
   }
-  .mat-tree-node:hover, .mat-nested-tree-node-parent:hover, .mat-select-panel .mat-option:hover, .mat-menu-panel .mat-menu-content .mat-menu-item:hover {
+  .mat-tree-node:hover, .mat-nested-tree-node-parent:hover {
     color: $primary-color; 
     cursor: pointer;
     background: $hover-background;
@@ -192,9 +164,6 @@
   .mat-tree-node .sidenav-img, .mat-nested-tree-node .sidenav-img, .mat-nested-tree-node-parent .sidenav-img,
   .page-title-container .page-title-img, svg.top-icon-small {
     fill:  $foreground-text;
-  }
-  .mat-progress-bar-fill::after {
-    background-color: map.get($primary, 900);
   }
   .modal-qr-code-container {
     background: $foreground-divider;
@@ -286,31 +255,8 @@
     & .fill-color-primary-darker { fill: $primary-color; }
   }
   
-  .mat-form-field-disabled {
-    & .mat-form-field-underline{
-      background-color: transparent;
-      background-image: linear-gradient(90deg,rgba(0,0,0,.42) 0,rgba(0,0,0,.42) 33%,transparent 0);
-      background-size: 5px 100%;
-      height: 1.4px;
-    }
-    & .mat-form-field-flex {
-      background-color: $hover-background;
-    }
-  }  
-
   .mdc-text-field:not(.mdc-text-field--disabled) .mdc-floating-label {
     color: $primary-color;
-  }
-
-  .mat-slide-toggle.mat-disabled {
-    opacity: 1;
-    & .mat-slide-toggle-content {
-      background-color: $hover-background;
-    }
-    & .mat-slide-toggle-label {
-      color: $foreground-secondary-text;
-      cursor: not-allowed !important;
-    }
   }
 
   .material-icons {

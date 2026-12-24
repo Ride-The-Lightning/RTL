@@ -33,10 +33,6 @@
     background: none;
   }
 
-  .mat-progress-bar-buffer {
-    background-color: map.get($primary, 100);
-  }
-
   .foreground-text {
     color: $foreground-text !important;
     white-space: pre-line;
@@ -52,41 +48,18 @@
     min-height: ($gap*3);
   }
 
-  .foreground.mat-progress-spinner circle, .foreground.mat-spinner circle {
-    stroke: $foreground-text;
-  }
-
   .mat-toolbar-row, .mat-toolbar-single-row {
     height: $toolbar-height;
-  }
-
-  .lnd-info{
-    border-bottom: 1px solid $foreground-divider;
   }
 
   a {
     color: $primary-color;
   }
 
-  .horizontal-button .fa-icon-small {
-    fill: white;
-    color: white;
-  }
-
-  .h-active-link {
-    border-bottom: 2px solid white;
-  }
-
   .mat-icon-36 {
     color: $foreground-secondary-text;
   }
   
-  .mat-primary .mat-select-panel .mat-option.mat-selected:not(.mat-option-multiple),
-  .mat-primary .mat-option.mat-selected:not(.mat-option-multiple):not(.mat-option-disabled) {
-    background: none;
-    font-weight: 900;
-  }
-
   .validation-error-icon {
     position: relative;
     top: 2px;
@@ -96,18 +69,6 @@
   .genseed-message {
     width:10%;
     color: $primary-color;
-  }
-
-  .border-primary {
-    border: 1px solid $primary-color;
-  }
-
-  .border-accent {
-    border: 1px solid $accent-color;
-  }
-
-  .border-warn {
-    border: 1px solid $warn-color;
   }
 
   .material-icons.primary { color: $primary-color; }
@@ -125,45 +86,8 @@
     padding: 0  0 ($gap*1.5);
   }
 
-  .row-disabled {
-    background-color: gray;
-    .mat-icon {
-      cursor: not-allowed;
-    }
-  }
   .mat-mdc-card-content, .mat-mdc-card-subtitle, .mat-mdc-card-title {
     color: $foreground-secondary-text;
-  }
-  .mat-menu-panel {
-    min-width: ($gap*8);
-  }
-  
-  .horizontal-button {
-    height: $toolbar-height;
-    border-radius: 0;
-    &:hover {
-      background: $primary-lighter;
-      color: $accent-color;
-    }
-  }
-
-  .mat-stroked-button.mat-primary.horizontal-button-show {
-    line-height: ($gap*3);
-    border-radius: 1($gap*2.5);
-    background-color: white;
-    color: $primary-color;
-    &:hover {
-      @include mat.elevation(4);
-    }
-    &:hover .mat-button-focus-overlay {
-      opacity: 0.09;
-    }
-  }
-
-  .mat-dialog-container {
-    padding: 0;
-    overflow: hidden;
-    border-radius: var(--rtl-radius);
   }
   
   .cc-data-block {
@@ -182,12 +106,6 @@
     }
   }
   
-  .mat-cell, .mat-header-cell, .mat-footer-cell {
-    border-bottom-width: 1px;
-    border-bottom-style: solid; 
-    border-bottom-color: $foreground-divider;
-  }
-
   .mdc-list-item__primary-text {
     place-content: flex-start;
     align-items: center;
@@ -259,14 +177,6 @@
     color: $foreground-base;
   }
 
-  .mat-icon-button.more-button-short {
-    height: ($gap*2);
-    line-height: ($gap*2);
-    & .mat-icon {
-      line-height: ($gap*2);
-    }
-  }
-
   .dashboard-tabs-group {
     & .mdc-tab__text-label:last-child {
       padding-right: 0;
@@ -332,37 +242,14 @@
     min-height: ($gap*4.5);
     float: right;
     min-width: $table-actions-min-width;
-    & .mat-select-placeholder {
-      color: $foreground-text;
-    }
   }
 
   .table-actions-button {
     min-width: $table-actions-min-width;
   }
 
-  .mat-select-panel .mat-option.mat-active {
-    background: none;
-  }
-
   .mat-drawer-inner-container {
     overflow: hidden;
-  }
-
-  .mat-fa-icon-button {
-    width: ($gap*2.5);
-    height: ($gap*2.5);
-    line-height: ($gap*2.5);
-  }
-
-  .balances-info-pie-chart {
-    & .legend-label:nth-child(1) .legend-label-color {
-      background-color: map.get($primary, 200) !important;
-    }
-
-    & .legend-label:nth-child(2) .legend-label-color {
-      background-color: map.get($primary, 600) !important;
-    }
   }
 
   .dashboard-card {
@@ -371,7 +258,6 @@
     }
     & .mat-mdc-card-header .mat-mdc-card-title {
       min-height: ($gap*5);
-      margin-bottom: 0 0 $gap 0;
     }
     & .dashboard-info-value {
       font-weight: var(--rtl-font-weight-bold);
@@ -395,20 +281,12 @@
     & .dashboard-capacity-header {
       font-weight: var(--rtl-font-weight-bold);
     }
-    & .mat-icon-button.more-button {
-      width: ($gap*2.5);
-      max-width: ($gap*2.5);
-    }
   }
 
   .color-warn {
     color: $warn-color;
   }
   
-  .fill-warn {
-    fill: $warn-color;
-  }
-
   .alert {
     border: 1px solid $foreground-secondary-text;
     color: $foreground-base;
@@ -431,10 +309,6 @@
       overflow-wrap: break-word;
     }
   }
-  .mat-form-field-appearance-legacy .mat-form-field-prefix .mat-datepicker-toggle-default-icon,
-  .mat-form-field-appearance-legacy .mat-form-field-suffix .mat-datepicker-toggle-default-icon {
-    width: ($gap*2); 
-  }
 
   .button-link-dashboard {
     line-height: 0px;
@@ -452,21 +326,8 @@
     height: ($gap*2.5);
   }
 
-  .svg-fill-primary {
-    fill: $primary-color;
-  }
-
-  .svg-fill-primary-lighter {
-    fill: $primary-lighter;
-  }
-
   .mat-expansion-panel-header[aria-disabled='true'] {
     color: $foreground-text;
-  }
-
-  .mat-chip-list-wrapper input.mat-input-element, .mat-chip-list-wrapper .mat-standard-chip {
-    margin: $gap math.div($gap, 4);
-    min-height: ($gap*3);
   }
 
   .dashboard-card-content .underline, 
@@ -509,9 +370,6 @@
     .ngx-charts .grid-panel.odd rect {
       fill: none;
     }  
-  }
-  .mat-paginator-container {
-    padding: 0;
   }
 
   .invoice-animation-container {
@@ -1100,55 +958,6 @@
     }
     100% {
       transform: rotate(0deg);;
-    }
-  }
-
-  .shockwave {
-    animation: shockwaveJump 1s ease-out infinite;
-    
-    &:after {
-      @include afterBg;
-      animation: shockwave 1s .65s ease-out infinite;
-    }
-    
-    &:before {
-      @include afterBg;
-      animation: shockwave 1s .5s ease-out infinite;
-    }
-  }
-
-  @keyframes shockwaveJump {
-    0% {
-      transform: scale(1);
-    }
-    40% {
-      transform: scale(1.08);
-    }
-    50% {
-      transform: scale(0.98);
-    }
-    55% {
-      transform: scale(1.02);
-    }
-    60% {
-      transform: scale(0.98);
-    }
-    100% {
-      transform: scale(1);
-    }
-  }
-
-  @keyframes shockwave {
-    0% {
-      transform: scale(1);
-      box-shadow: 0 0 2px rgba(0,0,0,0.15), inset 0 0 1px rgba(0,0,0,0.15);
-    }
-    95% {
-      box-shadow: 0 0 50px rgba(0,0,0,0), inset 0 0 30px rgba(0,0,0,0);
-    }
-    100% {
-      transform: scale(2.25);
-
     }
   }
 
