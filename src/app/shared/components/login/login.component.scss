@@ -10,7 +10,8 @@
 
   & .rtl-logo-svg {
     width: 100%;
-    @include for_screensize(tab-port) {
+    max-width: 32rem;
+    @include for_screensize(lt-md) {
       width: 37%;
     }
     @include for_screensize(phone) {

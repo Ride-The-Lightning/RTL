@@ -11,6 +11,7 @@
 $breakpoint arguement choices:
 - phone
 - tab-port
+- lt-md
 - tab-land
 - big-desktop
 
@@ -25,6 +26,9 @@ ORDER: Base + typography > general layout + grid > page layout > components
     }
     @if $breakpoint == tab-port {
         @media only screen and (max-width: 56.25em) { @content };     /* 900px */
+    }
+    @if $breakpoint == lt-md {
+        @media only screen and (max-width: 959.98px) { @content };    /* below flex-layout's gt-sm */
     }
     @if $breakpoint == tab-land {
         @media only screen and (max-width: 75em) { @content };    /* 1200px */
