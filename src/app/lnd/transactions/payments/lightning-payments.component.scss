@@ -1,27 +1,11 @@
-@use '../../../shared/theme/styles/constants.scss' as *;
+@use '../../../shared/theme/styles/mixins' as *;
 
 .mat-column-status, .mat-column-group_status {
-  max-width: 2.2rem;
-  width: 2.2rem;
-  text-overflow: unset;
+  @include table-icon-column;
 }
 
 .mat-column-group_actions {
-  & .htlc-group-head, & .htlc-group-details {
-    min-height: 3rem;
-  }
-  
-  & .btn-htlc-expand {
-    min-width: $table-actions-min-width;
-    width: $table-actions-min-width;
-    margin: 0;
-  }
-
-  & .btn-htlc-info {
-    min-width: $table-actions-min-width - 1rem;
-    min-width: $table-actions-min-width - 1rem;
-    margin: 0;
-  }
+  @include table-group-actions('htlc');
 }
 
 .mat-column-group_status, .mat-column-group_creation_date {

@@ -1238,6 +1238,26 @@ th.mdc-data-table__header-cell:last-of-type, td.mdc-data-table__cell:last-of-typ
   margin-left: ($gap*2.5) !important;
 }
 
+.channels-capacity-scroll {
+  width: 100%;
+  height: 100%;
+  overflow-y: hidden;
+}
+
+.dots-stepper-block {
+  width: 3rem;
+}
+
+.info-graphics-container {
+  max-height: 30rem;
+  min-height: 30rem;
+  overflow-x: hidden;
+}
+
+.signature-box {
+  padding: $gap*2;
+}
+
 .xs-scroll-y {
   overflow-y: scroll; 
   max-height: 600px;

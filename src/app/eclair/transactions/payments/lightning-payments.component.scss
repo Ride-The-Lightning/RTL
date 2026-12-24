@@ -1,21 +1,7 @@
-@use '../../../shared/theme/styles/constants.scss' as *;
+@use '../../../shared/theme/styles/mixins' as *;
 
 .mat-column-group_actions {
-  & .part-group-head, .part-group-details {
-    min-height: 3rem;
-  }
-
-  & .btn-part-expand {
-    min-width: $table-actions-min-width;
-    width: $table-actions-min-width;
-    margin: 0;
-  }
-
-  & .btn-part-info {
-    min-width: $table-actions-min-width - 1rem;
-    min-width: $table-actions-min-width - 1rem;
-    margin: 0;
-  }
+  @include table-group-actions('part');
 }
 
 .mat-column-group_firstPartTimestamp {

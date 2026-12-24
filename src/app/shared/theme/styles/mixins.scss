@@ -1,3 +1,5 @@
+@use 'constants' as *;
+
 /* MEDIA QUERY MANAGER */
 /*
 0 - 600px:      Phone
@@ -30,4 +32,31 @@ ORDER: Base + typography > general layout + grid > page layout > components
     @if $breakpoint == big-desktop {
         @media only screen and (min-width: 112.5em) { @content };    /* 1800px */
     }
+}
+
+@mixin table-icon-column {
+  max-width: $table-icon-column-width;
+  width: $table-icon-column-width;
+  text-overflow: unset;
+}
+
+@mixin table-balancedness-column {
+  padding-left: 2rem;
+  min-width: 15rem;
+  max-width: 30rem;
+}
+
+@mixin table-group-actions($prefix) {
+  & .#{$prefix}-group-head, & .#{$prefix}-group-details {
+    min-height: $table-group-row-min-height;
+  }
+  & .btn-#{$prefix}-expand {
+    min-width: $table-actions-min-width;
+    width: $table-actions-min-width;
+    margin: 0;
+  }
+  & .btn-#{$prefix}-info {
+    min-width: $table-actions-min-width - 1rem;
+    margin: 0;
+  }
 }
