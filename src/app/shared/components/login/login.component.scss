@@ -14,7 +14,8 @@
       width: 37%;
     }
     @include for_screensize(phone) {
-      width: 70%;
+      width: auto;
+      height: 8rem;
     }
   }
 
