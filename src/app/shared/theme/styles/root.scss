@@ -37,6 +37,28 @@ body {
   right:0;
   bottom:0;
   overflow: hidden;
+  --mat-button-text-container-shape: var(--rtl-radius);
+  --mat-button-filled-container-shape: var(--rtl-radius);
+  --mat-button-outlined-container-shape: var(--rtl-radius);
+  --mat-button-protected-container-shape: var(--rtl-radius);
+  --mat-button-tonal-container-shape: var(--rtl-radius);
+  --mat-button-toggle-shape: var(--rtl-radius);
+  --mat-card-elevated-container-shape: var(--rtl-radius);
+  --mat-card-filled-container-shape: var(--rtl-radius);
+  --mat-card-outlined-container-shape: var(--rtl-radius);
+  --mat-dialog-container-shape: var(--rtl-radius);
+  --mat-expansion-container-shape: var(--rtl-radius);
+  --mat-form-field-filled-container-shape: var(--rtl-radius);
+  --mat-form-field-outlined-container-shape: var(--rtl-radius);
+  --mat-menu-container-shape: var(--rtl-radius);
+  --mat-autocomplete-container-shape: var(--rtl-radius);
+  --mat-datepicker-calendar-container-shape: var(--rtl-radius);
+  --mat-datepicker-calendar-container-touch-shape: var(--rtl-radius);
+  --mat-snack-bar-container-shape: var(--rtl-radius);
+  --mat-tooltip-container-shape: var(--rtl-radius);
+  & div.mat-mdc-select-panel {
+    border-radius: var(--rtl-radius);
+  }
   .mat-menu-panel .mat-menu-content {
     padding-top: 0;
     padding-bottom: 0;
@@ -261,7 +283,7 @@ button.mdc-button.mat-mdc-button-base {
 .mat-mdc-card {
   padding: 0 !important;
   overflow: hidden;
-  border-radius: 2px !important;
+  border-radius: var(--rtl-radius) !important;
 }
 
 .mat-mdc-card-original {
@@ -1128,7 +1150,7 @@ mat-card-content.mat-mdc-card-content:first-child {
 	padding-top: 2px;
   background-color: #FC7783;
   text-transform: uppercase;
-  border-radius: 2px;
+  border-radius: var(--rtl-radius);
 }
 
 .currency-icon {
@@ -1411,12 +1433,12 @@ mat-cell:last-of-type, .mdc-data-table__header-cell:last-of-type, mat-footer-cel
   display: inline-flex;
   width: $dot-size;
   height: $dot-size;
-  border-radius: $dot-size;
+  border-radius: var(--rtl-radius-round);
   margin: math.div($gap, 2) 0 0 0;
   &.tiny-dot {
     width: $tiny-dot-size;
     height: $tiny-dot-size;
-    border-radius: $tiny-dot-size;
+    border-radius: var(--rtl-radius-round);
     margin: 0 math.div($gap, 1.5) 1px 0;
   }
   &.green {
@@ -1505,7 +1527,7 @@ mat-cell:last-of-type, .mdc-data-table__header-cell:last-of-type, mat-footer-cel
 .alert {
   margin-bottom: ($gap*1.25);
   padding: math.div($gap, 1.5) ($gap*1.25);
-  border-radius: 2px;
+  border-radius: var(--rtl-radius);
 }
 
 .dashboard-vert-menu.mat-menu-panel {
@@ -1686,7 +1708,7 @@ mat-cell:last-of-type, .mdc-data-table__header-cell:last-of-type, mat-footer-cel
 .mat-expansion-panel.flat-expansion-panel {
   box-shadow: none;
   padding: 0;
-  border-radius: 2px;
+  border-radius: var(--rtl-radius);
   background: none;
   & .mat-expansion-panel-header {
     padding: 0 $gap*2 0 $gap*2;

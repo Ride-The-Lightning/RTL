@@ -29,7 +29,7 @@
   .mat-expansion-panel.flat-expansion-panel {
     box-shadow: none;
     padding: 0;
-    border-radius: 2px;
+    border-radius: var(--rtl-radius);
     background: none;
   }
 
@@ -163,11 +163,7 @@
   .mat-dialog-container {
     padding: 0;
     overflow: hidden;
-    border-radius: 2px;
-  }
-  
-  .mat-button, .mat-icon-button, .mat-stroked-button, .mat-mdc-unelevated-button {
-    border-radius: 2px;
+    border-radius: var(--rtl-radius);
   }
   
   .cc-data-block {
@@ -216,7 +212,7 @@
   }
   table.mat-mdc-table {
     border: 1px solid $foreground-divider;
-    border-radius: 2px;
+    border-radius: var(--rtl-radius);
     background: none;
     & thead tr th:not(:first-of-type), tbody tr td:not(:first-of-type) {
       padding-left: ($gap*1.25);
@@ -245,7 +241,7 @@
 
   .bordered-box {
     border: 1px solid $foreground-divider;
-    border-radius: 2px;
+    border-radius: var(--rtl-radius);
     background: none;
     &.read-only {
       background-color: $hover-background;
