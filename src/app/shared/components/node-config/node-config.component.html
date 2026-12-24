@@ -13,7 +13,7 @@
           <div *ngIf="showLnConfig" tabindex="4" role="tab" mat-tab-link class="mat-tab-label" [active]="activeLink === links[3].link"  (click)="showLnConfigClicked()">{{links[3].name}}</div>
         </nav>
         <mat-tab-nav-panel #tabPanel />
-        <div fxLayout="column" fxFlex="100" fxLayoutAlign="space-between stretch" class="mat-tab-body-wrapper mb-2">
+        <div fxLayout="column" fxFlex="100" fxLayoutAlign="space-between stretch" class="padding-gap-x-large mb-2">
           <router-outlet />
         </div>
       </mat-card-content>
