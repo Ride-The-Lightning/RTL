@@ -35,6 +35,13 @@ Apply "Every PR" always, and the `server/` or `src/` section when the diff touch
   A change to `overrides` names the advisory or conflict it resolves. `@angular/*`,
   `@angular/cdk` with `@angular/material`, and `@angular-eslint/*` each move as a set.
   `npm audit fix` output is not acceptable.
+- **Tests.** A bug fix carries a regression test that fails without the fix. A new feature
+  or enhancement carries unit tests of what it adds, its error path included. `server/` is
+  tested in `test/backend/` and `src/` in a spec beside the file; the sections below have
+  the details. A fix or feature a user reaches on screen also adds or updates its step in
+  the end-to-end suite (`test/e2e/plan.mjs` and the table's spec file) when the fixture can
+  drive it, and the PR states that `npm run e2e` was run. A PR with no test says why none
+  applies: documentation, a dependency bump, a refactor the existing tests already cover.
 - **Release note.** `release-notes/Release-notes-<x.y.z>.md` has an entry under the right
   heading, linking the PR and issue and stating the root cause.
 - **Numbers from a node are converted first.** LND returns 64-bit integers as strings, so
@@ -116,9 +123,10 @@ Apply "Every PR" always, and the `server/` or `src/` section when the diff touch
   in line with otplib's authenticator defaults.
 - **Server-side validation.** Input is checked in the controller even when the Angular form
   already validates it; the browser is not trusted.
-- **Backend fixes have a regression test** in `test/backend/`. A security fix also tests the
-  refused case: no token, a bad CSRF token, a `../` path, a value that changes the upstream
-  path.
+- **Backend tests.** A fix has a regression test, and a new or changed route or controller
+  has a test of its reply and of its error path, in `test/backend/`. A security fix also
+  tests the refused case: no token, a bad CSRF token, a `../` path, a value that changes the
+  upstream path.
 
 ## Frontend (`src/`)
 
@@ -171,7 +179,9 @@ Apply "Every PR" always, and the `server/` or `src/` section when the diff touch
   An import of `crypto`, `fs`, `path` or `stream` needs a polyfill and is refused; browser
   crypto uses WebCrypto. `crypto.subtle` exists only on `https://` pages and on `localhost`,
   so a check that has to work wherever RTL is opened runs on the server (#1850).
-- **Frontend fixes have a spec** (`*.spec.ts`) beside the component, service or effect.
+- **Frontend tests.** A fix or a feature has a spec (`*.spec.ts`) beside the component,
+  service, effect or reducer it changes, asserting what the change does and not only that
+  the component is created.
 
 ## Do not flag
 
@@ -207,5 +217,6 @@ Apply "Every PR" always, and the `server/` or `src/` section when the diff touch
   in place, a spinner or call status left open on an error path, shared request options
   read or changed after an asynchronous step, a handler that can answer twice or not at all,
   a node credential in a log line, an unbounded call that nothing aborts.
-- Minor: missing release note, wrong base branch, a focused or skipped spec, unrelated
-  reformatting, a config key missing from the sample config or the docs.
+- Minor: missing release note, a fix or feature with no test, wrong base branch, a focused
+  or skipped spec, unrelated reformatting, a config key missing from the sample config or
+  the docs.
