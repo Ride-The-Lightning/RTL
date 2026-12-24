@@ -142,8 +142,9 @@ frequently do, since the controllers were written in parallel.
   `release-notes/Release-notes-<x.y.z>.md`, under `## Bug Fixes`, `## Enhancements`,
   `## Code Health`, `## Dependencies` or `## Developer Tooling`. Create the file if it doesn't exist yet.
   Link the PR and any issue, and state the root cause briefly. Because the PR number isn't
-  known until the PR exists, commit the entry with `#TBD` and follow up with a
-  `Fill in PR number in release note (#N)` commit.
+  known until the PR exists, commit the entry with `#TBD`, and once the PR is open put the
+  number into that same commit (amend it, or squash a fixup into it when it is not the
+  newest) and force-push the branch. Do not add a commit for it.
 - **A PR does not edit the test coverage line under `## Code Health`.** It is one line per
   release, updated once, just before the release branch merges into `master`
   (`CONTRIBUTING.md` § "Release"); a PR that edits it conflicts with every other open PR. What
