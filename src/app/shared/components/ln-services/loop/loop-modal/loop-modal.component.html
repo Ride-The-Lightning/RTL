@@ -1,12 +1,9 @@
 <div *ngIf="!flgShowInfo" fxLayout="column" fxFlex="100" fxLayoutAlign="start stretch" [@opacityAnimation]>
   <div fxFlex="100">
-    <mat-card-header fxLayout="row" fxLayoutAlign="space-between center" class="modal-info-header">
-      <div fxLayoutAlign="start start" [ngClass]="screenSize === screenSizeEnum.XS || screenSize === screenSizeEnum.SM ? 'flex-83' : 'flex-91'"><span class="page-title">{{channel ? ('Channel ' + loopDirectionCaption) : loopDirectionCaption}}</span></div>
-      <div fxLayoutAlign="space-between end" [ngClass]="screenSize === screenSizeEnum.XS || screenSize === screenSizeEnum.SM ? 'flex-17' : 'flex-9'">
-        <button tabindex="21" class="btn-close-x p-0" mat-button (click)="showInfo()">?</button>
-        <button tabindex="22" class="btn-close-x p-0" mat-button (click)="onClose()">X</button>
-      </div>
-    </mat-card-header>
+    <rtl-dialog-header [closeTabindex]="22" (closed)="onClose()">
+      {{channel ? ('Channel ' + loopDirectionCaption) : loopDirectionCaption}}
+      <button rtlDialogHeaderAction tabindex="21" class="btn-close-x p-0" mat-button (click)="showInfo()">?</button>
+    </rtl-dialog-header>
     <mat-card-content class="padding-gap-x-large">
       <div fxLayout="column">
         <div *ngIf="channel" class="padding-gap-large" fxLayout="row wrap" fxLayoutAlign="space-between stretch">
