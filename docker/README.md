@@ -527,11 +527,33 @@ measured: tracing the browser's coverage back to `src/` needs a build with sourc
 that build's bundles are not the ones that ship.
 
 **In CI.** The suite has a workflow of its own, `e2e.yml` ("End-to-end"), because it takes far
-longer than `checks.yml`. It runs when a pull request is merged into `master`, and by hand:
-Actions, "End-to-end", "Run workflow", and the branch to test. It runs the same command, writes
-the tables to the run summary, annotates each warning and error, and uploads the folder as the
-`e2e-results` artifact when there is one. GitHub offers "Run workflow" only once `e2e.yml` is
-on `master`; until then the command is run locally.
+longer than `checks.yml`. It runs when a pull request is merged into `master`, by hand
+(Actions, "End-to-end", "Run workflow", and the branch to test), and once a night. It runs the
+same command, writes the tables to the run summary, annotates each warning and error, and
+uploads the folder as the `e2e-results` artifact when there is one. GitHub offers "Run
+workflow", and starts the nightly run, only once `e2e.yml` is on `master`; until then the
+command is run locally.
+
+**The nightly run.** GitHub starts a schedule only from the default branch, and `master`
+changes about once per release. So the scheduled run looks up the newest `Release-x.y.z`
+branch, by version and not by name (`Release-0.10.0` is newer than `Release-0.9.3`), and tests
+that. What follows:
+
+- It takes its steps from `master`'s `e2e.yml` and the suite from the release branch. A change
+  to the workflow file reaches the nightly run with the next release; a change to the suite,
+  the fixture or `e2e.mjs` reaches it the night it is on the release branch.
+- GitHub lists the run under `master` and `master`'s commit. The run summary names the branch
+  and the commit that were tested.
+- A night is skipped when nothing was pushed to that branch since the previous scheduled run
+  that ended in success or failure. The `End-to-end` job then shows as skipped, and a notice
+  and the summary say "Not tested tonight", with a link to that previous run. The run itself
+  is green, because the lookup worked: the job tells whether the suite ran, not the run's
+  tick. What counts is the time of the push, from the repository's activity list, since a
+  commit can be pushed days after its date.
+- A failed night is not repeated: the next test is after the next push. To test the branch
+  again without one, start the workflow by hand.
+- A failed scheduled run notifies only the person who last edited the cron line in `e2e.yml`.
+- GitHub may start it hours after the time in the cron line.
 
 ## Notes and gotchas
 

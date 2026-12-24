@@ -207,7 +207,8 @@ that fails); offers on Core Lightning and on LND 0.22; and ten checks of RTL its
 and node change to the lockout and the default password. It builds this checkout and tests that
 build, and takes about 15 minutes. It is not part of `npm run test`, which needs no Docker,
 nor of `checks.yml`: the `End-to-end` workflow (`e2e.yml`) runs it when a PR is merged into
-`master`, or when started by hand. So run it locally after a change to one of those screens.
+`master`, when started by hand, and once a night on the newest `Release-x.y.z` branch. So run
+it locally after a change to one of those screens.
 `docker/README.md` § "End-to-end suite" has the options, how the suite is built and how to add
 a check. What is easy to get wrong:
 
@@ -220,6 +221,14 @@ a check. What is easy to get wrong:
   failure between nodes of one implementation, in a one-node check or in a check of RTL
   itself exits 1. A fixture that does not come up exits 2. Do not turn a warning into a
   failure, and do not make an error pass by retrying.
+- **The nightly run takes its steps from `master`'s `e2e.yml` and the suite from the newest
+  `Release-x.y.z` branch.** GitHub starts a schedule only from the default branch, so a
+  change to `e2e.yml` reaches the nightly run with the next release, and a change to the suite
+  the night it lands on the release branch. GitHub lists the run under `master`'s commit; its
+  summary names the branch and commit that were tested. A night with nothing pushed to that
+  branch since the previous scheduled run is not tested: the `End-to-end` job is skipped and
+  the summary says so, in a run that is still green. A failed scheduled run notifies only the
+  person who last edited the cron line.
 - **The tables, their columns and their steps are listed once, in `test/e2e/plan.mjs`.** The
   specs, the result file and the tables `coverage.mjs` prints all come from it, so a new step,
   column or table goes there first; a step only some implementations have a screen for takes
