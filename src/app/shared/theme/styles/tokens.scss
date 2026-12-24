@@ -1,4 +1,6 @@
+@use 'sass:color';
 @use 'sass:map';
+@use '../skins/color-swatches/red-warn.swatch' as warn;
 
 $font-family: 'Roboto', sans-serif;
 
@@ -35,7 +37,7 @@ $yellow-alert-color: #856404;
 $yellow-background-color: #fff3cd;
 $green-color: #28ca43;
 $green-background-color: #d4edda;
-$red-color: #c62828;
+$red-color: map.get(warn.$red-warn-palette, 500);
 $red-background-color: #f8d7da;
 $blue-color: #004085;
 $blue-background-color: #cce5ff;
@@ -43,12 +45,23 @@ $grey-color: #CCCCCC;
 $dark-background-color: #050505;
 $dark-card-background-color: #121212;
 
+$night-blue-color: #4da3ff;
+$night-red-color: map.get(warn.$red-warn-palette, A400);
+
 $status: (
   'success': $green-color,
   'warning': $yellow-color,
   'danger': $red-color,
   'neutral': $grey-color
 );
+
+@function night-alert($hue) {
+  @return (
+    'text': color.mix(white, $hue, 40%),
+    'background': color.mix($hue, $dark-card-background-color, 16%),
+    'border': color.mix($hue, $dark-card-background-color, 60%)
+  );
+}
 
 $alert: (
   'day': (
@@ -58,10 +71,10 @@ $alert: (
     'success': ('text': $green-color, 'background': $green-background-color, 'border': $green-color)
   ),
   'night': (
-    'info': ('text': $blue-color, 'background': $blue-background-color, 'border': $blue-color),
-    'warn': ('text': $yellow-alert-color, 'background': $yellow-background-color, 'border': $yellow-alert-color),
-    'danger': ('text': $red-color, 'background': $red-background-color, 'border': $red-color),
-    'success': ('text': $green-color, 'background': $green-background-color, 'border': $green-color)
+    'info': night-alert($night-blue-color),
+    'warn': night-alert($yellow-color),
+    'danger': night-alert($night-red-color),
+    'success': night-alert($green-color)
   )
 );
 
