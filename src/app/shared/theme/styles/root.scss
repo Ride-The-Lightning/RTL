@@ -331,7 +331,7 @@ mat-card-content.mat-mdc-card-content:first-child {
 }
 
 .red {
-  color: $red-color !important;
+  color: var(--rtl-color-danger) !important;
 }
 
 .grey {
@@ -1083,7 +1083,7 @@ th.mdc-data-table__header-cell:last-of-type, td.mdc-data-table__cell:last-of-typ
     background-color: $yellow-color;
   }
   &.red {
-    background-color: $red-color;
+    background-color: var(--rtl-color-danger);
   }
   &.grey {
     background-color: $grey-color;

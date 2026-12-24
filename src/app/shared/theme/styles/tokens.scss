@@ -117,6 +117,9 @@ $alert: (
 }
 
 @mixin mode-custom-properties($mode) {
+  @if $mode == 'night' {
+    --rtl-color-danger: #{$night-red-color};
+  }
   @each $variant, $roles in map.get($alert, $mode) {
     @each $role, $value in $roles {
       --rtl-alert-#{$variant}-#{$role}: #{$value};
