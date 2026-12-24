@@ -6,15 +6,66 @@ on:
     types: [closed]
     branches: [ master ]
   workflow_dispatch:
+  # GitHub starts a scheduled run from master's copy of this file; the nightly job picks the branch that is tested.
+  schedule:
+    - cron: '23 8 * * *'
 
 permissions:
   contents: read
 
 jobs:
+  nightly:
+    name: Newest release branch
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      sha: ${{ steps.decide.outputs.sha }}
+    steps:
+      - name: Find the newest Release-x.y.z branch
+        id: newest
+        run: |
+          newest=$(git ls-remote --heads "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" 'Release-*' |
+            sed -nE 's|^(\S+)\s+refs/heads/(Release-([0-9]+)\.([0-9]+)\.([0-9]+))$|\3 \4 \5 \2 \1|p' |
+            sort -k1,1n -k2,2n -k3,3n | tail -n 1)
+          read -r _ _ _ branch sha <<< "$newest"
+          if [ -z "$sha" ]; then
+            echo "::error title=No release branch::$GITHUB_REPOSITORY has no Release-x.y.z branch."
+            exit 1
+          fi
+          echo "$branch is at $sha"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Skip the night when nothing was pushed since the previous scheduled run
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.newest.outputs.branch }}
+          SHA: ${{ steps.newest.outputs.sha }}
+        run: |
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/e2e.yml/runs?event=schedule&per_page=30" \
+            --jq '[.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure")][0] | select(.) | "\(.created_at) \(.conclusion) \(.html_url)"')
+          pushed=$(gh api "repos/$GITHUB_REPOSITORY/activity?ref=refs/heads/$BRANCH&per_page=1" --jq '.[0].timestamp // empty')
+          read -r since conclusion run <<< "$previous"
+          echo "Previous scheduled run: ${since:-none}${conclusion:+ ($conclusion)}. Last push to $BRANCH: ${pushed:-unknown}."
+          commit="[\`${SHA:0:8}\`]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$SHA)"
+          if [ -n "$since" ] && [ -n "$pushed" ] && [ "$(date -d "$pushed" +%s)" -le "$(date -d "$since" +%s)" ]; then
+            echo "::notice title=Not tested tonight::Nothing was pushed to $BRANCH since the scheduled run of $since ($conclusion), so the suite did not run."
+            echo "**Not tested tonight.** \`$BRANCH\` is still at $commit: nothing was pushed to it since the [scheduled run of $since]($run), which ended in $conclusion." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+            echo "**Nightly run of \`$BRANCH\`, commit $commit.** GitHub lists a scheduled run under \`master\`'s commit; the suite that ran is this commit's." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   # A failure between two implementations is a warning annotation and leaves this job green (docker/README.md).
   e2e:
     name: End-to-end
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged
+    needs: nightly
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || github.event.pull_request.merged || needs.nightly.outputs.sha != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -22,6 +73,8 @@ jobs:
     steps:
       - name: Checkout source code
         uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.nightly.outputs.sha }}
 
       - name: Setup Node
         uses: actions/setup-node@v7
