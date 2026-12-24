@@ -185,7 +185,7 @@ button.mdc-button {
 
 button.mdc-button.mat-mdc-button-base {
   font-size: 103%;
-  font-weight: 500;
+  font-weight: var(--rtl-font-weight-medium);
   font-family: $font-family;
   &.mat-mdc-unelevated-button {
     margin-bottom: $gap * 2;
@@ -1320,11 +1320,11 @@ a {
 }
 
 .font-bold-500 {
-  font-weight: 500 !important;
+  font-weight: var(--rtl-font-weight-medium) !important;
 }
 
 .font-bold-700 {
-  font-weight: 700 !important;
+  font-weight: var(--rtl-font-weight-bold) !important;
 }
 
 .pubkey-info-top {
@@ -1337,7 +1337,7 @@ a {
 }
 
 .logo {
-  font-weight: 700;
+  font-weight: var(--rtl-font-weight-bold);
   letter-spacing: 1px;
 }
 
@@ -1371,7 +1371,7 @@ a {
 }
 
 .page-title-container {
-  font-size: 110%;
+  font-size: var(--rtl-font-size-title);
   padding: 0 $gap*1.5;
   margin-bottom: $gap;
   @include for_screensize(tab-port) {
@@ -1473,14 +1473,6 @@ mat-cell:last-of-type, .mdc-data-table__header-cell:last-of-type, mat-footer-cel
 
 .font-size-300 {
   font-size: 300% !important;
-}
-
-.font-weight-500 {
-  font-weight: 500 !important;
-}
-
-.font-weight-900 {
-  font-weight: 900 !important;
 }
 
 .pre-wrap {
@@ -1666,7 +1658,7 @@ mat-cell:last-of-type, .mdc-data-table__header-cell:last-of-type, mat-footer-cel
 
 .go-to-link {
   text-decoration: underline;
-  font-weight: 500;
+  font-weight: var(--rtl-font-weight-medium);
   cursor: pointer;
 }
 

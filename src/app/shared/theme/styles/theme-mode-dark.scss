@@ -70,7 +70,7 @@
   }
   .rtl-snack-bar.mat-mdc-snack-bar-container {
     max-width: 90vw !important;
-    font-weight: 700;
+    font-weight: var(--rtl-font-weight-bold);
     & .mdc-snackbar__surface {
       max-width: 40vw;
       background-color: $background-color;
@@ -82,7 +82,7 @@
   }
   .rtl-warn-snack-bar.mat-mdc-snack-bar-container {
     max-width: 90vw !important;
-    font-weight: 700;
+    font-weight: var(--rtl-font-weight-bold);
     & .mdc-snackbar__surface {
       max-width: 40vw;
       background-color: $background-color;
@@ -94,7 +94,7 @@
   }
   .rtl-accent-snack-bar.mat-mdc-snack-bar-container {
     max-width: 90vw !important;
-    font-weight: 700;
+    font-weight: var(--rtl-font-weight-bold);
     & .mdc-snackbar__surface {
       max-width: 40vw;
       background-color: $background-color;
@@ -126,13 +126,13 @@
   }
   .active-link, .active-link .fa-icon-small, .mat-select-panel .mat-option.mat-active, .mat-select-panel .mat-option.mat-active .fa-icon-small {
     color: $primary-darker; 
-    font-weight: 500;
+    font-weight: var(--rtl-font-weight-medium);
     cursor: pointer;
     fill: $primary-darker; 
   }
   .help-expansion {
     & .mat-expansion-panel-header, & .mat-expansion-panel-header-title {
-      font-weight: 500;
+      font-weight: var(--rtl-font-weight-medium);
       color: $foreground-base;
     }
     & .mat-expansion-indicator::after, & .mat-expansion-panel-content, & .mat-expansion-panel-header-description {

@@ -60,7 +60,7 @@
   }
   .help-expansion {
     & .mat-expansion-panel-header, & .mat-expansion-panel-header-title {
-      font-weight: 500;
+      font-weight: var(--rtl-font-weight-medium);
       color: $foreground-secondary-text;
     }
     & .mat-expansion-indicator::after, & .mat-expansion-panel-content, & .mat-expansion-panel-header-description {
@@ -68,7 +68,7 @@
     }
   }  
   .mat-mdc-snack-bar-container.rtl-snack-bar {
-    font-weight: 600;
+    font-weight: var(--rtl-font-weight-bold);
     & .mdc-snackbar__surface,
     & .mat-mdc-snack-bar-label.mdc-snackbar__label {
       max-width: 40vw;
@@ -80,7 +80,7 @@
   }
   .mat-mdc-snack-bar-container.rtl-warn-snack-bar {
     max-width: 90vw !important;
-    font-weight: 600;
+    font-weight: var(--rtl-font-weight-bold);
     & .mdc-snackbar__surface,
     & .mat-mdc-snack-bar-label.mdc-snackbar__label {
       max-width: 40vw;
@@ -92,7 +92,7 @@
   }
   .mat-mdc-snack-bar-container.rtl-accent-snack-bar {
     max-width: 90vw !important;
-    font-weight: 600;
+    font-weight: var(--rtl-font-weight-bold);
     & .mdc-snackbar__surface,
     & .mat-mdc-snack-bar-label.mdc-snackbar__label {
       max-width: 40vw;
@@ -174,7 +174,7 @@
   }    
   .active-link, .active-link .fa-icon-small {
     color: $primary-color; 
-    font-weight: 500;
+    font-weight: var(--rtl-font-weight-medium);
     cursor: pointer;
     fill: $primary-color; 
   }

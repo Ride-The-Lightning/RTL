@@ -171,7 +171,7 @@
       & .material-icons.mat-icon.mat-mdc-tooltip-trigger {
         min-height: unset;
       }
-      font-weight: 500;
+      font-weight: var(--rtl-font-weight-medium);
       min-width: 180px;
       @include for_screensize(phone) {
         min-width: 100px;
@@ -281,7 +281,7 @@
 
   .modal-info-header {
     color: $foreground-text;
-    font-weight: 500;
+    font-weight: var(--rtl-font-weight-medium);
     padding: $gap $gap $gap $gap*2;
     @include for_screensize(tab-land) {
       padding: $gap $gap $gap $gap;
@@ -374,10 +374,10 @@
       margin-bottom: 0 0 $gap 0;
     }
     & .dashboard-info-value {
-      font-weight: 700;
+      font-weight: var(--rtl-font-weight-bold);
     }
     & .dashboard-info-title {
-      font-weight: 500;
+      font-weight: var(--rtl-font-weight-medium);
       .material-icons.mat-icon.mat-mdc-tooltip-trigger {
         min-height: math.div($min-form-ctrl-height, 3);
       }
@@ -393,7 +393,7 @@
       margin-right: ($gap*1.25);
     }    
     & .dashboard-capacity-header {
-      font-weight: 700;
+      font-weight: var(--rtl-font-weight-bold);
     }
     & .mat-icon-button.more-button {
       width: ($gap*2.5);
@@ -464,7 +464,7 @@
 
   .button-link-dashboard {
     line-height: 0px;
-    font-weight: 600;
+    font-weight: var(--rtl-font-weight-bold);
     text-decoration: underline;
     padding: 0;
   }
