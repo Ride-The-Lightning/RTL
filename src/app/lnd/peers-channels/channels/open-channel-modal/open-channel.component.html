@@ -1,11 +1,6 @@
 <div fxLayout="row" fxLayoutAlign="start center">
   <div fxLayout="column" fxFlex="100">
-    <mat-card-header fxLayout="row" fxLayoutAlign="space-between center" class="modal-info-header">
-      <div fxFlex="95" fxLayoutAlign="start start">
-        <span class="page-title">{{alertTitle}}</span>
-      </div>
-      <button fxFlex="5" fxLayoutAlign="center center" class="btn-close-x p-0" mat-button (click)="onClose()">X</button>
-    </mat-card-header>
+    <rtl-dialog-header (closed)="onClose()">{{alertTitle}}</rtl-dialog-header>
     <mat-card-content class="padding-gap-x-large">
       <form #form="ngForm" fxLayout="column" (submit)="onOpenChannel()" (reset)="resetData()">
         <div fxLayout="column">

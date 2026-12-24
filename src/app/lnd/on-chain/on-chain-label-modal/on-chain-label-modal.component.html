@@ -1,11 +1,6 @@
 <div fxLayout="row">
   <div fxFlex="100">
-    <mat-card-header fxLayout="row" fxLayoutAlign="space-between center" class="modal-info-header">
-      <div fxFlex="95" fxLayoutAlign="start start">
-        <span class="page-title">{{transaction ? 'Label Transaction' : 'Label UTXO'}}</span>
-      </div>
-      <button tabindex="8" fxFlex="5" fxLayoutAlign="center center" class="btn-close-x p-0" default mat-button [mat-dialog-close]="false">X</button>
-    </mat-card-header>
+    <rtl-dialog-header [closeTabindex]="8">{{transaction ? 'Label Transaction' : 'Label UTXO'}}</rtl-dialog-header>
     <mat-card-content class="padding-gap-x-large">
       <form #form="ngForm" fxLayout="row wrap" fxLayoutAlign="space-between start" fxFlex="100" class="overflow-x-hidden" (submit)="onLabelUTXO()" (reset)="resetData()">
         <div *ngIf="(label | lowercase).includes('sweep') && (utxo?.confirmations === '0' || transaction?.num_confirmations === 0)" fxFlex="100" class="alert alert-warn">
