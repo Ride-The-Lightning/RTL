@@ -17,7 +17,7 @@
         <ng-container *ngTemplateOutlet="peerDetailsExpansionBlock" />
         <div fxLayout="column">
           <div fxLayout="row" fxFlex="100" fxLayoutAlign="space-between center">
-            <mat-form-field fxLayout="column" fxFlex="70" fxLayoutAlign="start end">
+            <mat-form-field fxLayout="column" fxFlex="60" fxLayoutAlign="start end">
               <mat-label>Amount</mat-label>
               <input #amount="ngModel" matInput type="number" required name="amount" [step]="1000" [min]="1" [max]="totalBalance" [disabled]="flgUseAllBalance" [(ngModel)]="fundingAmount">
               <mat-hint>Remaining: {{totalBalance - ((fundingAmount) ? fundingAmount : 0) | number}}{{flgUseAllBalance ? '. Amount replaced by UTXO balance' : ''}}</mat-hint>
@@ -25,7 +25,7 @@
               <mat-error *ngIf="amount.errors?.required || !fundingAmount">Amount is required.</mat-error>
               <mat-error *ngIf="amount.errors?.max">Amount must be less than or equal to {{totalBalance}}.</mat-error>
             </mat-form-field>
-            <div fxLayout="column" fxFlex="25" fxLayoutAlign="center start">
+            <div fxLayout="column" fxFlex="35" fxLayoutAlign="center start">
               <mat-slide-toggle fxLayout="column" fxLayoutAlign="center start" color="primary" name="isPrivate" [(ngModel)]="isPrivate">Private Channel</mat-slide-toggle>
             </div>
           </div>
