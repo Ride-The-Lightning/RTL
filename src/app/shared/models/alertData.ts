@@ -242,7 +242,6 @@ export interface AuthConfig {
 export interface DialogConfig {
   width?: string;
   maxWidth?: string;
-  minHeight?: string;
   data: AlertData | ConfirmationData | ErrorData | ChannelRebalanceAlert | ECLChannelRebalanceAlert | OpenChannelAlert | CLNOpenChannelAlert | InvoiceInformation |
   CLNPaymentInformation | CLNInvoiceInformation | CLNOfferInformation | LNDOfferInformation | ECLInvoiceInformation | ECLPaymentInformation | ChannelInformation | CLNChannelInformation |
   BumpFeeInformation | OnChainAddressInformation | ShowPubkeyData | LoopAlert | AuthConfig |
