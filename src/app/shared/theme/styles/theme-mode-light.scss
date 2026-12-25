@@ -33,6 +33,7 @@
   --mat-slide-toggle-unselected-focus-handle-color: #{$background-color};
   --mat-slide-toggle-unselected-pressed-handle-color: #{$background-color};
   --mat-slide-toggle-unselected-icon-color: transparent;
+  --mat-stepper-header-label-text-color: #{$foreground-text};
 
   .cdk-overlay-container {
     & .cdk-overlay-dark-backdrop {
