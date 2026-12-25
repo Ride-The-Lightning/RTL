@@ -25,8 +25,7 @@ export class Settings {
     public unannouncedChannels?: boolean,
     public fiatConversion?: boolean,
     public currencyUnit?: string,
-    public enableOffers?: boolean,
-    public enablePeerswap?: boolean
+    public enableOffers?: boolean
   ) { }
 
 }

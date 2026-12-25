@@ -879,7 +879,7 @@ test('updateNodeSettings allowlists settings and pins every server URL and path 
     let responseStatus = null;
     updateNodeSettings(
       {
-        body: { settings: { themeMode: 'NIGHT', lnServerUrl: 'https://evil.example', swapServerUrl: 'https://evil.swap', boltzServerUrl: 'https://evil.boltz', bitcoindConfigPath: '/etc/shadow', channelBackupPath: '/tmp/evil' } },
+        body: { settings: { themeMode: 'NIGHT', enablePeerswap: true, lnServerUrl: 'https://evil.example', swapServerUrl: 'https://evil.swap', boltzServerUrl: 'https://evil.boltz', bitcoindConfigPath: '/etc/shadow', channelBackupPath: '/tmp/evil' } },
         session: { selectedNode: Common.nodes[0] }
       },
       {
@@ -894,12 +894,14 @@ test('updateNodeSettings allowlists settings and pins every server URL and path 
     assert.equal(responseStatus, 201);
     const fileNode = JSON.parse(readFileSync(join(tempDir, 'RTL-Config.json'), 'utf-8')).nodes[0];
     assert.equal(fileNode.settings.themeMode, 'NIGHT');
+    assert.equal('enablePeerswap' in fileNode.settings, false);
     assert.equal(fileNode.settings.lnServerUrl, 'https://server:8080');
     assert.equal(fileNode.settings.swapServerUrl, 'https://swap:8081');
     assert.equal(fileNode.settings.boltzServerUrl, 'https://boltz:9003');
     assert.equal(fileNode.settings.bitcoindConfigPath, '/server/bitcoin.conf');
     assert.equal(fileNode.settings.channelBackupPath, '/server/backups');
     assert.equal(Common.nodes[0].settings.themeMode, 'NIGHT');
+    assert.equal('enablePeerswap' in Common.nodes[0].settings, false);
     assert.equal(Common.nodes[0].settings.lnServerUrl, 'https://server:8080');
     assert.equal(Common.nodes[0].settings.swapServerUrl, 'https://swap:8081');
     assert.equal(Common.nodes[0].settings.boltzServerUrl, 'https://boltz:9003');

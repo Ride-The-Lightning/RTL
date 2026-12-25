@@ -25,7 +25,7 @@ const databaseService: DatabaseService = Database;
 // Anything else arriving under settings is discarded.
 const NODE_SETTINGS_ALLOWLIST = [
   'logLevel', 'userPersona', 'themeMode', 'themeColor',
-  'unannouncedChannels', 'fiatConversion', 'currencyUnit', 'enableOffers', 'enablePeerswap'
+  'unannouncedChannels', 'fiatConversion', 'currencyUnit', 'enableOffers'
 ];
 // The Loop server URL and macaroon directory are configured in
 // RTL-Config.json or the environment only, like the LN server URL and credential paths:
