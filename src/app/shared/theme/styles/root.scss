@@ -1311,6 +1311,19 @@ th.mdc-data-table__header-cell:last-of-type, td.mdc-data-table__cell:last-of-typ
   margin-left: ($gap*2.5) !important;
 }
 
+.dashboard-capacity-header {
+  font-size: var(--rtl-font-size-title);
+  text-decoration: none;
+}
+
+a.dashboard-capacity-header {
+  min-height: 24px;
+}
+
+a.dashboard-capacity-header:hover, a.dashboard-capacity-header:focus-visible {
+  text-decoration: underline;
+}
+
 .channels-capacity-scroll {
   width: 100%;
   height: 100%;
