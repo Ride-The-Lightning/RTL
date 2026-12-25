@@ -1191,6 +1191,10 @@ th.mdc-data-table__header-cell:last-of-type, td.mdc-data-table__cell:last-of-typ
   font-size: var(--rtl-font-size-title);
 }
 
+.cc-data-value {
+  font-size: var(--rtl-font-size-heading);
+}
+
 .mdc-tab--active .mdc-tab__text-label {
   font-weight: var(--rtl-font-weight-medium);
 }
