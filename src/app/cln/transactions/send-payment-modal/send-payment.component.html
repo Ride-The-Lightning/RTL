@@ -24,7 +24,7 @@
 <ng-template #invoiceBlock>
   <mat-form-field fxLayout="column" fxFlex="100">
     <mat-label>Payment Request</mat-label>
-    <textarea #paymentReq="ngModel" autoFocus matInput rows="4" name="paymentRequest" tabindex="4" required [ngModel]="paymentRequest" (ngModelChange)="onPaymentRequestEntry($event)" (matTextareaAutosize)="true"></textarea>
+    <textarea #paymentReq="ngModel" autoFocus matInput rows="1" cdkTextareaAutosize name="paymentRequest" tabindex="4" required [ngModel]="paymentRequest" (ngModelChange)="onPaymentRequestEntry($event)"></textarea>
     <mat-hint *ngIf="paymentRequest && paymentDecodedHintPre !== ''" fxLayout="row wrap" fxFlex="100">
       {{paymentDecodedHintPre}}
       <span *ngIf="convertedCurrency && convertedCurrency.iconType === 'FA' && paymentDecodedHintPre !== ''" fxLayoutAlign="center center" class="mr-3px">
@@ -67,7 +67,7 @@
 <ng-template #offerBlock>
   <mat-form-field fxLayout="column" fxFlex="100">
     <mat-label>Offer Request</mat-label>
-    <textarea #offerReq="ngModel" autoFocus matInput rows="4" name="offerRequest" tabindex="4" required [ngModel]="offerRequest" (ngModelChange)="onPaymentRequestEntry($event)" (matTextareaAutosize)="true"></textarea>
+    <textarea #offerReq="ngModel" autoFocus matInput rows="1" cdkTextareaAutosize name="offerRequest" tabindex="4" required [ngModel]="offerRequest" (ngModelChange)="onPaymentRequestEntry($event)"></textarea>
     <mat-hint *ngIf="offerRequest && offerDecodedHintPre !== ''" fxLayout="row wrap" fxFlex="100">
       {{offerDecodedHintPre}}
       <span *ngIf="convertedCurrency && convertedCurrency.iconType === 'FA' && offerDecodedHintPre !== ''" fxLayoutAlign="center center" class="mr-3px">
