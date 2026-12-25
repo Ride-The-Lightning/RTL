@@ -223,7 +223,18 @@
   }
 
   .table-actions-select {
-    border-color: $foreground-disabled;
+    border-color: $foreground-divider;
+    & .mat-mdc-select-trigger {
+      justify-content: center;
+      gap: space('sm');
+    }
+    & .mat-mdc-select-value {
+      width: auto;
+    }
+    & .mat-mdc-select-placeholder {
+      color: $foreground-text;
+      font-weight: var(--rtl-font-weight-medium);
+    }
     padding: math.div($gap, 2) $gap;
     margin: $gap 0;
     min-height: ($gap*4.5);
