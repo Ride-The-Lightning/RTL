@@ -323,6 +323,11 @@
     margin-bottom: $gap;
   }
 
+  .mat-mdc-card-content > .mat-mdc-tab-group > .mat-mdc-tab-header .mat-mdc-tab-label-container,
+  .mat-mdc-card-content > .mat-mdc-tab-nav-bar.mat-mdc-tab-header .mat-mdc-tab-link-container {
+    margin-bottom: $gap * 3;
+  }
+
   .mat-mdc-option.mdc-list-item:hover, .mat-mdc-option.mdc-list-item.mat-mdc-option-active {
     fa-icon svg path {
       fill: $primary-color;
