@@ -62,6 +62,12 @@ $ cd RTL
 $ npm ci --omit=dev --legacy-peer-deps
 ```
 
+On macOS the same package and commands work, with these differences:
+* `gpg` is not part of macOS. Install it first, for example with `brew install gnupg`.
+* Check the package with `shasum -a 256 --check --ignore-missing SHA256SUMS` in place of the `sha256sum` command.
+* If the macOS firewall is on, it may ask whether `node` can accept incoming connections when RTL starts. Only other machines need that; to keep RTL on this machine, set `"host": "127.0.0.1"` as described in [Prep for Execution](#prep).
+* The [service setup](#optional-running-rtl-as-a-service-rpi-or-linux-platform-users) below uses systemd, which macOS does not have. Start RTL with `node rtl`.
+
 #### Or: Update an existing install
 `RTL-Config.json` and the database stay as they are. This also works in a folder that was installed with `git clone`.
 ```
