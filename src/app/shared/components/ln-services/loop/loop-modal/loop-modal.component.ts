@@ -232,6 +232,7 @@ export class LoopModalComponent implements OnInit, OnDestroy {
         break;
 
       case 2:
+      case 3:
         if (this.inputFormGroup.controls.amount.value || this.inputFormGroup.controls.sweepConfTarget.value) {
           if (this.direction === LoopTypeEnum.LOOP_IN) {
             this.inputFormLabel = this.loopDirectionCaption + ' Amount: ' +
@@ -247,7 +248,7 @@ export class LoopModalComponent implements OnInit, OnDestroy {
         } else {
           this.inputFormLabel = 'Amount to ' + this.loopDirectionCaption;
         }
-        if (this.quote && this.quote.swap_fee_sat && (this.quote.htlc_sweep_fee_sat || this.quote.htlc_publish_fee_sat) && this.quote.prepay_amt_sat) {
+        if (this.quote && this.quote.swap_fee_sat && (this.quote.htlc_sweep_fee_sat || this.quote.htlc_publish_fee_sat)) {
           this.quoteFormLabel = 'Quote confirmed | Estimated Fees: ' + this.decimalPipe.transform(+this.quote.swap_fee_sat + +(this.quote.htlc_sweep_fee_sat ? this.quote.htlc_sweep_fee_sat : this.quote.htlc_publish_fee_sat ? this.quote.htlc_publish_fee_sat : 0)) + ' Sats';
         } else {
           this.quoteFormLabel = 'Quote confirmed';
