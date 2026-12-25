@@ -76,6 +76,14 @@ changed.filter(isSource).forEach((file) => {
     fail(file + ':' + line.num, 'New eslint-disable. Fix the finding instead.');
   });
 });
+changed.filter((file) => (/^\.github\/workflows\/.*\.ya?ml$/).test(file)).forEach((file) => {
+  addedText(file).forEach((line) => {
+    const used = (/^\s*(?:-\s+)?uses:\s*([^\s#]+)/).exec(line.text);
+    if (used && !used[1].startsWith('./') && !(/@[0-9a-f]{40}$/).test(used[1])) {
+      fail(file + ':' + line.num, 'Action is not pinned to a commit. Write it as owner/name@<commit sha> # vX.Y.Z.');
+    }
+  });
+});
 const versions = [
   ['package.json', JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version],
   ['package-lock.json', JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8')).packages[''].version],
