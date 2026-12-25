@@ -264,8 +264,19 @@ button.mdc-button.mat-mdc-button-base {
 }
 
 .mat-mdc-dialog-container .padding-gap-x-large {
-  padding-left: $gap*2 !important;
-  padding-right: $gap*2 !important;
+  padding-left: $gap*3 !important;
+  padding-right: $gap*3 !important;
+  @include for_screensize(tab-port) {
+    padding-left: $gap*2 !important;
+    padding-right: $gap*2 !important;
+  }
+}
+
+.mat-mdc-dialog-container .mat-mdc-card-content {
+  margin-bottom: $gap*3;
+  @include for_screensize(tab-port) {
+    margin-bottom: $gap*2;
+  }
 }
 
 .padding-gap-bottom-large {
