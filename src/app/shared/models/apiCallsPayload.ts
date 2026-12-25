@@ -26,7 +26,7 @@ export interface ApiCallsListLND {
   FetchInfo: ApiCallStatusPayload;
   FetchFees: ApiCallStatusPayload;
   FetchPendingChannels: ApiCallStatusPayload;
-  FetchAllChannels: ApiCallStatusPayload;
+  FetchChannels: ApiCallStatusPayload;
   FetchBalanceBlockchain: ApiCallStatusPayload;
   // Non-initial calls
   FetchPageSettings: ApiCallStatusPayload;

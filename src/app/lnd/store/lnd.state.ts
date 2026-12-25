@@ -34,7 +34,7 @@ export const initLNDState: LNDState = {
     FetchPeers: { status: APICallStatusEnum.UN_INITIATED },
     FetchClosedChannels: { status: APICallStatusEnum.UN_INITIATED },
     FetchPendingChannels: { status: APICallStatusEnum.UN_INITIATED },
-    FetchAllChannels: { status: APICallStatusEnum.UN_INITIATED },
+    FetchChannels: { status: APICallStatusEnum.UN_INITIATED },
     FetchBalanceBlockchain: { status: APICallStatusEnum.UN_INITIATED },
     FetchInvoices: { status: APICallStatusEnum.UN_INITIATED },
     FetchPayments: { status: APICallStatusEnum.UN_INITIATED },
