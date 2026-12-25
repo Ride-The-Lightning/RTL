@@ -108,7 +108,7 @@
           </mat-step>
         </mat-vertical-stepper>
         <div fxLayout="row" fxFlex="100" fxLayoutAlign="end end">
-          <button mat-button color="primary" tabindex="14" type="button" default [mat-dialog-close]="false">Close</button>
+          <button mat-button color="primary" tabindex="14" type="button" default [mat-dialog-close]="false">{{flgResultStep ? 'Close' : 'Cancel'}}</button>
         </div>
       </div>
     </mat-card-content>

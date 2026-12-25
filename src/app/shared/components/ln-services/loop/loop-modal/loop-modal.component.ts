@@ -50,6 +50,7 @@ export class LoopModalComponent implements OnInit, OnDestroy {
   public screenSizeEnum = ScreenSizeEnum;
   public animationDirection = 'forward';
   public flgEditable = true;
+  public flgResultStep = false;
   public localBalanceToCompare: number | null = null;
   inputFormGroup: UntypedFormGroup;
   quoteFormGroup: UntypedFormGroup;
@@ -204,6 +205,7 @@ export class LoopModalComponent implements OnInit, OnDestroy {
   }
 
   stepSelectionChanged(event: any) {
+    this.flgResultStep = event.selectedStep?.stepControl === this.statusFormGroup;
     switch (event.selectedIndex) {
       case 0:
         this.inputFormLabel = 'Amount to ' + this.loopDirectionCaption;
