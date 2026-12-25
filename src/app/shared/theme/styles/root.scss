@@ -1183,6 +1183,10 @@ th.mdc-data-table__header-cell:last-of-type, td.mdc-data-table__cell:last-of-typ
   }
 }
 
+.dashboard-info-title, .cc-data-title {
+  font-size: var(--rtl-font-size-caption);
+}
+
 .dashboard-info-value {
   font-size: var(--rtl-font-size-title);
 }
