@@ -1289,7 +1289,9 @@ th.mdc-data-table__header-cell:last-of-type, td.mdc-data-table__cell:last-of-typ
 }
 
 .dots-stepper-block {
-  width: 3rem;
+  width: max(#{$gap * 3}, 24px);
+  height: max(#{$gap * 3}, 24px);
+  cursor: pointer;
 }
 
 .cdk-overlay-pane:has(.info-graphics-container) {
