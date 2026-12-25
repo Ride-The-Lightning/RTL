@@ -40,7 +40,9 @@
     }
   }
   .rtl-top-toolbar {
-    border-bottom: 1px solid white;
+    position: relative;
+    z-index: 2;
+    box-shadow: $toolbar-shadow;
     padding: 0 ($gap*5) 0 ($gap*2);
   }
   .bg-primary {
