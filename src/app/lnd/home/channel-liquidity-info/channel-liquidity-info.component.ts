@@ -52,7 +52,7 @@ export class ChannelLiquidityInfoComponent implements OnInit, OnDestroy {
       subscribe((response) => {
         this.store.dispatch(openAlert({
           payload: {
-            minHeight: '56rem', data: {
+            data: {
               channel: channel,
               minQuote: response[0],
               maxQuote: response[1],

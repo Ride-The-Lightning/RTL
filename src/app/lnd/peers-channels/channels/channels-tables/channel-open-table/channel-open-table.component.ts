@@ -421,7 +421,7 @@ export class ChannelOpenTableComponent implements OnInit, AfterViewInit, OnDestr
       subscribe((response) => {
         this.store.dispatch(openAlert({
           payload: {
-            minHeight: '56rem', data: {
+            data: {
               channel: selChannel,
               minQuote: response[0],
               maxQuote: response[1],
