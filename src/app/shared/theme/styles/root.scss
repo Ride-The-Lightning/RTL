@@ -73,7 +73,7 @@ body {
     border-radius: var(--rtl-radius);
   }
   .mat-nested-tree-node-child>.mat-tree-node {
-    padding-left: ($gap*5);
+    padding-left: ($gap*6.5);
   }
 }
 
@@ -995,7 +995,7 @@ a {
 .mat-tree-node, .mat-nested-tree-node-parent {
   min-height: ($gap*6);
   height: ($gap*6);
-  padding: 0 ($gap*1.5) 0 ($gap*1.5); 
+  padding: 0 ($gap*1.5) 0 ($gap*3);
   cursor: pointer;
   @include for_screensize(phone) {
     min-height: ($gap*8);
@@ -1038,6 +1038,7 @@ a {
 
 .mat-mdc-select.multi-node-select {
   width: 84%;
+  margin-left: ($gap*3) !important;
 }
 
 .page-title {
