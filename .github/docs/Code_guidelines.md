@@ -82,6 +82,9 @@ one; fix each warning or explain it in the pull request. The rest need a person.
 - **Open dialogs through the store**, with the `openAlert` and `openConfirmation` actions,
   and read a confirmation's answer from `rtlEffects.closeConfirm` with the same teardown as
   any other subscription.
+- **A stepper shows what can still be changed.** A step that can be edited shows a pencil and
+  one that cannot a tick, so once a flow has its result set `editable` to false on every
+  step, unless the same dialog can run it again.
 - **Check the other implementations.** A fix to an LND, CLN or Eclair component, effect or
   reducer usually has a counterpart in the other two.
 - **Test behaviour.** A spec asserts what the change does, not only
@@ -98,6 +101,9 @@ one; fix each warning or explain it in the pull request. The rest need a person.
 - **One corner radius.** Use `var(--rtl-radius)`, or `var(--rtl-radius-round)` for a dot.
   Material components take theirs from the `--mat-*-container-shape` tokens set on
   `.rtl-container` in `root.scss`; a new Material component gets its token there.
+- **One text scale**: `caption` (12px) for the label above a value, `small` (14px), `body`,
+  `title` (16px) for page, card and step titles and dashboard values, `heading` (20px) for
+  dialog titles and balances, and `display` (24px) for the login and the explained pages.
 - **Three font weights**: regular (400), medium (500) and bold (700). Roboto ships no 600, and
   900 is not used.
 - **Select Material by the classes it renders now** (`.mat-mdc-*`, `.mdc-*`). A selector with

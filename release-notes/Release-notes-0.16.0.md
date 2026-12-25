@@ -78,6 +78,29 @@ this release should add its entry under the appropriate section below.
   every width (it was cut in a window 506 to 600px or 901 to 959px wide, and beyond 3380px).
   Dashboard card titles in day mode and red text in night mode now have readable contrast
   ([#1882](https://github.com/Ride-The-Lightning/RTL/pull/1882)).
+- The screens were compared with RTL's design mock-ups and brought back to them where RTL had
+  drifted. Text follows one scale (12, 14, 16 and 20px, and 24px for the login and the
+  explained pages), and corners are 4px everywhere, the design's value, in place of the 2px of
+  the entry above. In day mode, titles are blue-grey on a cool grey page, and alerts and the
+  backdrop of a dialog are lighter. The active tab's label takes the skin colour, a tab's count
+  sits on the label's line, and a card's tab bar runs from edge to edge. A secondary button and
+  the row action of a table have a neutral outline, and a filled button has a shadow. The menu
+  highlights the current page, opens the group of the page shown and lines up with the toolbar,
+  whose title is centred in the window. On the dashboard, the titles, labels and rows of
+  neighbouring cards line up, values are 16px in regular weight, and the Receive and Pay card
+  fills its width. The Send Payment and Create Invoice dialogs and the pages that explain Loop
+  and Circular Rebalance are narrower, the Payment Request field starts at one line and grows
+  with the text, and a field that opens a list of peers or channels shows a caret. A finished
+  step keeps its summary, the 2FA and Loop dialogs tick every step once the flow is done, and
+  the channel step of Add Peer keeps its fee fields under Advanced Options. The Loop dialog
+  says "Loop Out" and "Loop In" as the page does, and its bottom button reads "Cancel" until
+  the result. Node Settings arrives with its first panel open, the Password and Two Factor
+  Authentication sections are framed, the Verify page always shows its result section, and an
+  LND invoice shows its payment hash under Show Advanced, as on Core Lightning and Eclair. Two
+  faults found on the way are fixed: LND's channel tables showed no "no channels", loading or
+  error message, because they waited for an action name that no longer exists, and the dialog
+  that turns 2FA off carried the title of the one that turns it on
+  ([#1883](https://github.com/Ride-The-Lightning/RTL/pull/1883)).
 
 ## Code Health
 
