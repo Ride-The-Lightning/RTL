@@ -191,7 +191,10 @@
   .dashboard-info-title {
     color: $primary-color;
   }
-  .dashboard-capacity-header, .dashboard-info-value {
+  .dashboard-info-value {
+    color: $foreground-text;
+  }
+  .dashboard-capacity-header {
     color: $foreground-secondary-text;
   }
   .color-primary {
