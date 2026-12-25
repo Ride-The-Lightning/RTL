@@ -238,7 +238,7 @@ export const wrongCode = (secret) => {
 const twoFactorDialog = async (page, action) => {
   await authSettings(page);
   await page.getByRole('button', { name: action, exact: true }).click();
-  const setup = dialog(page, 'Setup Two Factor Authentication');
+  const setup = dialog(page, (action === 'Disable 2FA' ? 'Disable' : 'Setup') + ' Two Factor Authentication');
   await setup.getByRole('textbox', { name: 'Password' }).fill(rtlPassword);
   await setup.getByRole('button', { name: 'Confirm' }).click();
   return setup;
