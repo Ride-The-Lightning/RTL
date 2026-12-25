@@ -1,6 +1,6 @@
 <div fxLayout="row">
   <div fxFlex="100">
-    <rtl-dialog-header [closeTabindex]="15">Setup Two Factor Authentication</rtl-dialog-header>
+    <rtl-dialog-header [closeTabindex]="15">{{showDisableStepper ? 'Disable' : 'Setup'}} Two Factor Authentication</rtl-dialog-header>
     <mat-card-content class="padding-gap-x-large">
       <div fxLayout="column">
         <mat-vertical-stepper #stepper [linear]="true" (selectionChange)="stepSelectionChanged($event)">
