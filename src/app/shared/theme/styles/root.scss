@@ -212,6 +212,10 @@ button.mdc-button.mat-mdc-button-base {
   padding: ($gap*1.5);
 }
 
+textarea.cdk-textarea-autosize {
+  max-height: $gap * 18;
+}
+
 .mdc-floating-label {
   will-change: unset !important;  
 }
