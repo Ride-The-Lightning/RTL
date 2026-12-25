@@ -1143,6 +1143,13 @@ th.mdc-data-table__header-cell:last-of-type, td.mdc-data-table__cell:last-of-typ
   font-size: 90% !important;
 }
 
+.button-link-dashboard.mat-mdc-button {
+  height: max(#{$gap * 3}, 24px);
+  min-width: 0;
+  margin: (-$gap * 0.5) 0;
+  font-size: 90%;
+}
+
 .font-size-120 {
   font-size: 120% !important;
 }
