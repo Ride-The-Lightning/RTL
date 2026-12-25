@@ -40,6 +40,8 @@ RTL is available on the below platforms/services:
 
 Docker Image: https://hub.docker.com/r/shahanafarooqui/rtl
 
+From v0.16.0 a release names its image by digest in `rtl-docker-image-<version>.txt`, which the signed `SHA256SUMS` covers. After verifying that file as in [Installation](#install), pull exactly that image with `docker pull "$(cat rtl-docker-image-v0.16.0.txt)"`.
+
 ### <a name="arch"></a>Architecture
 ![](./screenshots/RTL-LND-Arch-2.png)
 
@@ -49,7 +51,7 @@ Docker Image: https://hub.docker.com/r/shahanafarooqui/rtl
 * Recommended Browsers: Chrome, Firefox, MS Edge
 
 ### <a name="install"></a>Installation
-Every [release](https://github.com/Ride-The-Lightning/RTL/releases) has a ready-to-run package attached, `rtl-release-<version>.tar.gz` (also as `.zip`), and a list of checksums, `SHA256SUMS`, which covers the packages and the source archives. `SHA256SUMS.asc` holds a signature of that list from each maintainer who signed the release. From v0.16.0 the built `frontend` and `backend` folders come in that package and are no longer in the git repository, so a git checkout has to be built before it runs.
+Every [release](https://github.com/Ride-The-Lightning/RTL/releases) has a ready-to-run package attached, `rtl-release-<version>.tar.gz` (also as `.zip`), and a list of checksums, `SHA256SUMS`, which covers the packages, the source archives and the Docker image. `SHA256SUMS.asc` holds a signature of that list from each maintainer who signed the release. From v0.16.0 the built `frontend` and `backend` folders come in that package and are no longer in the git repository, so a git checkout has to be built before it runs.
 
 #### First time setup
 Download the package, `SHA256SUMS` and `SHA256SUMS.asc` from the release page, import the signing keys listed in [SECURITY.md](../SECURITY.md#release-signing-keys), then run the commands below with your version in place of `v0.16.0`. Go on only if the first command reports a `Good signature` from a key you trust and the second prints `OK` for the package. For a signer whose key you have not imported, `gpg` says `No public key`:

@@ -48,6 +48,14 @@ this release should add its entry under the appropriate section below.
 - The [README](../.github/README.md#install) says what differs when installing the package on
   macOS: getting `gpg`, checking the checksum with `shasum`, the firewall prompt and running
   without systemd ([#1886](https://github.com/Ride-The-Lightning/RTL/pull/1886)).
+- **A release names its Docker image by digest, and the signing keys are listed in the
+  repository** ([#1887](https://github.com/Ride-The-Lightning/RTL/pull/1887)).
+  `rtl-docker-image-v<version>.txt` on the release holds the image as
+  `shahanafarooqui/rtl:v<version>@sha256:...`, and `SHA256SUMS` covers that file, so the
+  maintainers' signatures also say which image belongs to the release. After verifying,
+  `docker pull "$(cat rtl-docker-image-v<version>.txt)"` pulls exactly that image. The
+  fingerprints of the signing keys are in
+  [SECURITY.md](../SECURITY.md#release-signing-keys), no longer only on the release page.
 
 ## Bug Fixes
 
@@ -176,3 +184,7 @@ this release should add its entry under the appropriate section below.
   ([#1881](https://github.com/Ride-The-Lightning/RTL/pull/1881)).
 - The `rtl-docker-fixture` agent skill is shorter and keeps command output out of the agent's context
   ([#1886](https://github.com/Ride-The-Lightning/RTL/pull/1886)).
+- Release process: the Docker image is always built from its tag, a tag has to match the
+  version in `package.json`, workflow actions are pinned to commits, a signer on macOS can
+  rebuild the package in a container, and `npm run check` warns about a bug fix without a
+  regression test ([#1887](https://github.com/Ride-The-Lightning/RTL/pull/1887)).

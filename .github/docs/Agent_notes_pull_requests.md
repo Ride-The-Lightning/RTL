@@ -9,9 +9,11 @@ reviewing or merging a pull request.
   `npm run check`** as well as lint and test. It compares the branch with the newest
   `Release-x.y.z` branch (pass another as `npm run check -- <branch>`) and prints problems,
   which fail it (no release note, a new `eslint-disable`, an inexact dependency version,
-  `frontend/` or `backend/` added to a commit, lint errors in the changed files), and
-  warnings, which do not: patterns on the added lines that usually break a guideline
-  (`.github/scripts/eslint.changed.config.js`). Fix each warning or explain it in the PR
+  `frontend/` or `backend/` added to a commit, a workflow action not pinned to a commit, a
+  version that differs between `package.json`, `package-lock.json` and the frontend's
+  `VERSION`, lint errors in the changed files), and warnings, which do not: patterns on the
+  added lines that usually break a guideline (`.github/scripts/eslint.changed.config.js`),
+  and a bug fix that changes no test or tests fewer implementations than it fixes. Fix each warning or explain it in the PR
   body. PR CI runs the same check as
   the `guidelines` job of `checks.yml` (open PRs only, not merges or tags) and annotates the
   findings on the diff. The guidelines a script cannot see (guarding node data, keeping
