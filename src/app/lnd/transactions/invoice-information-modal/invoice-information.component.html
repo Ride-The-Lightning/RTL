@@ -62,13 +62,6 @@
               <span class="overflow-wrap foreground-secondary-text">{{invoice?.payment_request || 'N/A'}}</span>
             </div>
           </div>
-          <mat-divider class="my-1" [inset]="true" />
-          <div fxLayout="row">
-            <div fxFlex="100">
-              <h4 fxLayoutAlign="start" class="font-bold-500">Payment Hash</h4>
-              <span class="overflow-wrap foreground-secondary-text">{{invoice?.r_hash || ''}}</span>
-            </div>
-          </div>
           <ng-container *ngIf="invoice?.bolt12_detail">
             <mat-divider class="my-1" [inset]="true" />
             <div fxLayout="row">
@@ -111,6 +104,13 @@
   </div>
 </div>
 <ng-template #advancedBlock>
+  <mat-divider class="my-1" [inset]="true" />
+  <div fxLayout="row">
+    <div fxFlex="100">
+      <h4 fxLayoutAlign="start" class="font-bold-500">Payment Hash</h4>
+      <span class="overflow-wrap foreground-secondary-text">{{invoice?.r_hash || ''}}</span>
+    </div>
+  </div>
   <mat-divider class="my-1" [inset]="true" />
   <div fxLayout="row">
     <div fxFlex="100">
