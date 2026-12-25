@@ -169,6 +169,11 @@
   }
   button.mdc-button.mat-mdc-button-base.mat-mdc-outlined-button{
     border-color: $foreground-disabled;
+    &:not(.mat-warn) {
+      color: $foreground-text !important;
+      --mat-button-outlined-label-text-color: #{$foreground-text};
+      --mat-button-outlined-state-layer-color: #{$foreground-text};
+    }
     &.mat-warn {
       border-color: $warn-color;
     }
