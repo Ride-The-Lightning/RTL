@@ -59,7 +59,7 @@ describe('SideNavigationComponent', () => {
   });
 
   it('should leave the Services group out of the Core Lightning menu while it has no entries', () => {
-    component.selNode = <any>{ lnImplementation: 'CLN', settings: { userPersona: 'OPERATOR', enablePeerswap: false } };
+    component.selNode = <any>{ lnImplementation: 'CLN', settings: { userPersona: 'OPERATOR' } };
     component.loadCLNMenu();
     const names = component.navMenus.data.map((menu) => menu.name);
     expect(names).toContain('Dashboard');
