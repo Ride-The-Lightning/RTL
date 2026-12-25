@@ -1383,6 +1383,11 @@ a.dashboard-capacity-header:hover, a.dashboard-capacity-header:focus-visible {
   max-width: 95vw !important;
 }
 
+.cdk-overlay-pane:has(rtl-lightning-send-payments, rtl-create-invoices, rtl-cln-lightning-send-payments, rtl-cln-create-invoices, rtl-ecl-lightning-send-payments, rtl-ecl-create-invoices) {
+  width: 41rem !important;
+  max-width: 95vw !important;
+}
+
 .info-graphics-container {
   min-height: 34.5rem;
   overflow-x: hidden;
