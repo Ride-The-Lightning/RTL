@@ -20,7 +20,7 @@
       <mat-vertical-stepper #stepper [linear]="true" (selectionChange)="stepSelectionChanged($event)">
         <mat-step [stepControl]="inputFormGroup" [editable]="flgEditable">
           <form fxLayout="column" fxLayout.gt-sm="row wrap" fxLayoutAlign="start" fxLayoutAlign.gt-sm="space-between" class="my-1" [formGroup]="inputFormGroup">
-            <ng-template matStepLabel>{{inputFormLabel}}</ng-template>
+            <ng-template matStepLabel><span *ngFor="let part of inputFormLabel | stepSummaryParts; let last = last" class="step-summary-part">{{part.caption}}<span>{{part.text}}</span><span *ngIf="!last" class="step-summary-separator"> | </span></span></ng-template>
             <div fxLayout="column" fxLayout.gt-sm="row wrap" fxFlex="100" fxLayoutAlign="space-between stretch">
               <mat-form-field fxLayout="column" fxFlex="48">
                 <mat-label>Amount</mat-label>
@@ -48,7 +48,7 @@
         </mat-step>
         <mat-step [stepControl]="feeFormGroup" [editable]="flgEditable">
           <form fxLayout="column" fxLayout.gt-sm="row wrap" fxLayoutAlign="start" fxLayoutAlign.gt-sm="space-between" class="my-1" [formGroup]="feeFormGroup">
-            <ng-template matStepLabel disabled="true">{{feeFormLabel}}</ng-template>
+            <ng-template matStepLabel disabled="true"><span *ngFor="let part of feeFormLabel | stepSummaryParts; let last = last" class="step-summary-part">{{part.caption}}<span>{{part.text}}</span><span *ngIf="!last" class="step-summary-separator"> | </span></span></ng-template>
             <div fxLayout="column" fxLayout.gt-sm="row wrap" fxFlex="100" fxLayoutAlign="space-between stretch">
               <div fxLayout="column" fxLayout.gt-sm="row wrap" fxFlex="100" fxLayoutAlign="space-between stretch">
                 <mat-form-field fxLayout="column" fxFlex="48" fxLayoutAlign="start end">

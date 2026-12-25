@@ -125,7 +125,7 @@
       </mat-step>
       <mat-step [stepControl]="sendFundFormGroup" [editable]="flgEditable">
         <form fxLayout="column" class="my-1 pr-1" [formGroup]="sendFundFormGroup">
-          <ng-template matStepLabel disabled="true">{{sendFundFormLabel}}</ng-template>
+          <ng-template matStepLabel disabled="true"><span *ngFor="let part of sendFundFormLabel | stepSummaryParts; let last = last" class="step-summary-part">{{part.caption}}<span>{{part.text}}</span><span *ngIf="!last" class="step-summary-separator"> | </span></span></ng-template>
           <div fxLayout="column" fxFlex="100" fxLayoutAlign="start stretch">
             <mat-form-field fxLayout="column" fxFlex="100">
               <mat-label>Bitcoin Address</mat-label>
