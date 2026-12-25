@@ -28,7 +28,7 @@ Follow the below steps to install and setup RTL to run on Core Lightning
 Every [release](https://github.com/Ride-The-Lightning/RTL/releases) has a ready-to-run package attached, `rtl-release-<version>.tar.gz` (also as `.zip`), and a list of checksums, `SHA256SUMS`, which covers the packages and the source archives. `SHA256SUMS.asc` holds a signature of that list from each maintainer who signed the release. From v0.16.0 the built `frontend` and `backend` folders come in that package and are no longer in the git repository, so a git checkout has to be built before it runs.
 
 #### First time setup
-Download the package, `SHA256SUMS` and `SHA256SUMS.asc` from the release page (the signing keys are linked there), then run the commands below with your version in place of `v0.16.0`. Go on only if the first command reports a `Good signature` from a key you trust and the second prints `OK` for the package. For a signer whose key you have not imported, `gpg` says `No public key`:
+Download the package, `SHA256SUMS` and `SHA256SUMS.asc` from the release page, import the signing keys listed in [SECURITY.md](../../SECURITY.md#release-signing-keys), then run the commands below with your version in place of `v0.16.0`. Go on only if the first command reports a `Good signature` from a key you trust and the second prints `OK` for the package. For a signer whose key you have not imported, `gpg` says `No public key`:
 ```
 $ gpg --verify SHA256SUMS.asc SHA256SUMS
 $ sha256sum --check --ignore-missing SHA256SUMS
