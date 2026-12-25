@@ -7,7 +7,7 @@ import {
   setUTXOBalances, updateCLNAPICallStatus, updateInvoice, updateOffer
 } from './cln.actions';
 import { getoffer, nodeInfoAndBalanceAndNumPeers } from './cln.selector';
-import { APICallStatusEnum, CLNForwardingEventsStatusEnum, CLN_DEFAULT_PAGE_SETTINGS } from '../../shared/services/consts-enums-functions';
+import { APICallStatusEnum, CLNForwardingEventsStatusEnum, CLN_DEFAULT_PAGE_SETTINGS, SortOrderEnum } from '../../shared/services/consts-enums-functions';
 import { Channel, Invoice, Offer, OfferBookmark, Payment, Peer, UTXO } from '../../shared/models/clnModels';
 
 describe('CLNReducer', () => {
@@ -297,6 +297,14 @@ describe('CLNReducer', () => {
       const routingPage = result.pageSettings.find((p) => p.pageId === 'routing')!;
       expect(routingPage.tables.map((t) => t.tableId)).toEqual(routingDefault.tables.map((t) => t.tableId));
       expect(routingPage.tables[0].recordsPerPage).toBe(25);
+    });
+
+    it('should drop a saved page of a removed service', () => {
+      const saved = [{ pageId: 'peerswap', tables: [{ tableId: 'swaps', recordsPerPage: 10, sortBy: 'created_at', sortOrder: SortOrderEnum.DESCENDING, columnSelectionSM: ['id', 'state'], columnSelection: ['id', 'alias', 'state'] }] }];
+
+      const result = CLNReducer(freshState(), setPageSettings({ payload: saved }));
+
+      expect(result.pageSettings).toEqual(CLN_DEFAULT_PAGE_SETTINGS);
     });
   });
 });

@@ -8,7 +8,7 @@ import {
   updateOffer, updatePayment
 } from './lnd.actions';
 import { getSpendableBalance } from './lnd.selector';
-import { APICallStatusEnum, LND_DEFAULT_PAGE_SETTINGS } from '../../shared/services/consts-enums-functions';
+import { APICallStatusEnum, LND_DEFAULT_PAGE_SETTINGS, SortOrderEnum } from '../../shared/services/consts-enums-functions';
 import { Channel, ClosedChannel, Invoice, Payment, Peer, Transaction, UTXO } from '../../shared/models/lndModels';
 
 describe('LNDReducer', () => {
@@ -306,6 +306,14 @@ describe('LNDReducer', () => {
 
     it('should fall back to all defaults when payload is empty', () => {
       const result = LNDReducer(freshState(), setPageSettings({ payload: [] }));
+      expect(result.pageSettings).toEqual(LND_DEFAULT_PAGE_SETTINGS);
+    });
+
+    it('should drop a saved page of a removed service', () => {
+      const saved = [{ pageId: 'boltz', tables: [{ tableId: 'swap_out', recordsPerPage: 10, sortBy: 'status', sortOrder: SortOrderEnum.DESCENDING, columnSelectionSM: ['status'], columnSelection: ['status', 'id'] }] }];
+
+      const result = LNDReducer(freshState(), setPageSettings({ payload: saved }));
+
       expect(result.pageSettings).toEqual(LND_DEFAULT_PAGE_SETTINGS);
     });
   });
