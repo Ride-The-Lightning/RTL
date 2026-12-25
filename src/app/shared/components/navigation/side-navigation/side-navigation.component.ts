@@ -174,10 +174,7 @@ export class SideNavigationComponent implements OnInit, OnDestroy {
       // The Services group is only a container: it is shown when at least one of its services
       // is, and left out while it has none (it would otherwise render as a link to nowhere).
       if ((navMenuData.children && navMenuData.children.length) || navMenuData.link.includes('/services')) {
-        navMenuData.children = navMenuData.children?.filter((navMenuChild) => ((navMenuChild.userPersona === UserPersonaEnum.ALL || navMenuChild.userPersona === this.selNode.settings.userPersona)) &&
-          (!navMenuChild.link.includes('/services') ||
-            (navMenuChild.link === '/services/peerswap' && this.selNode.settings.enablePeerswap)
-          ));
+        navMenuData.children = navMenuData.children?.filter((navMenuChild) => navMenuChild.userPersona === UserPersonaEnum.ALL || navMenuChild.userPersona === this.selNode.settings.userPersona);
         return navMenuData.children.length > 0;
       }
       return navMenuData.userPersona === UserPersonaEnum.ALL || navMenuData.userPersona === this.selNode.settings.userPersona;
