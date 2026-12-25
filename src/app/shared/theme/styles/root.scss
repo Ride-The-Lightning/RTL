@@ -57,6 +57,18 @@ body {
   --mat-datepicker-calendar-container-touch-shape: var(--rtl-radius);
   --mat-snack-bar-container-shape: var(--rtl-radius);
   --mat-tooltip-container-shape: var(--rtl-radius);
+  --mat-button-text-label-text-size: var(--rtl-font-size-small);
+  --mat-button-filled-label-text-size: var(--rtl-font-size-small);
+  --mat-button-outlined-label-text-size: var(--rtl-font-size-small);
+  --mat-button-protected-label-text-size: var(--rtl-font-size-small);
+  --mat-button-tonal-label-text-size: var(--rtl-font-size-small);
+  --mat-tab-label-text-size: var(--rtl-font-size-small);
+  --mat-stepper-header-label-text-size: var(--rtl-font-size-small);
+  --mat-stepper-header-selected-state-label-text-size: var(--rtl-font-size-small);
+  --mat-stepper-header-error-state-label-text-size: var(--rtl-font-size-small);
+  --mat-paginator-container-text-size: var(--rtl-font-size-small);
+  --mat-paginator-select-trigger-text-size: var(--rtl-font-size-small);
+  --mat-card-title-text-size: var(--rtl-font-size-title);
   & div.mat-mdc-select-panel {
     border-radius: var(--rtl-radius);
   }
@@ -166,7 +178,6 @@ button.mdc-button.btn-close-x {
 }
 
 button.mdc-button.mat-mdc-button-base {
-  font-size: 103%;
   font-weight: var(--rtl-font-weight-medium);
   font-family: $font-family;
   &.mat-mdc-unelevated-button {
@@ -307,14 +318,6 @@ mat-card-content.mat-mdc-card-content:first-child {
   & form {
     overflow: hidden;
   }
-}
-
-.mat-mdc-card-title {
-  font-size: 125%;
-}
-
-.mat-mdc-card-subtitle {
-  font-size: 120%;
 }
 
 .mat-mdc-card-header-text {
@@ -1021,6 +1024,18 @@ a {
 
 .mat-mdc-select.multi-node-select {
   width: 84%;
+}
+
+.page-title {
+  font-size: var(--rtl-font-size-title);
+}
+
+.font-size-200 .page-title, .font-size-300 .page-title {
+  font-size: inherit;
+}
+
+h4.font-bold-500, h4.font-bold-500 ~ .foreground-secondary-text {
+  font-size: var(--rtl-font-size-small);
 }
 
 .page-title-container {
