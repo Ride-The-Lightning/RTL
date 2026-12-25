@@ -1248,6 +1248,17 @@ th.mdc-data-table__header-cell:last-of-type, td.mdc-data-table__cell:last-of-typ
   font-size: var(--rtl-font-size-heading);
 }
 
+.cc-data-block {
+  margin: 0 ($gap * 3) 0 $gap;
+  @include for_screensize(phone) {
+    margin-right: $gap;
+  }
+}
+
+.mat-mdc-card-content:has(> rtl-currency-unit-converter) {
+  margin-bottom: 0;
+}
+
 .mat-mdc-card-content > .mat-mdc-tab-group > .mat-mdc-tab-header, .mat-mdc-card-content > .mat-mdc-tab-nav-bar,
 .mat-mdc-card-content > rtl-currency-unit-converter > .mat-mdc-tab-group > .mat-mdc-tab-header, .dashboard-tabs-group > .mat-mdc-tab-header {
   margin: 0 -16px;

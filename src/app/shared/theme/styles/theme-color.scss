@@ -100,10 +100,6 @@
         min-height: unset;
       }
       font-weight: var(--rtl-font-weight-medium);
-      min-width: 180px;
-      @include for_screensize(phone) {
-        min-width: 100px;
-      }
     }
     & .cc-data-value {
       color: $foreground-base;
@@ -347,6 +343,7 @@
   }
 
   .mat-mdc-card-content > .mat-mdc-tab-group > .mat-mdc-tab-header .mat-mdc-tab-label-container,
+  .mat-mdc-card-content > rtl-currency-unit-converter > .mat-mdc-tab-group > .mat-mdc-tab-header .mat-mdc-tab-label-container,
   .mat-mdc-card-content > .mat-mdc-tab-nav-bar.mat-mdc-tab-header .mat-mdc-tab-link-container {
     margin-bottom: $gap * 3;
   }
