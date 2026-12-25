@@ -182,6 +182,9 @@ button.mdc-button.mat-mdc-button-base {
   font-family: $font-family;
   &.mat-mdc-unelevated-button {
     margin-bottom: $gap * 2;
+    &:not(:disabled) {
+      box-shadow: $button-shadow;
+    }
   }
 }
 
