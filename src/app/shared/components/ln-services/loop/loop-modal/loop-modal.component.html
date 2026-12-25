@@ -12,6 +12,10 @@
           <p fxFlex="30"></p>
         </div>
         <mat-vertical-stepper #stepper [linear]="true" (selectionChange)="stepSelectionChanged($event)">
+          <ng-template let-index="index" matStepperIcon="number">
+            <mat-icon *ngIf="loopStatus?.id_bytes; else stepNumber">done</mat-icon>
+            <ng-template #stepNumber>{{index + 1}}</ng-template>
+          </ng-template>
           <mat-step [stepControl]="inputFormGroup" [editable]="flgEditable">
             <form fxLayout="column" fxLayoutAlign="start" fxLayoutAlign.gt-sm="space-between" class="my-1" [formGroup]="inputFormGroup">
               <ng-template matStepLabel>{{inputFormLabel}}</ng-template>

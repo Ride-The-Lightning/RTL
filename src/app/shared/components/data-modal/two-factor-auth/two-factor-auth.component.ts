@@ -34,7 +34,6 @@ export class TwoFactorAuthComponent implements OnInit, OnDestroy {
   private verifyingToken = false;
   public otpauth = '';
   public appConfig: RTLConfiguration | null = null;
-  public flgEditable = true;
   public showDisableStepper = false;
   public passwordFormLabel = 'Authenticate with your RTL password';
   public secretFormLabel = 'Scan or copy the secret';

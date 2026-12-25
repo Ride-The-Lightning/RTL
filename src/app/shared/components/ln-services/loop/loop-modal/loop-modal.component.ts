@@ -147,7 +147,7 @@ export class LoopModalComponent implements OnInit, OnDestroy {
           next: (loopStatus: any) => {
             this.loopStatus = loopStatus;
             this.loopService.listSwaps();
-            this.flgEditable = true;
+            this.flgEditable = !loopStatus?.id_bytes;
           }, error: (err) => {
             this.loopStatus = { error: err };
             this.flgEditable = true;
@@ -167,7 +167,7 @@ export class LoopModalComponent implements OnInit, OnDestroy {
           next: (loopStatus: any) => {
             this.loopStatus = loopStatus;
             this.loopService.listSwaps();
-            this.flgEditable = true;
+            this.flgEditable = !loopStatus?.id_bytes;
           }, error: (err) => {
             this.loopStatus = { error: err };
             this.flgEditable = true;
