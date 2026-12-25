@@ -14,6 +14,7 @@ permissions:
 
 env:
   TAG: ${{ github.event.release.tag_name || github.event.inputs.version }}
+  IMAGE: shahanafarooqui/rtl
 
 jobs:
   # Runs every dependency's install script, so it has no write access to the repository.
@@ -42,6 +43,16 @@ jobs:
       - name: Build and package
         run: bash .github/scripts/package-release.sh "$TAG" "$RUNNER_TEMP/package"
 
+      # The image cannot be rebuilt byte for byte, so the signed list names the one that was pushed.
+      - name: Record the Docker image
+        run: |
+          digest="$(docker buildx imagetools inspect "$IMAGE:$TAG" --format '{{json .Manifest}}' | jq -r .digest || true)"
+          if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::$IMAGE:$TAG is not on Docker Hub. Wait for \"Build docker images\" to finish for this tag, then run this workflow again."
+            exit 1
+          fi
+          echo "$IMAGE:$TAG@$digest" > "$RUNNER_TEMP/package/rtl-docker-image-$TAG.txt"
+
       - name: Write the checksum list
         run: |
           cd "$RUNNER_TEMP"
@@ -49,7 +60,7 @@ jobs:
             curl -fsSL -o "RTL-${TAG#v}.$ext" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/archive/refs/tags/$TAG.$ext"
           done
           sha256sum "RTL-${TAG#v}.tar.gz" "RTL-${TAG#v}.zip" > package/SHA256SUMS
-          (cd package && sha256sum "rtl-release-$TAG.tar.gz" "rtl-release-$TAG.zip" >> SHA256SUMS)
+          (cd package && sha256sum "rtl-release-$TAG.tar.gz" "rtl-release-$TAG.zip" "rtl-docker-image-$TAG.txt" >> SHA256SUMS)
           { echo "### SHA256SUMS of $TAG"; echo '```'; cat package/SHA256SUMS; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the package for the next job
