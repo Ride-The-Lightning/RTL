@@ -80,6 +80,7 @@ Contributions via code is the most sought after contribution and something we en
 ##### Create a Pull Request
 * Create a new branch on the github to push your updated code.
 * Commit your updates into the newly created branch.
+* A bug fix comes with a regression test that fails without the fix, and a feature with tests of what it adds: `server/` is tested in `test/backend/`, `src/` in a spec beside the file. When the same fix goes into more than one of LND, Core Lightning and Eclair, each gets its test. If no test applies (documentation, a dependency bump, a refactor the existing tests cover), say so in the pull request.
 * Before opening the pull request, read your diff against the [coding guidelines](.github/docs/Code_guidelines.md), then run `npm run lint`, `npm run test` and `npm run check`. All three must pass, and every warning from `npm run check` is either fixed or explained in the pull request.
 * Create a new pull request once you are satisfied with your updates to be merged into the latest `release` branch with details of your updates and submit it for the review.
 * If the change makes a difference a user can see at a glance (a new, moved or removed element, a changed label or layout, a different colour or state), post before and after screenshots on the pull request: the same screen, in the same state, before and after your change. If the only difference is a value on an otherwise identical screen, state the before and after values in the Testing section instead; a frontend change with nothing visible to show says so there too. Redact sensitive info such as pubkeys or channel IDs unless the data comes from the regtest fixture under `docker/`.
@@ -88,7 +89,7 @@ Contributions via code is the most sought after contribution and something we en
 * [`.github/docs/Code_guidelines.md`](.github/docs/Code_guidelines.md) lists the TypeScript, Angular and library practices this codebase follows. Read it before writing code; reviewers check a PR against [`.github/REVIEW.md`](.github/REVIEW.md).
 * `npm run check` compares your branch with the newest `Release-x.y.z` branch (or the one you name: `npm run check -- <branch>`) and lints the files you changed. It prints two lists:
   * **Problems**, which fail the check and must be fixed: a missing release note, a new `eslint-disable`, a dependency version that is not exact, `frontend/` or `backend/` added to a commit, a lint error.
-  * **Warnings**, which do not fail it: patterns in the lines you added that usually, but not always, go against the guidelines, such as a subscription without teardown or a route without `isAuthenticated`. Read each one, then fix it or say in the pull request why it stands.
+  * **Warnings**, which do not fail it: patterns in the lines you added that usually, but not always, go against the guidelines, such as a subscription without teardown or a route without `isAuthenticated`, and a bug fix that changes no test, or tests fewer implementations than it fixes. Read each one, then fix it or say in the pull request why it stands.
   * Pull request CI runs the same check once a maintainer approves the run, and shows the problems and warnings on the diff.
 
 ##### Caution about adding new libraries

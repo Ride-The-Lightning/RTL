@@ -119,6 +119,10 @@ frequently do, since the controllers were written in parallel.
   so run it locally after a change to a screen it covers. It has its own compose project,
   `rtle2e`; never point it at the seeded `rtldev` project. Read the testing notes before
   changing the suite or acting on its result.
+- **A bug fix carries a regression test that fails without the fix**, and a feature carries
+  tests of what it adds. When the same fix goes into more than one implementation, each one
+  gets its test. `server/` is tested in `test/backend/`, `src/` in a spec beside the file. A PR
+  with no test says why none applies. `npm run check` warns about a bug fix without one.
 - Backend regression tests live in `test/backend/` (plain `node:test`, run against the
   compiled `backend/`). `npm run test` compiles the backend, then runs them
   (`npm run testbackend`) before the frontend Karma/Jasmine specs, so they never test stale
