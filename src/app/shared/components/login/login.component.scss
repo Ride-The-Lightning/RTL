@@ -1,11 +1,31 @@
+@use '../../theme/styles/constants.scss' as *;
 @use '../../theme/styles/mixins.scss' as *;
 
 .login-container {
-  height: 60vh;
-  margin-top: 15%;
+  height: 80vh;
+  @include for_screensize(lt-md) {
+    height: 60vh;
+    margin-top: 15%;
+  }
 
   & .mat-mdc-card {
-    height: 30rem;
+    height: 24rem;
+    @include for_screensize(lt-md) {
+      height: 30rem;
+    }
+  }
+
+  & .mat-mdc-card-header {
+    padding: 0 16px;
+    margin-bottom: $gap * 6;
+    @include for_screensize(lt-md) {
+      margin-bottom: $gap * 3;
+    }
+  }
+
+  & .mat-mdc-card-title {
+    font-size: var(--rtl-font-size-display);
+    font-weight: var(--rtl-font-weight-regular);
   }
 
   & .rtl-logo-svg {
