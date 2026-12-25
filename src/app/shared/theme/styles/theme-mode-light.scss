@@ -49,7 +49,10 @@
   .mat-mdc-select.multi-node-select .mat-mdc-select-value {
     color: $foreground-text;
   }
-  .page-title, .mat-mdc-select-value {
+  .page-title {
+    color: $day-title-color;
+  }
+  .mat-mdc-select-value {
     color: $foreground-secondary-text;
   }
   .mat-expansion-panel-header .mat-expansion-panel-header-title, .mat-expansion-panel-header-title {
@@ -147,9 +150,9 @@
 
   .page-title-container, .page-sub-title-container {
     & .page-title-img {
-      color: $foreground-disabled;  
+      color: $day-title-color;
     }
-    color: $foreground-secondary-text;
+    color: $day-title-color;
     .theme-name {
       color: $foreground-text;
     }  
@@ -195,9 +198,9 @@
     border: 1px solid $foreground-divider;
   }
   .dashboard-card .mat-mdc-card-header .mat-mdc-card-title {
-    color:  $foreground-secondary-text;
+    color: $day-title-color;
     & .ng-fa-icon {
-      color:  $foreground-secondary-text;
+      color: $day-title-color;
     }
   }
   .dashboard-info-title {
