@@ -72,3 +72,10 @@ The host often cannot reach the container network, so run a Node script inside i
 - Call `/rtl/api/cln/getinfo` before the CLN channel endpoints: it sets up the session's rune, and
   without it `listPeerChannels` answers 401.
 - Check the API separately from the screen: a template can crash while the API returns correct data.
+
+## Screenshots
+
+- Capture every screen the task needs in one script run, at one window size, into `local/<topic>/`.
+- Do not open each PNG. Have the script compare a capture with the previous one of that screen:
+  identical bytes mean nothing changed. Open only the ones that differ, cropped to the element
+  (`locator.screenshot()`) when one element is the point.
