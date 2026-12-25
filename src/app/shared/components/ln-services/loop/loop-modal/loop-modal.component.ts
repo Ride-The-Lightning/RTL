@@ -39,7 +39,7 @@ export class LoopModalComponent implements OnInit, OnDestroy {
   public maxQuote: LoopQuote;
   public LoopTypeEnum = LoopTypeEnum;
   public direction = LoopTypeEnum.LOOP_OUT;
-  public loopDirectionCaption = 'Loop out';
+  public loopDirectionCaption = 'Loop Out';
   public loopStatus: LoopStatus | null = null;
   public inputFormLabel = 'Amount to loop out';
   public quoteFormLabel = 'Confirm Quote';
@@ -74,7 +74,7 @@ export class LoopModalComponent implements OnInit, OnDestroy {
     this.minQuote = this.data.minQuote ? this.data.minQuote : {};
     this.maxQuote = this.data.maxQuote ? this.data.maxQuote : {};
     this.direction = this.data.direction || LoopTypeEnum.LOOP_OUT;
-    this.loopDirectionCaption = this.direction === LoopTypeEnum.LOOP_IN ? 'Loop in' : 'Loop out';
+    this.loopDirectionCaption = this.direction === LoopTypeEnum.LOOP_IN ? 'Loop In' : 'Loop Out';
     this.inputFormLabel = 'Amount to ' + this.loopDirectionCaption;
     this.inputFormGroup = this.formBuilder.group({
       amount: [this.minQuote.amount, [Validators.required, Validators.min(this.minQuote.amount || 0), Validators.max(this.maxQuote.amount || 0)]],
