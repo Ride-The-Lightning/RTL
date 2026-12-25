@@ -1,15 +1,13 @@
-<div fxLayout="column" fxFlex="100" fxLayoutAlign="start stretch" class="login-container">
-  <div fxLayout="row" fxFlex.gt-sm="35" fxLayoutAlign="center center">
-    <mat-card fxLayout="row" fxFlex="45" fxFlex.xs="90" fxLayoutAlign="center stretch">
+<div fxLayout="column" fxFlex="100" fxLayoutAlign="start stretch" fxLayoutAlign.gt-sm="center stretch" class="login-container">
+  <div fxLayout="row" fxLayoutAlign="center center">
+    <mat-card fxLayout="row" fxFlex="45" fxFlex.gt-sm="50rem" fxFlex.xs="90" fxLayoutAlign="center stretch">
       <div fxLayout="column" fxLayout.gt-sm="row" fxFlex="100" fxLayoutAlign="stretch stretch">
         <div fxFlex="35" fxLayoutAlign="center center" class="bg-primary">
           <img class="rtl-logo-svg" alt="RTL Logo" src="assets/images/RTL-Horse-BY.svg">
         </div>
         <div fxFlex="65" fxLayout="column" fxLayoutAlign="center stretch" [ngClass]="{'padding-gap-large': screenSize === screenSizeEnum.XS}">
-          <mat-card-header fxLayout="row" fxLayoutAlign="center center" class="page-title-container mt-2 p-0">
-            <mat-card-title class="font-bold-500" [ngClass]="{'font-size-200': screenSize === screenSizeEnum.XS, 'font-size-300': screenSize !== screenSizeEnum.XS}">
-              <span class="page-title">Welcome</span>
-            </mat-card-title>
+          <mat-card-header fxLayout="row" fxLayoutAlign="start center">
+            <mat-card-title>Welcome</mat-card-title>
           </mat-card-header>
           <mat-card-content class="pb-2">
             <form #loginForm="ngForm" fxLayout="column" fxLayoutAlign="start space-between">
