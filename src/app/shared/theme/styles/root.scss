@@ -203,6 +203,10 @@ button.mdc-button.mat-mdc-button-base {
   }
 }
 
+.mat-mdc-dialog-container button.mdc-button.mat-mdc-button-base.mat-mdc-unelevated-button {
+  margin-bottom: 0;
+}
+
 .mat-mdc-icon-button.mat-mdc-button-base.btn-icon-small {
   height: 40px;
   padding: ($gap*1.5);
