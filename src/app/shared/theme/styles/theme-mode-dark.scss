@@ -159,7 +159,7 @@
   .mdc-text-field--filled .mdc-line-ripple::after {
     border-bottom-color: $primary-darker;
   }
-  .mdc-tab__text-label .tab-badge .mat-badge-content {
+  .mdc-tab--active .mdc-tab__text-label .tab-badge .mat-badge-content {
     color: $foreground-base;
     background: $primary-color;
   }

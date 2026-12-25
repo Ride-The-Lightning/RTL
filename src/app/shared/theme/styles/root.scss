@@ -1195,6 +1195,23 @@ th.mdc-data-table__header-cell:last-of-type, td.mdc-data-table__cell:last-of-typ
   font-size: var(--rtl-font-size-heading);
 }
 
+.tab-badge.mat-badge {
+  display: inline-flex;
+  align-items: center;
+  & .mat-badge-content {
+    position: static;
+    width: auto;
+    min-width: 1.5em;
+    height: 1.5em;
+    margin-left: space('xs');
+    padding: 0 space('xs');
+    border-radius: 0.75em;
+    line-height: 1.5;
+    font-size: var(--rtl-font-size-caption);
+    font-weight: var(--rtl-font-weight-bold);
+  }
+}
+
 .mdc-tab--active .mdc-tab__text-label {
   font-weight: var(--rtl-font-weight-medium);
 }

@@ -205,22 +205,8 @@
     }
   }
 
-  .tab-badge {
-    & .mat-badge-content {
-      font-size: 90%;
-      &.mat-badge-active {
-        background: $primary-color;
-      }
-    }
-  }
-
-  .mat-badge-medium.mat-badge-after .mat-badge-content {
-    margin-left: math.div($gap, 4) !important;
-    width: fit-content;
-    padding: math.div($gap, 4) $gap 0 $gap;
-    @include for_screensize(phone) {
-      margin-left: 0 !important;
-    }
+  .mdc-tab--active .tab-badge .mat-badge-content {
+    background: $primary-color;
   }
 
   .rtl-select-overlay {
