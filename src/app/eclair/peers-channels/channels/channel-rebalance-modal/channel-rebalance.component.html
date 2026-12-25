@@ -73,7 +73,7 @@
               <mat-expansion-panel class="flat-expansion-panel mb-2" fxFlex="100">
                 <mat-expansion-panel-header>
                   <mat-panel-title>
-                    <span fxLayoutAlign="start center" fxFlex="100">{{rebalanceStatus.invoice === '' ? 'Searching invoice...' : rebalanceStatus.flgReusingInvoice ? 'Invoice re-used' : 'Invoice generated'}}<mat-icon *ngIf="rebalanceStatus.invoice !== ''" class="ml-1 icon-small">{{rebalanceStatus.invoice !== '' ? 'check' : 'close'}}</mat-icon></span>
+                    <span fxLayoutAlign="start center" fxFlex="100">{{rebalanceStatus.invoice === '' ? 'Searching invoice...' : rebalanceStatus.flgReusingInvoice ? 'Invoice re-used' : 'Invoice generated'}}<mat-icon *ngIf="rebalanceStatus.invoice !== ''" inline class="ml-1 green">check_circle</mat-icon></span>
                   </mat-panel-title>
                 </mat-expansion-panel-header>
                 <div fxLayout="column"><span class="foreground-secondary-text">{{rebalanceStatus.invoice}}</span></div>
@@ -82,7 +82,7 @@
               <mat-expansion-panel class="flat-expansion-panel mb-2" fxFlex="100">
                 <mat-expansion-panel-header>
                   <mat-panel-title>
-                    <span fxLayoutAlign="start center" fxFlex="100">{{rebalanceStatus.paymentRoute ? 'Route used' : rebalanceStatus.paymentStatus?.type === 'unknown' ? 'Route unknown' : rebalanceStatus.paymentStatus?.error ? 'Route failed' : 'Searching route...'}}<mat-icon *ngIf="rebalanceStatus.paymentStatus" class="ml-1 icon-small">{{rebalanceStatus.paymentRoute ? 'check' : rebalanceStatus.paymentStatus?.type === 'unknown' ? 'help_outline' : 'close'}}</mat-icon></span>
+                    <span fxLayoutAlign="start center" fxFlex="100">{{rebalanceStatus.paymentRoute ? 'Route used' : rebalanceStatus.paymentStatus?.type === 'unknown' ? 'Route unknown' : rebalanceStatus.paymentStatus?.error ? 'Route failed' : 'Searching route...'}}<mat-icon *ngIf="rebalanceStatus.paymentStatus" inline class="ml-1" [class.green]="!!rebalanceStatus.paymentRoute">{{rebalanceStatus.paymentRoute ? 'check_circle' : rebalanceStatus.paymentStatus?.type === 'unknown' ? 'help_outline' : 'close'}}</mat-icon></span>
                   </mat-panel-title>
                 </mat-expansion-panel-header>
                 <div *ngIf="rebalanceStatus.paymentRoute !== ''" fxLayout="column">
@@ -95,7 +95,7 @@
               <mat-expansion-panel class="flat-expansion-panel" fxFlex="100" [expanded]="!!rebalanceStatus.paymentStatus">
                 <mat-expansion-panel-header>
                   <mat-panel-title>
-                    <span fxLayoutAlign="start center" fxFlex="100">{{!rebalanceStatus.paymentStatus || rebalanceStatus.paymentStatus?.type === 'pending' ? 'Payment status pending...' : rebalanceStatus.paymentStatus?.type === 'unknown' ? 'Payment status unknown' : rebalanceStatus.paymentStatus?.error ? 'Payment failed' : rebalanceStatus.paymentStatus?.type === 'sent' ? 'Payment successful' : ''}}<mat-icon *ngIf="rebalanceStatus.paymentStatus && rebalanceStatus.paymentStatus?.type !== 'pending'" class="ml-1 icon-small">{{rebalanceStatus.paymentStatus?.type === 'unknown' ? 'help_outline' : !rebalanceStatus.paymentStatus || rebalanceStatus.paymentStatus?.error ? 'close' : 'check'}}</mat-icon></span>
+                    <span fxLayoutAlign="start center" fxFlex="100">{{!rebalanceStatus.paymentStatus || rebalanceStatus.paymentStatus?.type === 'pending' ? 'Payment status pending...' : rebalanceStatus.paymentStatus?.type === 'unknown' ? 'Payment status unknown' : rebalanceStatus.paymentStatus?.error ? 'Payment failed' : rebalanceStatus.paymentStatus?.type === 'sent' ? 'Payment successful' : ''}}<mat-icon *ngIf="rebalanceStatus.paymentStatus && rebalanceStatus.paymentStatus?.type !== 'pending'" inline class="ml-1" [class.green]="rebalanceStatus.paymentStatus?.type !== 'unknown' && !rebalanceStatus.paymentStatus?.error">{{rebalanceStatus.paymentStatus?.type === 'unknown' ? 'help_outline' : !rebalanceStatus.paymentStatus || rebalanceStatus.paymentStatus?.error ? 'close' : 'check_circle'}}</mat-icon></span>
                   </mat-panel-title>
                 </mat-expansion-panel-header>
                 <div *ngIf="!rebalanceStatus.paymentStatus; else paymentStatusBlock"fxLayout="column"></div>
