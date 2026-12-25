@@ -74,6 +74,12 @@ body {
   }
   .mat-nested-tree-node-child>.mat-tree-node {
     padding-left: ($gap*6.5);
+    min-height: ($gap*5);
+    height: ($gap*5);
+    @include for_screensize(phone) {
+      min-height: ($gap*8);
+      height: ($gap*8);
+    }
   }
 }
 
