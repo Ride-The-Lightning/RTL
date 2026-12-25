@@ -56,7 +56,7 @@ export class CloseChannelComponent implements OnInit, OnDestroy {
             this.flgPendingHtlcs = true;
           }
         }
-        if (action.type === LNDActions.UPDATE_API_CALL_STATUS_LND && action.payload.status === APICallStatusEnum.ERROR && action.payload.action === 'FetchAllChannels') {
+        if (action.type === LNDActions.UPDATE_API_CALL_STATUS_LND && action.payload.status === APICallStatusEnum.ERROR && action.payload.action === 'FetchChannels') {
           this.logger.error('Fetching latest channel information failed!\n' + action.payload.message);
         }
       });
