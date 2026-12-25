@@ -1,4 +1,5 @@
 import { waitForAsync, ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { StoreModule } from '@ngrx/store';
 
 import { RootReducer } from '../../../../store/rtl.reducers';
@@ -47,6 +48,14 @@ describe('SideNavigationComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('should open the group that holds the current page', () => {
+    spyOnProperty(TestBed.inject(Router), 'url').and.returnValue('/services/loop/loopout');
+    component.selNode = <any>{ lnImplementation: 'LND', settings: { userPersona: 'OPERATOR', swapServerUrl: 'https://loopd:8081' } };
+    component.filterSideMenuNodes();
+    const open = component.navMenus.data.filter((menu) => component.treeControlNested.isExpanded(menu)).map((menu) => menu.name);
+    expect(open).toEqual(['Services']);
   });
 
   it('should leave the Services group out of the Core Lightning menu while it has no entries', () => {
