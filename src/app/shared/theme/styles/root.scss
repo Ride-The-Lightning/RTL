@@ -1282,6 +1282,9 @@ th.mdc-data-table__header-cell:last-of-type, td.mdc-data-table__cell:last-of-typ
   & .mat-mdc-card-content.dashboard-card-content {
     margin-bottom: 0;
   }
+  &:not(.p-0) .mat-mdc-card-content.dashboard-card-content {
+    padding-top: $gap * 1.25;
+  }
 }
 
 .dashboard-tabs-group.mat-mdc-tab-group {
