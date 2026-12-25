@@ -40,6 +40,7 @@ $green-color: #28ca43;
 $green-background-color: color.mix(white, $green-color, 92%);
 $green-border-color: color.mix(white, $green-color, 55%);
 $red-color: map.get(warn.$red-warn-palette, 500);
+$red-dot-color: #ff5f57;
 $red-background-color: color.mix(white, $red-color, 95%);
 $red-border-color: color.mix(white, $red-color, 70%);
 $blue-color: #004085;
