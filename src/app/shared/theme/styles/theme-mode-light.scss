@@ -298,6 +298,10 @@
     }
   }
 
+  .mat-step-icon .material-icons.mat-icon-no-color {
+    color: inherit;
+  }
+
  
   ngx-charts-bar-vertical, ngx-charts-bar-vertical-2d {
     & text {
