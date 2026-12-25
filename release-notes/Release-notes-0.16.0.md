@@ -119,6 +119,14 @@ this release should add its entry under the appropriate section below.
   on-chain address and sending a payment on Eclair, from the form to the request sent to the node
   and what is shown when it succeeds or fails
   ([#1875](https://github.com/Ride-The-Lightning/RTL/pull/1875)).
+- Removed what was left of PeerSwap and Boltz in the UI, as both services are deprecated
+  ([#1884](https://github.com/Ride-The-Lightning/RTL/pull/1884)). The Boltz screens went in 0.15.13
+  and PeerSwap's screens never shipped, but the `enablePeerswap` node setting and its
+  `ENABLE_PEERSWAP` environment variable stayed, read by menu and page layout code with nothing
+  left to show. The setting, that code and the unused PeerSwap constants are gone, and the Help
+  page no longer describes the Services tab that Node Config lost in 0.15.12. A configuration
+  that still sets `enablePeerswap` or `ENABLE_PEERSWAP` keeps working: RTL ignores both, and they
+  can be deleted.
 
 ## Dependencies
 
