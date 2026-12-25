@@ -23,6 +23,7 @@
   $hover-background-dark: rgba(255, 255, 255, 0.06);
 
   @include mode-custom-properties('day');
+  --mat-sidenav-content-background-color: #{$day-page-background-color};
   --mat-slide-toggle-unselected-track-color: #{$foreground-disabled};
   --mat-slide-toggle-unselected-hover-track-color: #{$foreground-disabled};
   --mat-slide-toggle-unselected-focus-track-color: #{$foreground-disabled};
