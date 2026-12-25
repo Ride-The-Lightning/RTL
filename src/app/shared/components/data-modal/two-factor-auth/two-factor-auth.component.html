@@ -4,7 +4,11 @@
     <mat-card-content class="padding-gap-x-large">
       <div fxLayout="column">
         <mat-vertical-stepper #stepper [linear]="true" (selectionChange)="stepSelectionChanged($event)">
-          <mat-step [stepControl]="passwordFormGroup" [editable]="flgEditable">
+          <ng-template let-index="index" matStepperIcon="number">
+            <mat-icon *ngIf="flgValidated && isTokenValid; else stepNumber">done</mat-icon>
+            <ng-template #stepNumber>{{index + 1}}</ng-template>
+          </ng-template>
+          <mat-step [stepControl]="passwordFormGroup" [editable]="!(flgValidated && isTokenValid)">
             <form fxLayout="column" fxLayoutAlign="space-between" class="my-1 pr-1" [formGroup]="passwordFormGroup">
               <ng-template matStepLabel>{{passwordFormLabel}}</ng-template>
               <div fxLayout="row">
@@ -19,7 +23,7 @@
               </div>
             </form>
           </mat-step>
-          <mat-step *ngIf="!showDisableStepper" [stepControl]="secretFormGroup" [editable]="flgEditable">
+          <mat-step *ngIf="!showDisableStepper" [stepControl]="secretFormGroup" [editable]="!(flgValidated && isTokenValid)" [completed]="flgValidated && isTokenValid">
             <form fxLayout="column" class="my-1 pr-1" [formGroup]="secretFormGroup">
               <ng-template matStepLabel disabled="true">{{secretFormLabel}}</ng-template>
               <div fxLayout="row" fxFlex="100" fxLayoutAlign="start">
