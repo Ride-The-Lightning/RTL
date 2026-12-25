@@ -11,38 +11,41 @@
       <fa-icon class="page-title-img mr-1" [icon]="faLock" />
       <span class="page-title">Password</span>
     </div>
-    <mat-form-field>
-      <mat-label>Current Password</mat-label>
-      <input autoFocus matInput type="password" id="currpassword" name="currpassword" tabindex="1" required [(ngModel)]="currPassword">
-      <mat-error *ngIf="!currPassword">Current password is required.</mat-error>
-    </mat-form-field>
-    <mat-form-field>
-      <mat-label>New Password</mat-label>
-      <input matInput type="password" id="newpassword" name="newpassword" tabindex="2" required [(ngModel)]="newPassword">
-      <mat-error *ngIf="matchOldAndNewPasswords()">{{errorMsg}}</mat-error>
-    </mat-form-field>
-    <mat-form-field>
-      <mat-label>Confirm New Password</mat-label>
-      <input matInput type="password" id="confirmpassword" name="confirmpassword" tabindex="3" required [(ngModel)]="confirmPassword">
-      <mat-error *ngIf="matchNewPasswords()">{{errorConfirmMsg}}</mat-error>
-    </mat-form-field>
-    <div fxLayout="row" fxLayoutAlign="start start" class="mt-1">
-      <button class="mr-1" mat-stroked-button color="primary" type="reset" tabindex="4" (click)="onResetPassword()">Reset</button>
-      <button mat-flat-button color="primary" tabindex="5" type="submit" (click)="onChangePassword()">Change Password</button>
+    <div fxLayout="column" fxLayoutAlign="start stretch" class="bordered-box padding-gap-large">
+      <mat-form-field>
+        <mat-label>Current Password</mat-label>
+        <input autoFocus matInput type="password" id="currpassword" name="currpassword" tabindex="1" required [(ngModel)]="currPassword">
+        <mat-error *ngIf="!currPassword">Current password is required.</mat-error>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>New Password</mat-label>
+        <input matInput type="password" id="newpassword" name="newpassword" tabindex="2" required [(ngModel)]="newPassword">
+        <mat-error *ngIf="matchOldAndNewPasswords()">{{errorMsg}}</mat-error>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Confirm New Password</mat-label>
+        <input matInput type="password" id="confirmpassword" name="confirmpassword" tabindex="3" required [(ngModel)]="confirmPassword">
+        <mat-error *ngIf="matchNewPasswords()">{{errorConfirmMsg}}</mat-error>
+      </mat-form-field>
+      <div fxLayout="row" fxLayoutAlign="start start" class="mt-1">
+        <button class="mr-1" mat-stroked-button color="primary" type="reset" tabindex="4" (click)="onResetPassword()">Reset</button>
+        <button mat-flat-button color="primary" tabindex="5" type="submit" (click)="onChangePassword()">Change Password</button>
+      </div>
     </div>
   </form>
-  <mat-divider class="my-2" />
-  <div fxLayout="column" fxLayoutAlign="start stretch">
-    <div class="mb-1 settings-container page-sub-title-container mt-1">
+  <div fxLayout="column" fxLayoutAlign="start stretch" class="mt-2">
+    <div class="mb-2 settings-container page-sub-title-container mt-1">
       <fa-icon class="page-title-img mr-1" [icon]="faUserClock" />
       <span class="page-title">Two Factor Authentication</span>
     </div>
-    <div class="alert alert-info">
-      <fa-icon class="mt-1 mr-1 alert-icon" [icon]="faInfoCircle" />
-      <span>Protect your account from unauthorized access by requiring a second authentication method in addition to your password.</span>
-    </div>
-    <div class="mt-1">
-      <button mat-flat-button color="primary" tabindex="6" class="mb-2" (click)="on2FAuth()">{{appConfig.enable2FA ? 'Disable 2FA' : 'Enable 2FA'}}</button>
+    <div class="bordered-box padding-gap-large mb-2">
+      <div class="alert alert-info">
+        <fa-icon class="mt-1 mr-1 alert-icon" [icon]="faInfoCircle" />
+        <span>Protect your account from unauthorized access by requiring a second authentication method in addition to your password.</span>
+      </div>
+      <div class="mt-1">
+        <button mat-flat-button color="primary" tabindex="6" (click)="on2FAuth()">{{appConfig.enable2FA ? 'Disable 2FA' : 'Enable 2FA'}}</button>
+      </div>
     </div>
   </div>
 </div>
