@@ -799,7 +799,6 @@ export const mockResponseData = {
       currencyUnit: 'CAD',
       swapServerUrl: 'https://localhost:8081',
       enableOffers: false,
-      enablePeerswap: false,
       bitcoindConfigPath: '',
       channelBackupPath: '/user/RTL/channels-backup/node-1',
       logFile: '/user/RTL/logs/RTL-Node-1.log'
@@ -836,8 +835,7 @@ export const mockActionsData = {
       channelBackupPath: '',
       currencyUnit: '',
       enableOffers: false,
-      blockExplorerUrl: 'https://mempool.space',
-      enablePeerswap: false
+      blockExplorerUrl: 'https://mempool.space'
     },
     authentication: {
       swapMacaroonPath: '',
@@ -867,7 +865,6 @@ export const mockActionsData = {
       currencyUnit: 'CAD',
       swapServerUrl: 'https://localhost:8081',
       enableOffers: false,
-      enablePeerswap: false,
       bitcoindConfigPath: '',
       channelBackupPath: '/user/RTL/channels-backup/node-1',
       logFile: '/user/RTL/logs/RTL-Node-1.log',

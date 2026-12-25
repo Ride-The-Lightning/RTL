@@ -16,7 +16,7 @@ export interface RootState {
 
 const initNodeSettings: Settings = { userPersona: UserPersonaEnum.OPERATOR, themeMode: 'DAY', themeColor: 'PURPLE',
   channelBackupPath: '', selCurrencyUnit: 'USD', unannouncedChannels: false, fiatConversion: false,
-  currencyUnits: ['Sats', 'BTC', 'USD'], bitcoindConfigPath: '', enableOffers: false, enablePeerswap: false,
+  currencyUnits: ['Sats', 'BTC', 'USD'], bitcoindConfigPath: '', enableOffers: false,
   logLevel: 'ERROR', lnServerUrl: '', swapServerUrl: '', currencyUnit: 'USD', blockExplorerUrl: 'https://mempool.space' };
 const initNodeAuthentication: Authentication = { configPath: '', swapMacaroonPath: '' };
 
