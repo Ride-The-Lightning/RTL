@@ -169,6 +169,9 @@
     cursor: pointer;
     fill: $primary-color; 
   }
+  .active-link {
+    background: $hover-background;
+  }
   .mat-tree-node:hover, .mat-nested-tree-node-parent:hover {
     color: $primary-color; 
     cursor: pointer;

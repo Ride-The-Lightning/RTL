@@ -107,6 +107,9 @@
     cursor: pointer;
     fill: $primary-darker; 
   }
+  .active-link {
+    background: $hover-background-dark;
+  }
   .help-expansion {
     & .mat-expansion-panel-header, & .mat-expansion-panel-header-title {
       font-weight: var(--rtl-font-weight-medium);
