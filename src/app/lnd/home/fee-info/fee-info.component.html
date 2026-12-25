@@ -12,9 +12,9 @@
       <h4 fxLayoutAlign="start" class="dashboard-info-title">Monthly</h4>
       <div class="overflow-wrap dashboard-info-value">{{fees?.month_fee_sum | number}} Sats</div>
     </div>
-    <div fxFlex="20">
-      <h4 class="dashboard-info-title"></h4>
-      <span class="overflow-wrap dashboard-info-value"></span>
+    <div aria-hidden="true">
+      <h4 fxLayoutAlign="start" class="dashboard-info-title">&nbsp;</h4>
+      <div class="overflow-wrap dashboard-info-value">&nbsp;</div>
     </div>
   </div>
   <div fxLayout="column" fxFlex="50" fxLayoutAlign="space-between stretch">
@@ -30,9 +30,9 @@
       <h4 fxLayoutAlign="start" class="dashboard-info-title">Transactions</h4>
       <div class="overflow-wrap dashboard-info-value">{{fees?.monthly_tx_count | number}}</div>
     </div>
-    <div fxFlex="20">
-      <h4 class="dashboard-info-title"></h4>
-      <span class="overflow-wrap dashboard-info-value"></span>
+    <div aria-hidden="true">
+      <h4 fxLayoutAlign="start" class="dashboard-info-title">&nbsp;</h4>
+      <div class="overflow-wrap dashboard-info-value">&nbsp;</div>
     </div>
   </div>
 </div>

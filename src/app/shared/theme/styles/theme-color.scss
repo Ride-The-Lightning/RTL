@@ -276,7 +276,7 @@
       border-top-width: 2px;
     }
     & .mat-mdc-card-header .mat-mdc-card-title {
-      min-height: ($gap*5);
+      min-height: var(--mat-icon-button-state-layer-size, 48px);
     }
     & .dashboard-info-title {
       font-weight: var(--rtl-font-weight-medium);
