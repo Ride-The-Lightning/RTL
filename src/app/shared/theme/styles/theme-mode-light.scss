@@ -223,6 +223,9 @@
   .dashboard-capacity-header {
     color: $foreground-text;
   }
+  .mat-mdc-progress-bar.dashboard-progress-bar:not(.mat-accent) {
+    --mat-progress-bar-track-color: #{rgba($primary-color, 0.4)};
+  }
   .color-primary {
     color:  $primary-color !important;
   }
