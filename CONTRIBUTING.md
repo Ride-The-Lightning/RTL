@@ -133,7 +133,7 @@ Before the release branch is merged into `master`, update the test coverage line
    gh release upload vX.Y.Z SHA256SUMS.asc --clobber
    ```
    The first command finds nothing when you are the first to sign; go on. `gpg --verify` must report a good signature for every signer so far. The file replaces the `.asc` per archive that releases up to 0.15.18 had.
-5. Give the release page the install steps from the [README](.github/README.md#install) with the version filled in and a link to each signer's key, then publish it. The workflow leaves a file that is already attached as it is, so a later run does not replace a package or a list that is signed.
+5. Give the release page the install steps from the [README](.github/README.md#install) with the version filled in, then publish it. The signing keys are listed in [SECURITY.md](SECURITY.md#release-signing-keys); a new signer adds theirs there first. The workflow leaves a file that is already attached as it is, so a later run does not replace a package or a list that is signed.
 
 #### <a name="codereview"></a>Code Review
 Review the whole diff, not only `src/` and `server/`. Some files in a PR can't be judged by reading them, or change more than the fix needs:
