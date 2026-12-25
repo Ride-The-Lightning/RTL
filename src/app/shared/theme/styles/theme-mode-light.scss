@@ -45,7 +45,7 @@
     position: relative;
     z-index: 2;
     box-shadow: $toolbar-shadow;
-    padding: 0 ($gap*5) 0 calc(#{$gap*3} - 12px);
+    padding: 0 $toolbar-padding-right 0 $toolbar-padding-left;
   }
   .bg-primary {
     background-color: $primary-color;

@@ -1339,6 +1339,20 @@ th.mdc-data-table__header-cell:last-of-type, td.mdc-data-table__cell:last-of-typ
   margin-left: ($gap*2.5) !important;
 }
 
+.rtl-top-toolbar > div:first-child, .rtl-top-toolbar > div:last-child {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.rtl-top-toolbar > div:first-child {
+  flex-basis: calc(#{$toolbar-padding-right} - #{$toolbar-padding-left});
+}
+
+.rtl-top-toolbar > div:last-child {
+  justify-content: flex-end;
+}
+
 .dashboard-capacity-header {
   font-size: var(--rtl-font-size-title);
   text-decoration: none;
