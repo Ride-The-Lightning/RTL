@@ -195,7 +195,10 @@
   .modal-info-header {
     color: $foreground-text;
     font-weight: var(--rtl-font-weight-medium);
-    padding: $gap $gap $gap $gap*2;
+    padding: $gap*2 $gap*2 $gap*2 $gap*3;
+    @include for_screensize(tab-port) {
+      padding: $gap $gap $gap $gap*2;
+    }
     & .page-title-img svg {
       color: $foreground-text;
     }
