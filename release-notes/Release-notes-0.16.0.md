@@ -45,6 +45,9 @@ this release should add its entry under the appropriate section below.
     checked the download with `git verify-tag` or with `v<version>.tar.gz.asc` now verifies
     `SHA256SUMS` with `SHA256SUMS.asc` and checks the download against it. The tag stays
     signed, for a build from source.
+- The [README](../.github/README.md#install) says what differs when installing the package on
+  macOS: getting `gpg`, checking the checksum with `shasum`, the firewall prompt and running
+  without systemd ([#1886](https://github.com/Ride-The-Lightning/RTL/pull/1886)).
 
 ## Bug Fixes
 
@@ -171,3 +174,5 @@ this release should add its entry under the appropriate section below.
 - The regtest fixture and the end-to-end suite move to LND v0.21.8 and v0.22.0, Core Lightning
   v26.12.1, Eclair 0.14.10 and Bitcoin Core 32.1
   ([#1881](https://github.com/Ride-The-Lightning/RTL/pull/1881)).
+- The `rtl-docker-fixture` agent skill is shorter and keeps command output out of the agent's context
+  ([#1886](https://github.com/Ride-The-Lightning/RTL/pull/1886)).
