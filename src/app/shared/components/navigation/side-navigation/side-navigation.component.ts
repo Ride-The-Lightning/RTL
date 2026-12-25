@@ -1,6 +1,7 @@
 import { Component, OnInit, OnDestroy, Output, EventEmitter, ViewChild } from '@angular/core';
 import { Subject } from 'rxjs';
 import { takeUntil, filter } from 'rxjs/operators';
+import { Router, NavigationEnd } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { Actions } from '@ngrx/effects';
 
@@ -55,7 +56,7 @@ export class SideNavigationComponent implements OnInit, OnDestroy {
   navMenusLogout = new MatTreeNestedDataSource<MenuChildNode>();
   navMenusShowData = new MatTreeNestedDataSource<MenuChildNode>();
 
-  constructor(private logger: LoggerService, private commonService: CommonService, private sessionService: SessionService, private store: Store<RTLState>, private actions: Actions, private rtlEffects: RTLEffects) {
+  constructor(private logger: LoggerService, private commonService: CommonService, private sessionService: SessionService, private store: Store<RTLState>, private actions: Actions, private rtlEffects: RTLEffects, private router: Router) {
     this.version = VERSION;
     if (MENU_DATA.LNDChildren && MENU_DATA.LNDChildren[MENU_DATA.LNDChildren.length - 1].id === 200) {
       MENU_DATA.LNDChildren.pop();
@@ -111,6 +112,10 @@ export class SideNavigationComponent implements OnInit, OnDestroy {
       subscribe((action: any) => {
         this.showLogout = false;
       });
+    this.router.events.pipe(takeUntil(this.unSubs[5]), filter((event) => event instanceof NavigationEnd)).
+      subscribe(() => {
+        this.expandActiveGroup();
+      });
   }
 
   hasChild = (_: number, node: MenuChildNode) => !!node.children && node.children.length > 0;
@@ -154,6 +159,12 @@ export class SideNavigationComponent implements OnInit, OnDestroy {
         this.loadLNDMenu();
         break;
     }
+    this.expandActiveGroup();
+  }
+
+  expandActiveGroup() {
+    this.navMenus.data.filter((menu) => menu.children?.some((child) => this.router.url.startsWith(child.link))).
+      forEach((menu) => this.treeControlNested.expand(menu));
   }
 
   loadLNDMenu() {
