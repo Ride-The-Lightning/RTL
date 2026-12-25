@@ -18,7 +18,7 @@
           </ng-template>
           <mat-step [stepControl]="inputFormGroup" [editable]="flgEditable">
             <form fxLayout="column" fxLayoutAlign="start" fxLayoutAlign.gt-sm="space-between" class="my-1" [formGroup]="inputFormGroup">
-              <ng-template matStepLabel>{{inputFormLabel}}</ng-template>
+              <ng-template matStepLabel><span *ngFor="let part of inputFormLabel | stepSummaryParts; let last = last" class="step-summary-part">{{part.caption}}<span>{{part.text}}</span><span *ngIf="!last" class="step-summary-separator"> | </span></span></ng-template>
               <div fxLayout="column" fxFlex="100" fxLayoutAlign="space-between stretch">
                 <rtl-loop-quote termCaption="min" [quote]="minQuote" [panelExpanded]="false" [showPanel]="true" />
                 <rtl-loop-quote termCaption="max" [quote]="maxQuote" [panelExpanded]="false" [showPanel]="true" />
@@ -57,7 +57,7 @@
           </mat-step>
           <mat-step [stepControl]="quoteFormGroup" [editable]="flgEditable">
             <form fxLayout="column" fxLayoutAlign="start" fxLayoutAlign.gt-sm="space-between" class="my-1" [formGroup]="quoteFormGroup">
-              <ng-template matStepLabel>{{quoteFormLabel}}</ng-template>
+              <ng-template matStepLabel><span *ngFor="let part of quoteFormLabel | stepSummaryParts; let last = last" class="step-summary-part">{{part.caption}}<span>{{part.text}}</span><span *ngIf="!last" class="step-summary-separator"> | </span></span></ng-template>
               <rtl-loop-quote [quote]="quote" [showPanel]="false" />
               <p *ngIf="inputFormGroup.controls.amount.value > localBalanceToCompare" fxFlex="100" class="color-warn mt-2" fxLayoutAlign="start center"><mat-icon class="mr-1 icon-small">close</mat-icon>Local balance amount is insufficient for swap.</p>
               <div class="mt-2" fxLayout="row" fxLayoutAlign="start center" fxFlex="100">
@@ -68,7 +68,7 @@
           </mat-step>
           <mat-step *ngIf="direction === LoopTypeEnum.LOOP_OUT" [stepControl]="addressFormGroup" [editable]="flgEditable">
             <form fxLayout="column" fxLayoutAlign="start" fxLayoutAlign.gt-sm="space-between" class="my-1" [formGroup]="addressFormGroup">
-              <ng-template matStepLabel>{{addressFormLabel}}</ng-template>
+              <ng-template matStepLabel><span *ngFor="let part of addressFormLabel | stepSummaryParts; let last = last" class="step-summary-part">{{part.caption}}<span>{{part.text}}</span><span *ngIf="!last" class="step-summary-separator"> | </span></span></ng-template>
               <div fxLayout="row wrap" fxFlex="100" fxLayoutAlign="space-between stretch" class="mt-1">
                 <mat-radio-group color="primary" name="addressType" formControlName="addressType" fxFlex="100" fxLayoutAlign="space-between stretch" (change)="onAddressTypeChange($event)">
                   <mat-radio-button fxFlex="48" tabindex="8" value="local">Node Local Address</mat-radio-button>

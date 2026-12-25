@@ -68,3 +68,18 @@ export class SatsAmountPartsPipe implements PipeTransform {
   }
 
 }
+
+@Pipe({
+  standalone: false,
+  name: 'stepSummaryParts'
+})
+export class StepSummaryPartsPipe implements PipeTransform {
+
+  transform(value: string): { caption: string, text: string }[] {
+    return (value || '').split(' | ').map((part) => {
+      const index = part.indexOf(': ');
+      return index < 0 ? { caption: part, text: '' } : { caption: part.substring(0, index + 1), text: part.substring(index + 1) };
+    });
+  }
+
+}
