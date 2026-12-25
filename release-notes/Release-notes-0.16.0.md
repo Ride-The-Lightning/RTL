@@ -101,6 +101,11 @@ this release should add its entry under the appropriate section below.
   error message, because they waited for an action name that no longer exists, and the dialog
   that turns 2FA off carried the title of the one that turns it on
   ([#1883](https://github.com/Ride-The-Lightning/RTL/pull/1883)).
+- LND and Core Lightning: On-chain > Receive preselects Bech32 (P2WKH) as the address type
+  again, as it did up to 0.14.0. Since 0.14.1 it preselected Taproot (P2TR). Taproot and P2SH
+  remain in the list. On LND below 0.15.0, which has no Taproot addresses, the field started
+  empty and Generate Address still asked the node for one
+  ([#1885](https://github.com/Ride-The-Lightning/RTL/pull/1885)).
 
 ## Code Health
 
