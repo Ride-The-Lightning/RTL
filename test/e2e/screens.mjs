@@ -130,7 +130,7 @@ const screens = (word) => {
       await form.getByRole('button', { name: 'Create Invoice' }).click();
       const created = dialog(page, 'Invoice Created');
       await settled(page, created.getByText(/lnbcrt[a-z0-9]{50,}/));
-      const hash = created.getByText(/^[0-9a-f]{64}$/);
+      const hash = created.locator('div').filter({ has: page.getByRole('heading', { name: 'Payment Hash', exact: true }) }).last().getByText(/^[0-9a-f]{64}$/);
       if (!(await hash.count())) { await created.getByRole('button', { name: 'Show Advanced' }).click(); }
       const invoice = { request: (/lnbcrt[a-z0-9]+/).exec(await created.innerText())[0], hash: await hash.innerText() };
       await close(created);
