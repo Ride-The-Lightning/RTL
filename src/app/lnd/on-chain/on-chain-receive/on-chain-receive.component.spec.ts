@@ -50,30 +50,35 @@ describe('OnChainReceiveComponent', () => {
   });
 
   it('should ask the node for an address of the chosen type, and show the one it returns', fakeAsync(() => {
-    (<any>TestBed.inject(LNDEffects)).setNewAddress = of('bcrt1qnewaddress');
+    (<any>TestBed.inject(LNDEffects)).setNewAddress = of('bcrt1pnewaddress');
     const dispatchSpy = spyOn(TestBed.inject(Store), 'dispatch');
-    component.selectedAddressType = ADDRESS_TYPES[0];
+    component.selectedAddressType = ADDRESS_TYPES[2];
     component.onGenerateAddress();
     tick();
 
     expect(dispatchSpy.calls.allArgs().map((args) => args[0])).toEqual([
-      getNewAddress({ payload: ADDRESS_TYPES[0] }),
-      openAlert({ payload: { data: { address: 'bcrt1qnewaddress', addressType: 'Bech32 (P2WKH)', component: OnChainGeneratedAddressComponent } } })
+      getNewAddress({ payload: ADDRESS_TYPES[2] }),
+      openAlert({ payload: { data: { address: 'bcrt1pnewaddress', addressType: 'Taproot (P2TR)', component: OnChainGeneratedAddressComponent } } })
     ]);
   }));
 
-  it('should ask for a Taproot address unless another type is chosen', () => {
+  it('should show Bech32 as the address type, and ask for a Bech32 address, unless another type is chosen', async () => {
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('mat-select').textContent).toContain('Bech32 (P2WKH)');
+
     const dispatchSpy = spyOn(TestBed.inject(Store), 'dispatch');
     component.onGenerateAddress();
 
-    expect(dispatchSpy.calls.argsFor(0)).toEqual([getNewAddress({ payload: ADDRESS_TYPES[2] })]);
-    expect(ADDRESS_TYPES[2].addressCode).toBe('p2tr');
+    expect(dispatchSpy.calls.argsFor(0)).toEqual([getNewAddress({ payload: ADDRESS_TYPES[0] })]);
+    expect(ADDRESS_TYPES[0].addressCode).toBe('bech32');
   });
 
   it('should offer Taproot addresses only on LND 0.15.0 and above', () => {
     const store = TestBed.inject(Store);
     store.dispatch(setInfo({ payload: <any>{ version: '0.14.3-beta commit=v0.14.3-beta' } }));
     expect(component.addressTypes.map((addressType) => addressType.addressCode)).toEqual(['bech32', 'p2sh-segwit']);
+    expect(component.addressTypes).toContain(component.selectedAddressType);
 
     store.dispatch(setInfo({ payload: <any>{ version: '0.18.3-beta commit=v0.18.3-beta' } }));
     expect(component.addressTypes.map((addressType) => addressType.addressCode)).toEqual(['bech32', 'p2sh-segwit', 'p2tr']);
