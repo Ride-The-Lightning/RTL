@@ -199,6 +199,10 @@
     & .page-title-img svg {
       color: $foreground-text;
     }
+    & .page-title, & .page-title-img {
+      color: $foreground-text;
+      font-size: var(--rtl-font-size-heading);
+    }
   }
 
   .tab-badge {
