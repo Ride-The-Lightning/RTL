@@ -100,6 +100,13 @@ span.page-text, .mat-mdc-slide-toggle, .material-icons.mat-icon.mat-mdc-tooltip-
   min-height: $min-form-ctrl-height;
 }
 
+h4 > .material-icons.mat-icon.info-icon {
+  width: 1em;
+  height: 1em;
+  min-height: 0;
+  margin-left: space('xs');
+}
+
 .mat-mdc-checkbox {
   min-height: $min-form-chbox-height;
 }
