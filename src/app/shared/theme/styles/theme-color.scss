@@ -222,6 +222,17 @@
     }
   }
 
+  .table-container:has(+ .mat-mdc-paginator) > table.mat-mdc-table, table.mat-mdc-table:has(+ .mat-mdc-paginator) {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .table-container + .mat-mdc-paginator, table.mat-mdc-table + .mat-mdc-paginator {
+    border: 1px solid $foreground-divider;
+    border-top: 0;
+    border-radius: 0 0 var(--rtl-radius) var(--rtl-radius);
+  }
+
   .table-actions-select {
     border-color: $foreground-divider;
     & .mat-mdc-select-trigger {
