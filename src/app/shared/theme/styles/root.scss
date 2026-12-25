@@ -1163,7 +1163,10 @@ th.mdc-data-table__header-cell:last-of-type, td.mdc-data-table__cell:last-of-typ
 }
 
 .mat-vertical-stepper-content {
-  margin: 0 $gap;  
+  margin: 0 $gap 0 24px;
+  @include for_screensize(phone) {
+    margin: 0 $gap;
+  }
 }
 
 .ellipsis-child {
