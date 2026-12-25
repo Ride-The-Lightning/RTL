@@ -1249,7 +1249,7 @@ th.mdc-data-table__header-cell:last-of-type, td.mdc-data-table__cell:last-of-typ
 }
 
 .mat-mdc-card-content > .mat-mdc-tab-group > .mat-mdc-tab-header, .mat-mdc-card-content > .mat-mdc-tab-nav-bar,
-.mat-mdc-card-content > rtl-currency-unit-converter > .mat-mdc-tab-group > .mat-mdc-tab-header {
+.mat-mdc-card-content > rtl-currency-unit-converter > .mat-mdc-tab-group > .mat-mdc-tab-header, .dashboard-tabs-group > .mat-mdc-tab-header {
   margin: 0 -16px;
 }
 
@@ -1288,7 +1288,24 @@ th.mdc-data-table__header-cell:last-of-type, td.mdc-data-table__cell:last-of-typ
 }
 
 .dashboard-tabs-group.mat-mdc-tab-group {
-  max-width: 91%;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dashboard-tabs-menu {
+  position: absolute;
+  top: 0;
+  right: $gap * 1.5;
+  @include for_screensize(phone) {
+    right: $gap;
+  }
+}
+
+.dashboard-form-actions {
+  width: 100%;
+  & > button {
+    flex: 1 1 0;
+  }
 }
 
 .dashboard-tabs-group .mat-mdc-tab-list {
