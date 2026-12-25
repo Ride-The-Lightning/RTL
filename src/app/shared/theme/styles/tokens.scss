@@ -34,13 +34,17 @@ $font-weight: (
 
 $yellow-color: #ffbd2e;
 $yellow-alert-color: #856404;
-$yellow-background-color: #fff3cd;
+$yellow-background-color: #fff8ec;
+$yellow-border-color: #ffb16d;
 $green-color: #28ca43;
-$green-background-color: #d4edda;
+$green-background-color: color.mix(white, $green-color, 92%);
+$green-border-color: color.mix(white, $green-color, 55%);
 $red-color: map.get(warn.$red-warn-palette, 500);
-$red-background-color: #f8d7da;
+$red-background-color: color.mix(white, $red-color, 95%);
+$red-border-color: color.mix(white, $red-color, 70%);
 $blue-color: #004085;
-$blue-background-color: #cce5ff;
+$blue-background-color: #f7faff;
+$blue-border-color: #c4d7ff;
 $grey-color: #CCCCCC;
 $dark-background-color: #050505;
 $dark-card-background-color: #121212;
@@ -65,10 +69,10 @@ $status: (
 
 $alert: (
   'day': (
-    'info': ('text': $blue-color, 'background': $blue-background-color, 'border': $blue-color),
-    'warn': ('text': $yellow-alert-color, 'background': $yellow-background-color, 'border': $yellow-alert-color),
-    'danger': ('text': $red-color, 'background': $red-background-color, 'border': $red-color),
-    'success': ('text': $green-color, 'background': $green-background-color, 'border': $green-color)
+    'info': ('text': $blue-color, 'background': $blue-background-color, 'border': $blue-border-color),
+    'warn': ('text': $yellow-alert-color, 'background': $yellow-background-color, 'border': $yellow-border-color),
+    'danger': ('text': $red-color, 'background': $red-background-color, 'border': $red-border-color),
+    'success': ('text': $green-color, 'background': $green-background-color, 'border': $green-border-color)
   ),
   'night': (
     'info': night-alert($night-blue-color),
