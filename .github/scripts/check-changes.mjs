@@ -76,6 +76,14 @@ changed.filter(isSource).forEach((file) => {
     fail(file + ':' + line.num, 'New eslint-disable. Fix the finding instead.');
   });
 });
+const versions = [
+  ['package.json', JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version],
+  ['package-lock.json', JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8')).packages[''].version],
+  ['src/app/shared/services/consts-enums-functions.ts', ((/^export const VERSION = '([^']+)';/m).exec(readFileSync(join(root, 'src/app/shared/services/consts-enums-functions.ts'), 'utf8')) || [])[1]]
+];
+if (new Set(versions.map((entry) => entry[1])).size > 1) {
+  fail(versions[0][0], 'The version is not the same everywhere: ' + versions.map((entry) => entry[0] + ' says ' + entry[1]).join(', ') + '.');
+}
 if (changed.includes('package.json')) {
   addedText('package.json').filter((line) => (/^\s*"[^"]+":\s*"[\^~]/).test(line.text)).forEach((line) => {
     fail('package.json:' + line.num, 'Dependency versions stay exact (no ^ or ~).');

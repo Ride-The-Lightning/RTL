@@ -35,6 +35,14 @@ jobs:
         ref: refs/tags/${{ env.VERSION }}
         persist-credentials: false
 
+    - name: Check the tag against package.json
+      run: |
+        packaged="$(jq -r .version package.json)"
+        if [[ "${VERSION#v}" != "${packaged%%-*}" && "${VERSION#v}" != "${packaged%%-*}"[.-]* ]]; then
+          echo "::error::Tag $VERSION does not match package.json, which says $packaged."
+          exit 1
+        fi
+
     - name: Set up QEMU
       uses: docker/setup-qemu-action@v3
 
