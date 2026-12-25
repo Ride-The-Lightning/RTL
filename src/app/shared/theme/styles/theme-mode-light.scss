@@ -23,6 +23,15 @@
   $hover-background-dark: rgba(255, 255, 255, 0.06);
 
   @include mode-custom-properties('day');
+  --mat-slide-toggle-unselected-track-color: #{$foreground-disabled};
+  --mat-slide-toggle-unselected-hover-track-color: #{$foreground-disabled};
+  --mat-slide-toggle-unselected-focus-track-color: #{$foreground-disabled};
+  --mat-slide-toggle-unselected-pressed-track-color: #{$foreground-disabled};
+  --mat-slide-toggle-unselected-handle-color: #{$background-color};
+  --mat-slide-toggle-unselected-hover-handle-color: #{$background-color};
+  --mat-slide-toggle-unselected-focus-handle-color: #{$background-color};
+  --mat-slide-toggle-unselected-pressed-handle-color: #{$background-color};
+  --mat-slide-toggle-unselected-icon-color: transparent;
 
   .cdk-overlay-container {
     & .cdk-overlay-dark-backdrop {
