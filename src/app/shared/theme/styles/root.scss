@@ -1102,7 +1102,7 @@ th.mdc-data-table__header-cell:last-of-type, td.mdc-data-table__cell:last-of-typ
     background-color: $yellow-color;
   }
   &.red {
-    background-color: var(--rtl-color-danger);
+    background-color: $red-dot-color;
   }
   &.grey {
     background-color: $grey-color;
