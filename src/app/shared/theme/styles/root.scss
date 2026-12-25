@@ -1292,10 +1292,23 @@ th.mdc-data-table__header-cell:last-of-type, td.mdc-data-table__cell:last-of-typ
   width: 3rem;
 }
 
+.cdk-overlay-pane:has(.info-graphics-container) {
+  width: 30rem !important;
+  max-width: 95vw !important;
+}
+
 .info-graphics-container {
-  max-height: 30rem;
-  min-height: 30rem;
+  min-height: 34.5rem;
   overflow-x: hidden;
+  & .mat-mdc-card-title {
+    font-size: var(--rtl-font-size-display);
+    font-weight: var(--rtl-font-weight-medium);
+    text-align: center;
+  }
+  & .mat-mdc-card-subtitle {
+    font-size: var(--rtl-font-size-title);
+    text-align: center;
+  }
 }
 
 .signature-box {

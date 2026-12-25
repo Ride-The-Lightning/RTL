@@ -1,9 +1,9 @@
 <ng-container
   *ngTemplateOutlet="stepNumber === 1 ? loopStepBlock1: stepNumber === 2 ? loopStepBlock2 : stepNumber === 3 ? loopStepBlock3 : stepNumber === 4 ? loopStepBlock4 : loopStepBlock5" />
 <ng-template #loopStepBlock1>
-  <div fxLayout="column" fxFlex="100"  fxLayoutAlign="space-between stretch" [@sliderAnimation]="animationDirection"
+  <div fxLayout="column" fxFlex="100"  fxLayoutAlign="start stretch" [@sliderAnimation]="animationDirection"
     (swipe)="onSwipe($event)">
-    <svg fxFlex="30" viewBox="0 0 108 118" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+    <svg viewBox="0 0 108 118" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
       [ngClass]="{'small-svg': screenSize === screenSizeEnum.XS, 'large-svg': screenSize !== screenSizeEnum.XS}">
       <!-- Generator: Sketch 63.1 (92452) - https://sketch.com -->
       <desc>Created with Sketch.</desc>
@@ -50,11 +50,11 @@
         </g>
       </g>
     </svg>
-    <div fxFlex="20" fxLayoutAlign="center end">
+    <div fxLayoutAlign="center end">
       <mat-card-title>Loop In explained.</mat-card-title>
     </div>
-    <div fxFlex="40">
-      <mat-card-subtitle class="font-size-120">
+    <div>
+      <mat-card-subtitle>
         Lightning Loop is a non custodial service offered by Lightning Labs to bridge
           on-chain and off-chain Bitcoin using Submarine swaps.
       </mat-card-subtitle>
@@ -62,9 +62,9 @@
   </div>
 </ng-template>
 <ng-template #loopStepBlock2>
-  <div fxLayout="column" fxFlex="100"  fxLayoutAlign="space-between stretch" [@sliderAnimation]="animationDirection"
+  <div fxLayout="column" fxFlex="100"  fxLayoutAlign="start stretch" [@sliderAnimation]="animationDirection"
     (swipe)="onSwipe($event)">
-    <svg fxFlex="30" viewBox="0 0 200 120" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+    <svg viewBox="0 0 200 120" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
       [ngClass]="{'small-svg': screenSize === screenSizeEnum.XS, 'large-svg': screenSize !== screenSizeEnum.XS}">
       <!-- Generator: Sketch 63.1 (92452) - https://sketch.com -->
       <desc>Created with Sketch.</desc>
@@ -187,20 +187,20 @@
         </g>
       </g>
     </svg>
-    <div fxFlex="20" fxLayoutAlign="center end">
+    <div fxLayoutAlign="center end">
       <mat-card-title>Step 1: Deciding to Loop In</mat-card-title>
     </div>
-    <div fxFlex="40">
-      <mat-card-subtitle class="font-size-120">
+    <div>
+      <mat-card-subtitle>
         Your outgoing capacity is depleted and you want to regain it without opening new channels.
       </mat-card-subtitle>
     </div>
   </div>
 </ng-template>
 <ng-template #loopStepBlock3>
-  <div fxLayout="column" fxFlex="100"  fxLayoutAlign="space-between stretch" [@sliderAnimation]="animationDirection"
+  <div fxLayout="column" fxFlex="100"  fxLayoutAlign="start stretch" [@sliderAnimation]="animationDirection"
     (swipe)="onSwipe($event)">
-    <svg fxFlex="30" viewBox="0 0 364 120" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+    <svg viewBox="0 0 364 120" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
       [ngClass]="{'small-svg': screenSize === screenSizeEnum.XS, 'large-svg': screenSize !== screenSizeEnum.XS}">
       <!-- Generator: Sketch 63.1 (92452) - https://sketch.com -->
       <desc>Created with Sketch.</desc>
@@ -387,20 +387,20 @@
         </g>
       </g>
     </svg>
-    <div fxFlex="20" fxLayoutAlign="center end">
+    <div fxLayoutAlign="center end">
       <mat-card-title>Step 2: Send payment out</mat-card-title>
     </div>
-    <div fxFlex="40">
-      <mat-card-subtitle class="font-size-120">
+    <div>
+      <mat-card-subtitle>
         Your node sends funds on-chain to loop server to be swapped with off-chain liquidity.
       </mat-card-subtitle>
     </div>
   </div>
 </ng-template>
 <ng-template #loopStepBlock4>
-  <div fxLayout="column" fxFlex="100"  fxLayoutAlign="space-between stretch" [@sliderAnimation]="animationDirection"
+  <div fxLayout="column" fxFlex="100"  fxLayoutAlign="start stretch" [@sliderAnimation]="animationDirection"
     (swipe)="onSwipe($event)">
-    <svg fxFlex="30" viewBox="0 0 278 118" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+    <svg viewBox="0 0 278 118" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
       [ngClass]="{'small-svg': screenSize === screenSizeEnum.XS, 'large-svg': screenSize !== screenSizeEnum.XS}">
       <!-- Generator: Sketch 63.1 (92452) - https://sketch.com -->
       <desc>Created with Sketch.</desc>
@@ -498,20 +498,20 @@
         </g>
       </g>
     </svg>
-    <div fxFlex="20" fxLayoutAlign="center end">
+    <div fxLayoutAlign="center end">
       <mat-card-title>Step 3: Recieve Funds Off-chain</mat-card-title>
     </div>
-    <div fxFlex="40">
-      <mat-card-subtitle class="font-size-120">
+    <div>
+      <mat-card-subtitle>
         Loop server sends equivalent funds off-chain to your node by making a lightning payment to you.
       </mat-card-subtitle>
     </div>
   </div>
 </ng-template>
 <ng-template #loopStepBlock5>
-  <div fxLayout="column" fxFlex="100" fxLayoutAlign="space-between stretch" [@sliderAnimation]="animationDirection"
+  <div fxLayout="column" fxFlex="100" fxLayoutAlign="start stretch" [@sliderAnimation]="animationDirection"
     (swipe)="onSwipe($event)">
-    <svg fxFlex="30" viewBox="0 0 205 121" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+    <svg viewBox="0 0 205 121" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
       [ngClass]="{'small-svg': screenSize === screenSizeEnum.XS, 'large-svg': screenSize !== screenSizeEnum.XS}">
       <!-- Generator: Sketch 63.1 (92452) - https://sketch.com -->
       <desc>Created with Sketch.</desc>
@@ -594,11 +594,11 @@
         </g>
       </g>
     </svg>
-    <div fxFlex="20" fxLayoutAlign="center end">
+    <div fxLayoutAlign="center end">
       <mat-card-title>Done!</mat-card-title>
     </div>
-    <div fxFlex="40">
-      <mat-card-subtitle class="font-size-120">
+    <div>
+      <mat-card-subtitle>
         You send the payment on-chain from your wallet and also move remote
           balance to the local side of the node, gaining outgoing capacity.
       </mat-card-subtitle>
