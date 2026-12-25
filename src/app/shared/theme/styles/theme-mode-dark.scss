@@ -315,7 +315,7 @@
     & .fill-color-31 { fill: $primary-color; }
     & .fill-color-green-light { fill: #6ECB48; }
     & .fill-color-primary { fill: $primary-color; }
-    & .fill-color-primary-lighter { fill: $primary-lighter; }
+    & .fill-color-primary-lighter { fill: color.mix(white, $primary-color, 65%); }
     & .fill-color-primary-darker { fill: $primary-darker; }
   }
   
