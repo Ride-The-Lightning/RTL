@@ -125,6 +125,9 @@
     background-color: $dark-card-background-color;
     color: $primary-darker;
   }
+  .mdc-text-field:not(.mdc-text-field--disabled) .mdc-floating-label:not(.mdc-floating-label--float-above) {
+    color: $foreground-secondary-text;
+  }
   .cdk-overlay-pane.spinner-dialog-panel .mat-mdc-dialog-surface.mdc-dialog__surface,
   .cdk-overlay-pane.spinner-dialog-panel .mat-mdc-dialog-container .mdc-dialog__container,
   .cdk-overlay-pane.spinner-dialog-panel .mat-mdc-dialog-container.mdc-dialog {

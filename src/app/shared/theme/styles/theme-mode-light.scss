@@ -282,7 +282,10 @@
   }
   
   .mdc-text-field:not(.mdc-text-field--disabled) .mdc-floating-label {
-    color: $primary-color;
+    color: $foreground-secondary-text;
+    &.mdc-floating-label--float-above {
+      color: $primary-color;
+    }
   }
 
   .material-icons {
