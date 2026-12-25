@@ -22,5 +22,6 @@
 
 - [ ] `npm run lint`, `npm run test` and `npm run check` pass locally
 - [ ] The same change is made in the other two implementations, or the PR says why not
+- [ ] A bug fix has a regression test that fails without it, in each implementation it changes, or the PR says why none applies
 - [ ] Before and after screenshots are posted if the change makes a difference a user can see at a glance
 - [ ] Release note added in `release-notes/`
