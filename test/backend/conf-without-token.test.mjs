@@ -20,7 +20,7 @@ const node = (index, lnNode, lnImplementation) => ({
     lnServerUrl: 'https://10.0.0.5:8080', swapServerUrl: 'https://10.0.0.5:8081', bitcoindConfigPath: '/home/rtl/.bitcoin/bitcoin.conf',
     channelBackupPath: '/home/rtl/backup', blockExplorerUrl: 'http://10.0.0.7:3002', logLevel: 'DEBUG', logFile: `/home/rtl/RTL/logs/RTL-Node-${index}.log`,
     userPersona: 'MERCHANT', themeMode: 'NIGHT', themeColor: 'TEAL', unannouncedChannels: true, fiatConversion: true, currencyUnit: 'EUR',
-    enableOffers: true, enablePeerswap: false
+    enableOffers: true
   }
 });
 

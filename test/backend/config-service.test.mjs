@@ -217,6 +217,7 @@ test('ConfigService validates CLN (including CLT alias), LND, and Eclair (INI an
 test('ConfigService applies environment overrides and auth modes (APP_PASSWORD, disableAuth, SSO)', () => {
   const cfg = baseConfig(tempDir);
   delete cfg.multiPass;
+  cfg.nodes[0].settings.enablePeerswap = true;
   writeJsonConfig(tempDir, cfg);
 
   process.env.RTL_CONFIG_PATH = tempDir;
@@ -239,7 +240,7 @@ test('ConfigService applies environment overrides and auth modes (APP_PASSWORD, 
   assert.equal(Common.nodes[0].settings.swapServerUrl, 'https://127.0.0.1:9091');
   assert.equal(Common.nodes[0].settings.blockExplorerUrl, 'https://explorer.example');
   assert.equal(Common.nodes[0].settings.enableOffers, 'true');
-  assert.equal(Common.nodes[0].settings.enablePeerswap, 'true');
+  assert.equal('enablePeerswap' in Common.nodes[0].settings, false);
   assert.equal(Common.nodes[0].settings.bitcoindConfigPath, '/tmp/bitcoin.conf');
 
   // disableAuth without APP_PASSWORD succeeds and disables password update and 2FA.
