@@ -71,11 +71,46 @@ if (built.length) {
 if (any((file) => (/^(src|server)\//).test(file)) && !any((file) => (/^release-notes\/Release-notes-.*\.md$/).test(file))) {
   fail('release-notes/', 'src/ or server/ changed without a release-note entry.');
 }
+const isTest = (file) => (/\.spec\.ts$/).test(file) || (/^test\//).test(file);
+const fixNote = changed.filter((file) => (/^release-notes\/Release-notes-.*\.md$/).test(file)).map((file) => {
+  const added = addedLines(file);
+  let heading = '';
+  const at = readFileSync(join(root, file), 'utf8').split('\n').findIndex((text, idx) => {
+    if ((/^## /).test(text)) { heading = text.trim(); return false; }
+    return heading === '## Bug Fixes' && added.has(idx + 1) && !!text.trim();
+  });
+  return at < 0 ? null : file + ':' + (at + 1);
+}).find(Boolean);
+if (fixNote && any((file) => isSource(file) && !isTest(file))) {
+  const fixed = ['lnd', 'cln', 'eclair'].filter((impl) => any((file) => !isTest(file) && new RegExp('^(src/app|server/(controllers|routes))/' + impl + '/').test(file)));
+  const tested = (impl) => any((file) => new RegExp('^(src/app/' + impl + '/.*\\.spec\\.ts|test/backend/' + impl + '-.*)$').test(file));
+  if (!any(isTest)) {
+    warn(fixNote, 'A bug fix with no changed test. Add a regression test that fails without the fix, or say in the pull request why none applies.');
+  } else if (fixed.some(tested) && !fixed.every(tested)) {
+    warn(fixNote, 'The fix changes ' + fixed.join(', ') + ', but only ' + fixed.filter(tested).join(', ') + ' has a changed test. Give each implementation its regression test, or say in the pull request why not.');
+  }
+}
 changed.filter(isSource).forEach((file) => {
   addedText(file).filter((line) => (/eslint-disable/).test(line.text)).forEach((line) => {
     fail(file + ':' + line.num, 'New eslint-disable. Fix the finding instead.');
   });
 });
+changed.filter((file) => (/^\.github\/workflows\/.*\.ya?ml$/).test(file)).forEach((file) => {
+  addedText(file).forEach((line) => {
+    const used = (/^\s*(?:-\s+)?uses:\s*([^\s#]+)/).exec(line.text);
+    if (used && !used[1].startsWith('./') && !(/@[0-9a-f]{40}$/).test(used[1])) {
+      fail(file + ':' + line.num, 'Action is not pinned to a commit. Write it as owner/name@<commit sha> # vX.Y.Z.');
+    }
+  });
+});
+const versions = [
+  ['package.json', JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version],
+  ['package-lock.json', JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8')).packages[''].version],
+  ['src/app/shared/services/consts-enums-functions.ts', ((/^export const VERSION = '([^']+)';/m).exec(readFileSync(join(root, 'src/app/shared/services/consts-enums-functions.ts'), 'utf8')) || [])[1]]
+];
+if (new Set(versions.map((entry) => entry[1])).size > 1) {
+  fail(versions[0][0], 'The version is not the same everywhere: ' + versions.map((entry) => entry[0] + ' says ' + entry[1]).join(', ') + '.');
+}
 if (changed.includes('package.json')) {
   addedText('package.json').filter((line) => (/^\s*"[^"]+":\s*"[\^~]/).test(line.text)).forEach((line) => {
     fail('package.json:' + line.num, 'Dependency versions stay exact (no ^ or ~).');

@@ -12,6 +12,11 @@ build=/tmp/rtl-release-build
 
 cd "$root"
 commit="$(git rev-parse HEAD)"
+packaged="$(git show "$commit:package.json" | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')"
+if [[ "${version#v}" != "${packaged%%-*}" && "${version#v}" != "${packaged%%-*}"[.-]* ]]; then
+  echo "Version $version does not match package.json at ${commit:0:8}, which says $packaged." >&2
+  exit 1
+fi
 git diff --quiet HEAD || echo "Uncommitted changes are left out: the package is built from commit ${commit:0:8}." >&2
 rm -rf "$build"
 mkdir "$build"

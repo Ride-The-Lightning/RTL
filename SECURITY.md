@@ -19,17 +19,13 @@ Use either channel:
    subject line. After first contact we will normally move the conversation into a private
    GitHub advisory.
 
-   You can encrypt to the RTL release-signing key, which carries the
-   `security@ridethelightning.info` identity:
-
-   ```
-   3E9B D443 6C28 8039 CA82 7A92 00C9 E2BC 2E45 666F
-   ```
-
-   Fetch it with `gpg --locate-key security@ridethelightning.info` (published on
-   `keys.openpgp.org`). This is the same key that signs RTL release tags and archives, so you
-   can also verify it against any past release. Please paste encrypted messages inline as an
-   armored block rather than attaching them.
+   You can encrypt to the RTL Security key, which carries the
+   `security@ridethelightning.info` identity. Its fingerprint is under
+   [Release signing keys](#release-signing-keys). Fetch it with
+   `gpg --locate-key security@ridethelightning.info` (published on `keys.openpgp.org`). This
+   is the same key that signs RTL release tags and release files, so you can also verify it
+   against any past release. Please paste encrypted messages inline as an armored block rather
+   than attaching them.
 
 What to include: the RTL version (or commit), the Lightning implementation (LND / Core
 Lightning / Eclair), how RTL is deployed (standalone, behind a reverse proxy, or bundled by a
@@ -93,6 +89,25 @@ Only the **latest release** receives security fixes. RTL has a single release li
 backport branches; fixes ship in the next release (or a point release for severe issues) and
 downstream distributions pick them up from there. If you run RTL through a distribution,
 its update channel is how you receive fixes.
+
+## Release signing keys
+
+Every release tag is signed, and `SHA256SUMS.asc` on a release holds a signature of the
+checksum list from each maintainer who rebuilt that release. These are the keys that sign RTL
+releases:
+
+| Key | Fingerprint |
+|---|---|
+| RTL Security `<security@ridethelightning.info>` | `3E9B D443 6C28 8039 CA82 7A92 00C9 E2BC 2E45 666F` |
+
+Import a key with `gpg --keyserver keys.openpgp.org --recv-keys` followed by its fingerprint
+without the spaces, then check that `gpg --fingerprint` prints the fingerprint above. Take the
+fingerprint from this file in the repository, not from the release page: the page that serves
+the files should not be the one that says which key to trust. A signature from a key that is
+not in this table is not a maintainer's.
+
+A maintainer who starts signing adds their key to the table, in a pull request, before the
+first release they sign.
 
 ## Thank you
 

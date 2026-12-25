@@ -14,6 +14,7 @@ permissions:
 
 env:
   TAG: ${{ github.event.release.tag_name || github.event.inputs.version }}
+  IMAGE: shahanafarooqui/rtl
 
 jobs:
   # Runs every dependency's install script, so it has no write access to the repository.
@@ -29,18 +30,28 @@ jobs:
           fi
 
       - name: Checkout the tag
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: refs/tags/${{ env.TAG }}
           persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24.x
 
       - name: Build and package
         run: bash .github/scripts/package-release.sh "$TAG" "$RUNNER_TEMP/package"
+
+      # The image cannot be rebuilt byte for byte, so the signed list names the one that was pushed.
+      - name: Record the Docker image
+        run: |
+          digest="$(docker buildx imagetools inspect "$IMAGE:$TAG" --format '{{json .Manifest}}' | jq -r .digest || true)"
+          if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::$IMAGE:$TAG is not on Docker Hub. Wait for \"Build docker images\" to finish for this tag, then run this workflow again."
+            exit 1
+          fi
+          echo "$IMAGE:$TAG@$digest" > "$RUNNER_TEMP/package/rtl-docker-image-$TAG.txt"
 
       - name: Write the checksum list
         run: |
@@ -49,11 +60,11 @@ jobs:
             curl -fsSL -o "RTL-${TAG#v}.$ext" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/archive/refs/tags/$TAG.$ext"
           done
           sha256sum "RTL-${TAG#v}.tar.gz" "RTL-${TAG#v}.zip" > package/SHA256SUMS
-          (cd package && sha256sum "rtl-release-$TAG.tar.gz" "rtl-release-$TAG.zip" >> SHA256SUMS)
+          (cd package && sha256sum "rtl-release-$TAG.tar.gz" "rtl-release-$TAG.zip" "rtl-docker-image-$TAG.txt" >> SHA256SUMS)
           { echo "### SHA256SUMS of $TAG"; echo '```'; cat package/SHA256SUMS; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the package for the next job
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: rtl-release-${{ env.TAG }}
           path: ${{ runner.temp }}/package/
@@ -67,7 +78,7 @@ jobs:
       contents: write
     steps:
       - name: Fetch the package
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: rtl-release-${{ env.TAG }}
           path: package
