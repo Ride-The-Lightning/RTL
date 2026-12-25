@@ -309,8 +309,7 @@ export const ECL_FORWARDING_CSV_COLUMNS = ['type', 'paymentHash', 'fromChannelId
 
 export enum ServicesEnum {
   LOOP = 'LOOP',
-  OFFERS = 'OFFERS',
-  PEERSWAP = 'PEERSWAP'
+  OFFERS = 'OFFERS'
 }
 
 export const PASSWORD_BLACKLIST = ['password', 'changeme', 'moneyprintergobrrr'];
@@ -363,7 +362,6 @@ export const UI_MESSAGES = {
   UNLOCK_WALLET: 'Unlocking Wallet...',
   WAIT_SYNC_NODE: 'Waiting for Node Sync...',
   UPDATE_LOOP_SETTINGS: 'Updating Loop Service Settings...',
-  UPDATE_PEERSWAP_SETTINGS: 'Updating Peerswap Service Settings...',
   UPDATE_SETTING: 'Updating Setting...',
   UPDATE_APPLICATION_SETTINGS: 'Updating Application Settings...',
   UPDATE_NODE_SETTINGS: 'Updating Node Settings...',
@@ -719,25 +717,6 @@ export enum CLNForwardingEventsStatusEnum {
   LOCAL_FAILED = 'local_failed'
 }
 
-export enum PeerswapTypes {
-  SWAP_OUT = 'swap-out',
-  SWAP_IN = 'swap-in'
-}
-
-export enum PeerswapRoles {
-  SENDER = 'sender',
-  RECEIVER = 'receiver'
-}
-
-export enum PeerswapStates {
-  SWAP_CANCELED = 'State_SwapCanceled'
-}
-
-export enum PeerswapPeersLists {
-  ALLOWED = 'allowed',
-  SUSPICIOUS = 'suspicious'
-}
-
 export enum SortOrderEnum {
   ASCENDING = 'asc',
   DESCENDING = 'desc'
@@ -813,11 +792,6 @@ export const CLN_DEFAULT_PAGE_SETTINGS: PageSettings[] = [
     { tableId: 'query_routes', recordsPerPage: PAGE_SIZE, sortBy: 'msatoshi', sortOrder: SortOrderEnum.DESCENDING,
       columnSelectionSM: ['alias', 'direction', 'msatoshi'],
       columnSelection: ['alias', 'channel', 'direction', 'delay', 'msatoshi'] }
-  // ] },
-  // { pageId: 'peerswap', tables: [
-  //   { tableId: 'swaps', recordsPerPage: PAGE_SIZE, sortBy: 'created_at', sortOrder: SortOrderEnum.DESCENDING,
-  //     columnSelectionSM: ['id', 'state', 'amount'],
-  //     columnSelection: ['id', 'alias', 'short_channel_id', 'created_at', 'state', 'amount'] }
   ] }
 ];
 
@@ -924,12 +898,6 @@ export const CLN_PAGE_DEFS: CLNPageDefinitions = {
       maxColumns: 6,
       allowedColumns: [{ column:'id' }, { column:'alias' }, { column:'channel' }, { column:'direction' }, { column:'delay' }, { column:'msatoshi', label: 'Amount' }]
     }
-  // },
-  // peerswap: {
-  //   swaps: {
-  //     maxColumns: 6,
-  //     allowedColumns: [{ column:'id' }, { column:'alias' }, { column:'short_channel_id' }, { column:'created_at' }, { column:'state' }, { column:'amount' }]
-  //   }
   }
 };
 
