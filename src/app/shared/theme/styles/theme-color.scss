@@ -89,6 +89,10 @@
   .mat-mdc-card-content, .mat-mdc-card-subtitle, .mat-mdc-card-title {
     color: $foreground-secondary-text;
   }
+
+  .info-graphics-container .mat-mdc-card-title {
+    color: $foreground-text;
+  }
   
   .cc-data-block {
     & .cc-data-title {

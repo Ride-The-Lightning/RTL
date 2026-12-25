@@ -1,9 +1,9 @@
 <ng-container
   *ngTemplateOutlet="stepNumber === 1 ? infoStepBlock1: stepNumber === 2 ? infoStepBlock2 : stepNumber === 3 ? infoStepBlock3 : stepNumber === 4 ? infoStepBlock4 : infoStepBlock5" />
 <ng-template #infoStepBlock1>
-  <div fxLayout="column" fxFlex="100"  fxLayoutAlign="space-between starts" [@sliderAnimation]="animationDirection"
+  <div fxLayout="column" fxFlex="100"  fxLayoutAlign="start stretch" [@sliderAnimation]="animationDirection"
     (swipe)="onSwipe($event)">
-    <svg fxFlex="30" viewBox="0 0 246 154" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/2000/svg"
+    <svg viewBox="0 0 246 154" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/2000/svg"
       [ngClass]="{'small-svg': screenSize === screenSizeEnum.XS, 'large-svg': screenSize !== screenSizeEnum.XS}">
       <path fill-rule="evenodd" clip-rule="evenodd" d="M187.8 136C203.043 136 215.4 133.493 215.4 130.4C215.4 127.307 203.043 124.8 187.8 124.8C172.557 124.8 160.2 127.307 160.2 130.4C160.2 133.493 172.557 136 187.8 136Z" class="fill-color-1 stroke-color-primary" stroke-width="0.8" stroke-dasharray="4 4"/>
       <path fill-rule="evenodd" clip-rule="evenodd" d="M128.6 148.8C143.843 148.8 156.2 146.293 156.2 143.2C156.2 140.107 143.843 137.6 128.6 137.6C113.357 137.6 101 140.107 101 143.2C101 146.293 113.357 148.8 128.6 148.8Z" class="fill-color-1 stroke-color-primary" stroke-width="0.8" stroke-dasharray="4 4"/>
@@ -45,20 +45,20 @@
       <path d="M215.1 128C214.675 128 214.282 128.157 213.981 128.42C213.68 128.683 213.472 129.052 213.415 129.473L212.215 138.474C212.148 138.985 212.312 139.466 212.621 139.819C212.931 140.174 213.387 140.4 213.9 140.4H217.34L215.844 146.709C215.717 147.246 215.858 147.766 216.164 148.153C216.473 148.545 216.952 148.8 217.497 148.8C218.105 148.8 218.684 148.474 218.991 147.912L225.345 134H220.808L222.067 129.171C221.908 128.976 221.765 128.845 221.64 128.757C221.403 128.589 220.997 128.41 220.293 128.283C219.353 128.113 217.76 128 215.1 128Z" class="stroke-color-primary fill-color-primary" stroke-width="1.6"/>
       <path d="M55.9003 111.2C55.4754 111.2 55.0822 111.357 54.7812 111.62C54.4802 111.883 54.2716 112.252 54.215 112.673L53.0149 121.674C52.9475 122.185 53.112 122.666 53.4214 123.019C53.7314 123.374 54.1868 123.6 54.7004 123.6H58.1398L56.6444 129.909C56.5174 130.446 56.6576 130.966 56.9637 131.353C57.2728 131.745 57.7518 132 58.2966 132C58.9052 132 59.4843 131.674 59.7907 131.112L66.1452 117.2H61.6081L62.8674 112.371C62.7082 112.176 62.5651 112.045 62.4402 111.957C62.2025 111.789 61.7969 111.61 61.0927 111.483C60.1529 111.313 58.5599 111.2 55.9003 111.2Z" class="stroke-color-primary fill-color-primary" stroke-width="1.6"/>
       </svg>
-    <div fxFlex="20" fxLayoutAlign="center end">
+    <div fxLayoutAlign="center end">
       <mat-card-title>Circular rebalancing explained.</mat-card-title>
     </div>
-    <div fxFlex="40">
-      <mat-card-subtitle class="font-size-120">
+    <div>
+      <mat-card-subtitle>
         Circular payments are a completely off-chain rebalancing strategy where a node makes a payment to itself across a circular path of chained payment channels.
       </mat-card-subtitle>
     </div>
   </div>
 </ng-template>
 <ng-template #infoStepBlock2>
-  <div fxLayout="column" fxFlex="100"  fxLayoutAlign="space-between stretch" [@sliderAnimation]="animationDirection"
+  <div fxLayout="column" fxFlex="100"  fxLayoutAlign="start stretch" [@sliderAnimation]="animationDirection"
     (swipe)="onSwipe($event)">
-    <svg fxFlex="30" viewBox="0 0 210 124" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/2000/svg"
+    <svg viewBox="0 0 210 124" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/2000/svg"
       [ngClass]="{'small-svg': screenSize === screenSizeEnum.XS, 'large-svg': screenSize !== screenSizeEnum.XS}">
       <path d="M90.1491 0H0V100.616H90.1491V0Z" class="fill-color-10"/>
       <path d="M88.6575 67.1775H1.48926V98.4248H88.6575V67.1775Z" fill="white"/>
@@ -156,20 +156,20 @@
       </linearGradient>
       </defs>
       </svg>
-    <div fxFlex="20" fxLayoutAlign="center end">
+    <div fxLayoutAlign="center end">
       <mat-card-title>Step 1: Unbalanced channel</mat-card-title>
     </div>
-    <div fxFlex="40">
-      <mat-card-subtitle class="font-size-120">
+    <div>
+      <mat-card-subtitle>
         It starts with an unbalanced channel, that needs to be rebalanced in order to continue to route payments.
       </mat-card-subtitle>
     </div>
   </div>
 </ng-template>
 <ng-template #infoStepBlock3>
-  <div fxLayout="column" fxFlex="100"  fxLayoutAlign="space-between stretch" [@sliderAnimation]="animationDirection"
+  <div fxLayout="column" fxFlex="100"  fxLayoutAlign="start stretch" [@sliderAnimation]="animationDirection"
     (swipe)="onSwipe($event)">
-    <svg fxFlex="30" viewBox="0 0 370 121" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/2000/svg"
+    <svg viewBox="0 0 370 121" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/2000/svg"
       [ngClass]="{'small-svg': screenSize === screenSizeEnum.XS, 'large-svg': screenSize !== screenSizeEnum.XS}">
       <path d="M327.488 99.9755C350.953 99.9755 369.975 80.9531 369.975 57.4877C369.975 34.0224 350.953 15 327.488 15C304.022 15 285 34.0224 285 57.4877C285 80.9531 304.022 99.9755 327.488 99.9755Z" class="fill-color-25"/>
       <path d="M115.068 85.6077H349.8V86.5722H113L115.068 85.6077Z" class="fill-color-19"/>
@@ -236,20 +236,20 @@
       </linearGradient>
       </defs>
       </svg>
-    <div fxFlex="20" fxLayoutAlign="center end">
+    <div fxLayoutAlign="center end">
       <mat-card-title>Step 2: Invoice/Payment</mat-card-title>
     </div>
-    <div fxFlex="40">
-      <mat-card-subtitle class="font-size-120">
+    <div>
+      <mat-card-subtitle>
         All you have to do is make a payment to yourself in a favorable direction by generating and paying an invoice. This is taken care automatically by your node.
       </mat-card-subtitle>
     </div>
   </div>
 </ng-template>
 <ng-template #infoStepBlock4>
-  <div fxLayout="column" fxFlex="100"  fxLayoutAlign="space-between stretch" [@sliderAnimation]="animationDirection"
+  <div fxLayout="column" fxFlex="100"  fxLayoutAlign="start stretch" [@sliderAnimation]="animationDirection"
     (swipe)="onSwipe($event)">
-    <svg fxFlex="30" viewBox="0 0 153 200" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/2000/svg"
+    <svg viewBox="0 0 153 200" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/2000/svg"
       [ngClass]="{'small-svg': screenSize === screenSizeEnum.XS, 'large-svg': screenSize !== screenSizeEnum.XS}">
       <path fill-rule="evenodd" clip-rule="evenodd" d="M76.25 191C114.91 191 146.25 158.541 146.25 118.5C146.25 78.4594 114.91 46 76.25 46C37.5901 46 6.25 78.4594 6.25 118.5C6.25 158.541 37.5901 191 76.25 191Z" fill="none" class="stroke-color-primary-lighter" stroke-width="2" stroke-linecap="round" stroke-dasharray="7 7"/>
       <path d="M76.25 191C114.91 191 146.25 158.541 146.25 118.5C146.25 78.4594 114.91 46 76.25 46" fill="none" class="stroke-color-primary" stroke-width="2" stroke-linecap="round" stroke-dasharray="7 7"/>
@@ -299,20 +299,20 @@
       </linearGradient>
       </defs>
       </svg>
-    <div fxFlex="20" fxLayoutAlign="center end">
+    <div fxLayoutAlign="center end">
       <mat-card-title>Step 3: Rebalance amount</mat-card-title>
     </div>
-    <div fxFlex="40">
-      <mat-card-subtitle class="font-size-120">
+    <div>
+      <mat-card-subtitle>
         You will be moving part or all of the local balance to the remote side.  For the route to be circular, there should be at least 3 nodes involved.
       </mat-card-subtitle>
     </div>
   </div>
 </ng-template>
 <ng-template #infoStepBlock5>
-  <div fxLayout="column" fxFlex="100" fxLayoutAlign="space-between stretch" [@sliderAnimation]="animationDirection"
+  <div fxLayout="column" fxFlex="100" fxLayoutAlign="start stretch" [@sliderAnimation]="animationDirection"
     (swipe)="onSwipe($event)">
-    <svg fxFlex="30" viewBox="0 0 153 200" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/2000/svg"
+    <svg viewBox="0 0 153 200" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/2000/svg"
       [ngClass]="{'small-svg': screenSize === screenSizeEnum.XS, 'large-svg': screenSize !== screenSizeEnum.XS}">
       <path fill-rule="evenodd" clip-rule="evenodd" d="M76.25 191C114.91 191 146.25 158.541 146.25 118.5C146.25 78.4594 114.91 46 76.25 46C37.5901 46 6.25 78.4594 6.25 118.5C6.25 158.541 37.5901 191 76.25 191Z" fill="none" class="stroke-color-primary" stroke-width="2" stroke-linecap="round" stroke-dasharray="7 7"/>
       <path d="M122.399 37H32.25V137.616H122.399V37Z" class="fill-color-10"/>
@@ -361,11 +361,11 @@
       </linearGradient>
       </defs>
       </svg>
-    <div fxFlex="20" fxLayoutAlign="center end">
+    <div fxLayoutAlign="center end">
       <mat-card-title>Rebalance successful!</mat-card-title>
     </div>
-    <div fxFlex="40">
-      <mat-card-subtitle class="font-size-120">
+    <div>
+      <mat-card-subtitle>
         Your channel is successfully rebalanced and is able to continue to route payments.
       </mat-card-subtitle>
     </div>

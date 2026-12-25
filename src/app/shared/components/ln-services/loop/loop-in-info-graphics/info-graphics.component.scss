@@ -1,11 +1,6 @@
-svg.small-svg {
-  height: 50%;
-  min-height: 50%;
+svg.small-svg, svg.large-svg {
+  flex: 0 0 auto;
+  height: 11rem;
   max-width: 100%;
-}
-
-svg.large-svg {
-  height: 60%;
-  min-height: 60%;
-  max-width: 100%;
+  margin: 0 auto 1.5rem;
 }
