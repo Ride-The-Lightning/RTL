@@ -1175,6 +1175,7 @@ th.mdc-data-table__header-cell:last-of-type, td.mdc-data-table__cell:last-of-typ
   opacity: 1;
   padding: 0;
   min-width: 11rem;
+  justify-content: center;
   @include for_screensize(tab-port) {
     min-width: auto;
   }
@@ -1193,6 +1194,11 @@ th.mdc-data-table__header-cell:last-of-type, td.mdc-data-table__cell:last-of-typ
 
 .cc-data-value {
   font-size: var(--rtl-font-size-heading);
+}
+
+.mat-mdc-card-content > .mat-mdc-tab-group > .mat-mdc-tab-header, .mat-mdc-card-content > .mat-mdc-tab-nav-bar,
+.mat-mdc-card-content > rtl-currency-unit-converter > .mat-mdc-tab-group > .mat-mdc-tab-header {
+  margin: 0 -16px;
 }
 
 .tab-badge.mat-badge {
