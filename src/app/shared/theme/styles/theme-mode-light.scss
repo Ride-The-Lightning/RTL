@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use 'sass:color';
 @use 'sass:map' as map;
 @use 'constants' as *;
 
@@ -229,7 +230,7 @@
     background-color:  $primary-color !important;
   }
   .dot-primary-lighter {
-    background-color:  $primary-lighter !important;
+    background-color: color.mix(white, $primary-color, 75%) !important;
   }
   .mat-expansion-panel.flat-expansion-panel {
     border: 1px solid $foreground-divider;
