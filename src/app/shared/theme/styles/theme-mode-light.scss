@@ -178,6 +178,9 @@
   .mat-mdc-tab:not(.mat-mdc-tab-disabled).mdc-tab--active .mdc-tab__text-label, .mat-mdc-tab-link:not(.mat-mdc-tab-disabled).mdc-tab--active .mdc-tab__text-label {
     color: $primary-color;
   }
+  .tab-badge .mat-badge-content {
+    background: $foreground-secondary-text;
+  }
   .mat-mdc-card, .mat-mdc-card:not([class*='mat-elevation-z']){
     box-shadow: none;
     border: 1px solid $foreground-divider;
