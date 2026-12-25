@@ -47,6 +47,7 @@
             <mat-form-field fxLayout="column" fxFlex="37" fxLayoutAlign="start end">
               <mat-label>First Outgoing Channel</mat-label>
               <input type="text" aria-label="First Outgoing Channel" matInput tabindex="7" [formControl]="selectedChannelCtrl" [matAutocomplete]="auto">
+              <mat-icon matSuffix class="field-caret">arrow_drop_down</mat-icon>
               <mat-autocomplete #auto="matAutocomplete" [displayWith]="displayFn" (optionSelected)="onSelectedChannelChanged()">
                 <mat-option *ngFor="let activeChannel of filteredMinAmtActvChannels" [value]="activeChannel">{{activeChannel?.remote_alias || activeChannel?.chan_id}}</mat-option>
               </mat-autocomplete>

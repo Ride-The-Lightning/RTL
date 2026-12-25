@@ -34,6 +34,7 @@
               <mat-form-field fxLayout="column" fxFlex="48" fxLayoutAlign="start end">
                 <mat-label>Receive from Peer</mat-label>
                 <input type="text" aria-label="Receive from Peer" matInput formControlName="selRebalancePeer" tabindex="2" required [matAutocomplete]="auto" (change)="onSelectedPeerChanged()">
+                <mat-icon matSuffix class="field-caret">arrow_drop_down</mat-icon>
                 <mat-autocomplete #auto="matAutocomplete" [displayWith]="displayFn" (optionSelected)="onSelectedPeerChanged()">
                   <mat-option *ngFor="let activeChannel of filteredActiveChannels | async" [value]="activeChannel">{{activeChannel.alias}} - {{activeChannel.shortChannelId}}</mat-option>
                 </mat-autocomplete>

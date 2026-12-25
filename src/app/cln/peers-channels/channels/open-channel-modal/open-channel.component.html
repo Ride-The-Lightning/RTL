@@ -7,6 +7,7 @@
           <mat-form-field *ngIf="!peer && peers && peers.length > 0" fxFlex="100">
             <mat-label>Peer Alias</mat-label>
             <input type="text" aria-label="Peers" matInput required [formControl]="selectedPeer" [matAutocomplete]="auto" (change)="onSelectedPeerChanged()">
+            <mat-icon matSuffix class="field-caret">arrow_drop_down</mat-icon>
             <mat-autocomplete #auto="matAutocomplete" [displayWith]="displayFn" (optionSelected)="onSelectedPeerChanged()">
               <mat-option *ngFor="let peer of filteredPeers | async" [value]="peer">{{peer.alias ? peer.alias : peer.id ? peer.id : ''}}</mat-option>
             </mat-autocomplete>
