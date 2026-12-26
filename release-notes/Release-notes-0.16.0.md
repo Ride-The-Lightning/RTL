@@ -77,6 +77,12 @@ this release should add its entry under the appropriate section below.
   balance as the maximum amount, and Coin Selection there and in Send Funds no longer offers
   reserved coins, which the node refuses
   ([#1888](https://github.com/Ride-The-Lightning/RTL/pull/1888)).
+- LND: a channel backup that fails no longer destroys the one already saved. RTL emptied a
+  channel's backup file before it asked LND for the new backup, so an error from the node left
+  it at 0 bytes, and a write that failed part way could cut short the file of one channel or
+  of all channels. The new backup is now fetched and written in full before it replaces the old
+  one, and an empty reply is refused
+  ([#1889](https://github.com/Ride-The-Lightning/RTL/pull/1889)).
 
 ## Enhancements
 
