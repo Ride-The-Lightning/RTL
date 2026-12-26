@@ -50,7 +50,7 @@ export class CLNLiquidityAdsListComponent implements OnInit, OnDestroy {
   public faBullhorn = faBullhorn;
   public faExclamationTriangle = faExclamationTriangle;
   public faUsers = faUsers;
-  public totalBalance = 0;
+  public availableBalance = 0;
   public information: GetInfo;
   public channelAmount = 100000;
   public channel_opening_feeRate = 10;
@@ -99,7 +99,7 @@ export class CLNLiquidityAdsListComponent implements OnInit, OnDestroy {
       subscribe({
         next: ([infoBalSelector, nodeListRes]) => {
           this.information = infoBalSelector.information;
-          this.totalBalance = infoBalSelector.balance.totalBalance || 0;
+          this.availableBalance = infoBalSelector.balance.confBalance || 0;
           this.logger.info(infoBalSelector);
           if (nodeListRes && !(<any[]>nodeListRes).length) { nodeListRes = []; }
           this.logger.info('Received Liquidity Ads Enabled Nodes: ' + JSON.stringify(nodeListRes));
@@ -207,7 +207,7 @@ export class CLNLiquidityAdsListComponent implements OnInit, OnDestroy {
   onOpenChannel(lqNode: LookupNode) {
     const peerToAddChannelMessage = {
       node: lqNode,
-      balance: this.totalBalance,
+      balance: this.availableBalance,
       requestedAmount: this.channelAmount,
       feeRate: this.channel_opening_feeRate,
       localAmount: 20000

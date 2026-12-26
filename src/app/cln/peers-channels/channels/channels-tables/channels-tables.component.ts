@@ -31,7 +31,7 @@ export class CLNChannelsTablesComponent implements OnInit, OnDestroy {
   public information: GetInfo = {};
   public peers: Peer[] = [];
   public utxos: UTXO[] = [];
-  public totalBalance = 0;
+  public availableBalance = 0;
   public links = [{ link: 'open', name: 'Open' }, { link: 'pending', name: 'Pending/Inactive' }, { link: 'activehtlcs', name: 'Active HTLCs' }];
   public activeLink = 0;
   private unSubs: Array<Subject<void>> = [new Subject(), new Subject(), new Subject(), new Subject(), new Subject(), new Subject()];
@@ -51,7 +51,7 @@ export class CLNChannelsTablesComponent implements OnInit, OnDestroy {
       subscribe(([infoBalSelector, nodeSettings]: [{ information: GetInfo, balance: Balance }, (Node | null)]) => {
         this.selNode = nodeSettings;
         this.information = infoBalSelector.information;
-        this.totalBalance = infoBalSelector.balance.totalBalance || 0;
+        this.availableBalance = infoBalSelector.balance.confBalance || 0;
         this.logger.info(infoBalSelector);
       });
     this.store.select(peers).pipe(takeUntil(this.unSubs[2])).
@@ -60,7 +60,7 @@ export class CLNChannelsTablesComponent implements OnInit, OnDestroy {
       });
     this.store.select(utxoBalances).pipe(takeUntil(this.unSubs[3])).
       subscribe((utxoBalancesSeletor: { utxos: UTXO[], balance: Balance, localRemoteBalance: LocalRemoteBalance, apiCallStatus: ApiCallStatusPayload }) => {
-        this.utxos = this.commonService.sortAscByKey(utxoBalancesSeletor.utxos?.filter((utxo) => utxo.status === 'confirmed'), 'value');
+        this.utxos = this.commonService.sortAscByKey(utxoBalancesSeletor.utxos?.filter((utxo) => utxo.status === 'confirmed' && !utxo.reserved), 'value');
       });
     this.store.select(channels).pipe(takeUntil(this.unSubs[4])).
       subscribe((channelsSelector: { activeChannels: Channel[], pendingChannels: Channel[], inactiveChannels: Channel[], apiCallStatus: ApiCallStatusPayload }) => {
@@ -76,7 +76,7 @@ export class CLNChannelsTablesComponent implements OnInit, OnDestroy {
     const peerToAddChannelMessage = {
       peers: this.peers,
       information: this.information,
-      balance: this.totalBalance,
+      balance: this.availableBalance,
       utxos: this.utxos
     };
     this.store.dispatch(openAlert({

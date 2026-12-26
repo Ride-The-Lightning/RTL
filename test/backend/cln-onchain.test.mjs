@@ -148,13 +148,49 @@ test('getUTXOs computes local/remote/inactive/pending channel balances and on-ch
       pendingBalance: 150
     });
     assert.deepEqual(res.body.balance, {
-      totalBalance: 500,
-      confBalance: 400,
+      totalBalance: 600,
+      confBalance: 500,
       unconfBalance: 100
     });
   } finally {
     await cln.close();
   }
+});
+
+const onchainBalanceOf = async (outputs) => {
+  const cln = await startFakeCln((req, res) => {
+    res.end(JSON.stringify({ channels: [], outputs }));
+  });
+  try {
+    const res = await run(getUTXOs, buildRequest(cln.url));
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.utxos.length, outputs.length);
+    return res.body.balance;
+  } finally {
+    await cln.close();
+  }
+};
+
+test('getUTXOs reports total as confirmed plus unconfirmed', async () => {
+  assert.deepEqual(await onchainBalanceOf([
+    { txid: '1'.repeat(64), output: 0, status: 'confirmed', reserved: false, amount_msat: 100000 },
+    { txid: '2'.repeat(64), output: 0, status: 'unconfirmed', reserved: false, amount_msat: 20000 }
+  ]), { totalBalance: 120, confBalance: 100, unconfBalance: 20 });
+});
+
+test('getUTXOs leaves reserved outputs out, so a pending spend does not count both its input and its change', async () => {
+  // As listfunds on v26.12.1 lists a withdrawal of 1,000,000 sats while it is unconfirmed.
+  assert.deepEqual(await onchainBalanceOf([
+    { txid: '1'.repeat(64), output: 0, status: 'confirmed', reserved: true, reserved_to_block: 252, amount_msat: 6000000000 },
+    { txid: '2'.repeat(64), output: 1, status: 'confirmed', reserved: false, amount_msat: 4000000000 },
+    { txid: '3'.repeat(64), output: 1, status: 'unconfirmed', reserved: false, amount_msat: 4999846000 }
+  ]), { totalBalance: 8999846, confBalance: 4000000, unconfBalance: 4999846 });
+
+  assert.deepEqual(await onchainBalanceOf([
+    { txid: '1'.repeat(64), output: 0, status: 'confirmed', reserved: true, reserved_to_block: 252, amount_msat: 10000000 },
+    { txid: '2'.repeat(64), output: 1, status: 'unconfirmed', reserved: true, reserved_to_block: 252, amount_msat: 9000000 },
+    { txid: '3'.repeat(64), output: 1, status: 'unconfirmed', reserved: false, amount_msat: 8000000 }
+  ]), { totalBalance: 8000, confBalance: 0, unconfBalance: 8000 });
 });
 
 test('getUTXOs surfaces upstream errors and rejects missing sessions', async () => {

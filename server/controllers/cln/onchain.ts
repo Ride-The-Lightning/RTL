@@ -64,7 +64,8 @@ export const getUTXOs = (req, res, next) => {
     logger.log({ selectedNode: req.session.selectedNode, level: 'INFO', fileName: 'Onchain', msg: 'Local Remote Balance', data: lrBalance });
     // Onchain Balance Calculation
     let onchainBalance = { totalBalance: 0, confBalance: 0, unconfBalance: 0 };
-    body.outputs.forEach((output) => {
+    // CLN still lists coins a pending transaction is spending, as reserved; counting them would double the change.
+    body.outputs.filter((output) => !output.reserved).forEach((output) => {
       if (output.status === 'confirmed') {
         onchainBalance.confBalance = onchainBalance.confBalance + output.amount_msat;
       } else if (output.status === 'unconfirmed') {
@@ -72,8 +73,8 @@ export const getUTXOs = (req, res, next) => {
       }
     });
     onchainBalance = {
-      totalBalance: onchainBalance.confBalance / 1000,
-      confBalance: (onchainBalance.confBalance - onchainBalance.unconfBalance) / 1000,
+      totalBalance: (onchainBalance.confBalance + onchainBalance.unconfBalance) / 1000,
+      confBalance: onchainBalance.confBalance / 1000,
       unconfBalance: onchainBalance.unconfBalance / 1000
     };
     logger.log({ selectedNode: req.session.selectedNode, level: 'INFO', fileName: 'Onchain', msg: 'Onchain Balance Received', data: onchainBalance });

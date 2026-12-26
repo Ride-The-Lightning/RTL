@@ -73,7 +73,7 @@ export class CLNPeersComponent implements OnInit, AfterViewInit, OnDestroy {
     this.store.select(nodeInfoAndBalance).pipe(takeUntil(this.unSubs[0])).
       subscribe((infoBalSelector: { information: GetInfo, balance: Balance }) => {
         this.information = infoBalSelector.information;
-        this.availableBalance = infoBalSelector.balance.totalBalance || 0;
+        this.availableBalance = infoBalSelector.balance.confBalance || 0;
       });
     this.store.select(clnPageSettings).pipe(takeUntil(this.unSubs[1])).
       subscribe((settings: { pageSettings: PageSettings[], apiCallStatus: ApiCallStatusPayload }) => {
@@ -109,7 +109,7 @@ export class CLNPeersComponent implements OnInit, AfterViewInit, OnDestroy {
       });
     this.store.select(utxoBalances).pipe(takeUntil(this.unSubs[3])).
       subscribe((utxoBalancesSeletor: { utxos: UTXO[], balance: Balance, localRemoteBalance: LocalRemoteBalance, apiCallStatus: ApiCallStatusPayload }) => {
-        this.utxos = this.commonService.sortAscByKey(utxoBalancesSeletor.utxos?.filter((utxo) => utxo.status === 'confirmed'), 'value');
+        this.utxos = this.commonService.sortAscByKey(utxoBalancesSeletor.utxos?.filter((utxo) => utxo.status === 'confirmed' && !utxo.reserved), 'value');
       });
     this.actions.
       pipe(
