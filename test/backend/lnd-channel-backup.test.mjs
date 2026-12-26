@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import fs, { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, parse } from 'node:path';
 import test from 'node:test';
@@ -10,20 +11,21 @@ import { getBackup, postBackupVerify, postRestore } from '../../backend/controll
 // The backup, verify and restore handlers name their files after req.params.channelPoint. An
 // unchecked value (Express has already decoded %2F to /) pointed the path outside the backup
 // directory, and a failed backup write was an unhandled stream error that stopped the process.
+// An existing backup was emptied before LND was asked for the new one, so a failed call lost it.
 
 const TXID = 'ab'.repeat(32);
 const CHANNEL_POINT = `${TXID}:1`;
 const BACKUP = { chan_point: { funding_txid_str: TXID, output_index: 1 }, chan_backup: 'c29tZS1ieXRlcw==' };
 
-const startFakeLnd = async () => {
+const startFakeLnd = async (backup = { status: 200, body: JSON.stringify(BACKUP) }) => {
   const seen = [];
   const server = createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => { body += chunk; });
     req.on('end', () => {
       seen.push({ method: req.method, path: req.url, body });
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(req.method === 'GET' ? BACKUP : {}));
+      res.writeHead(req.method === 'GET' ? backup.status : 200, { 'Content-Type': 'application/json' });
+      res.end(req.method === 'GET' ? backup.body : '{}');
     });
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -136,3 +138,59 @@ test('a backup directory at the filesystem root is not mistaken for a path outsi
     assert.deepEqual(lnd.seen, []);
   } finally { await lnd.close(); }
 });
+
+const OLD_BACKUP = JSON.stringify({ ...BACKUP, chan_backup: 'b2xkLWJhY2t1cA==' });
+const BACKUP_FILES = [['all channels', 'ALL', 'channel-all.bak'], ['one channel', CHANNEL_POINT, `channel-${TXID}-1.bak`]];
+const BAD_REPLIES = [
+  ['an error', { status: 500, body: JSON.stringify({ code: 2, message: 'backup failed' }) }],
+  ['an empty body', { status: 200, body: '' }],
+  ['an empty object', { status: 200, body: '{}' }],
+  ['a string', { status: 200, body: '"not a backup"' }]
+];
+
+for (const [scope, channelPoint, file] of BACKUP_FILES) {
+  for (const [what, reply] of BAD_REPLIES) {
+    test(`the stored backup of ${scope} is unchanged when the node answers ${what}`, async () => {
+      const lnd = await startFakeLnd(reply);
+      const { dir } = backupDir();
+      writeFileSync(join(dir, file), OLD_BACKUP);
+      try {
+        const res = await run(getBackup, buildRequest(lnd.url, dir, channelPoint));
+        assert.equal(res.statusCode, 500, JSON.stringify(res.body));
+        assert.equal(lnd.seen.length, 1);
+        assert.equal(readFileSync(join(dir, file), 'utf-8'), OLD_BACKUP);
+        assert.deepEqual(tree(dir), [file, 'restore']);
+      } finally { await lnd.close(); }
+    });
+  }
+
+  for (const failing of ['writeFile', 'rename']) {
+    test(`the stored backup of ${scope} is unchanged when ${failing} fails`, async () => {
+      const lnd = await startFakeLnd();
+      const { dir } = backupDir();
+      writeFileSync(join(dir, file), OLD_BACKUP);
+      const original = fs[failing];
+      let calls = 0;
+      // A full disk fails a write part way, after the target has been truncated.
+      fs[failing] = (target, data, callback) => {
+        calls++;
+        if (failing === 'writeFile') { writeFileSync(target, data.slice(0, 10)); }
+        callback(Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' }));
+      };
+      syncBuiltinESMExports();
+      try {
+        const res = await run(getBackup, buildRequest(lnd.url, dir, channelPoint));
+        assert.equal(calls, 1);
+        assert.equal(res.statusCode, 500, JSON.stringify(res.body));
+        // The temp file is removed without holding up the reply.
+        for (let i = 0; i < 100 && tree(dir).length > 2; i++) { await new Promise((resolve) => setTimeout(resolve, 10)); }
+        assert.equal(readFileSync(join(dir, file), 'utf-8'), OLD_BACKUP);
+        assert.deepEqual(tree(dir), [file, 'restore']);
+      } finally {
+        fs[failing] = original;
+        syncBuiltinESMExports();
+        await lnd.close();
+      }
+    });
+  }
+}
