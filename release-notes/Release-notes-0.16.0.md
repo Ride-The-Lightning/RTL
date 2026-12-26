@@ -61,6 +61,14 @@ this release should add its entry under the appropriate section below.
   page reload. Since 0.15.1 the payments these screens read were fetched only by the payments
   table; they are now fetched when the node loads, as on LND and Core Lightning
   ([#1880](https://github.com/Ride-The-Lightning/RTL/pull/1880)).
+- Core Lightning: the on-chain balances are right while a transaction is unconfirmed. Total left
+  out unconfirmed funds and Confirmed was reduced by them; Total is now Confirmed plus
+  Unconfirmed, as on LND and Eclair. Coins the node has reserved, usually because a pending
+  transaction is spending them, are in none of the three, as on LND: counting them would count
+  the change of that transaction twice. The dialogs that open a channel now take the confirmed
+  balance as the maximum amount, and Coin Selection there and in Send Funds no longer offers
+  reserved coins, which the node refuses
+  ([#1888](https://github.com/Ride-The-Lightning/RTL/pull/1888)).
 
 ## Enhancements
 
