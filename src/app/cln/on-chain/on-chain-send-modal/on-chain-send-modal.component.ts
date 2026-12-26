@@ -158,7 +158,7 @@ export class CLNOnChainSendModalComponent implements OnInit, OnDestroy {
       });
     this.store.select(utxoBalances).pipe(takeUntil(this.unSubs[5])).
       subscribe((utxoBalancesSeletor: { utxos: UTXO[], balance: Balance, localRemoteBalance: LocalRemoteBalance, apiCallStatus: ApiCallStatusPayload }) => {
-        this.utxos = this.commonService.sortAscByKey(utxoBalancesSeletor.utxos?.filter((utxo) => utxo.status === 'confirmed'), 'value');
+        this.utxos = this.commonService.sortAscByKey(utxoBalancesSeletor.utxos?.filter((utxo) => utxo.status === 'confirmed' && !utxo.reserved), 'value');
         this.logger.info(utxoBalancesSeletor);
       });
     this.actions.pipe(

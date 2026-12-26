@@ -52,7 +52,7 @@ export class CLNNodeLookupComponent implements OnInit, OnDestroy {
     this.store.select(nodeInfoAndBalance).pipe(takeUntil(this.unSubs[0])).
       subscribe((infoBalSelector: { information: GetInfo, balance: Balance }) => {
         this.information = infoBalSelector.information;
-        this.availableBalance = infoBalSelector.balance.totalBalance || 0;
+        this.availableBalance = infoBalSelector.balance.confBalance || 0;
       });
   }
 
