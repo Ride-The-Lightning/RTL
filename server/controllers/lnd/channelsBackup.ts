@@ -61,22 +61,10 @@ export const getBackup = (req, res, next) => {
     message = 'Channel Backup Successful.';
     const channelpoint = req.params.channelPoint?.replace(':', '/');
     options.url = req.session.selectedNode.settings.lnServerUrl + '/v1/channels/backup/' + channelpoint;
-    const exists = fs.existsSync(channel_backup_file);
-    if (exists) {
-      fs.writeFile(channel_backup_file, '', () => { });
-    } else {
-      // The stream reports a failed open asynchronously; without a listener that 'error' is
-      // uncaught and stops the process. The write after the backup is fetched answers the request.
-      const createStream = fs.createWriteStream(channel_backup_file);
-      createStream.on('error', (errRes) => {
-        logger.log({ selectedNode: req.session.selectedNode, level: 'ERROR', fileName: 'ChannelBackup', msg: 'Creating Channel Backup File Failed', error: errRes });
-      });
-      createStream.end();
-    }
   }
   request(options).then((body) => {
     logger.log({ selectedNode: req.session.selectedNode, level: 'DEBUG', fileName: 'ChannelsBackup', msg: 'Channel Backup Received', data: options.url });
-    fs.writeFile(channel_backup_file, JSON.stringify(body), (errRes) => {
+    common.saveChannelBackup(channel_backup_file, body, (errRes) => {
       if (errRes) {
         const err = common.handleError(errRes, 'ChannelsBackup', 'Backup Channels Error', req.session.selectedNode);
         return res.status(err.statusCode).json({ message: err.message, error: err.error });
