@@ -163,7 +163,7 @@ this release should add its entry under the appropriate section below.
 - `package-lock.json` has the download URL and integrity hash of every package again. Since 0.15.13
   they were missing for most packages, so `npm ci` checked those only against the hash the registry
   sent, not against the lockfile. No version changes. `npm run check` now fails a lockfile with
-  such entries (#TBD).
+  such entries ([#1890](https://github.com/Ride-The-Lightning/RTL/pull/1890)).
 
 ## Developer Tooling
 
