@@ -160,6 +160,11 @@ this release should add its entry under the appropriate section below.
   installed. `npm ci --omit=dev` does not install it, and it is in neither the release package nor
   the Docker image ([#1878](https://github.com/Ride-The-Lightning/RTL/pull/1878)).
 
+- `package-lock.json` has the download URL and integrity hash of every package again. Since 0.15.13
+  they were missing for most packages, so `npm ci` checked those only against the hash the registry
+  sent, not against the lockfile. No version changes. `npm run check` now fails a lockfile with
+  such entries (#TBD).
+
 ## Developer Tooling
 
 - Pull requests no longer carry `frontend/` and `backend/`; `npm run check` and CI fail one
