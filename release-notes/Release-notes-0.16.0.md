@@ -177,7 +177,7 @@ this release should add its entry under the appropriate section below.
 
 - The two `http-proxy-middleware` overrides are keyed by major version instead of by parent package,
   so npm 11 and later no longer ask the registry about 12 locked packages during `npm ci`, which
-  broke offline builds of 0.15.19. No version changes (#TBD).
+  broke offline builds of 0.15.19. No version changes ([#1891](https://github.com/Ride-The-Lightning/RTL/pull/1891)).
 - Added `@playwright/test` 1.66.1 as a development dependency, for the end-to-end suite. It brings
   three packages (`@playwright/test`, `playwright` and `playwright-core`, all Apache-2.0), runs
   nothing at install and downloads no browser: the suite drives the Chrome that is already
