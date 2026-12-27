@@ -120,6 +120,11 @@ if (changed.includes('package-lock.json')) {
   addedText('package-lock.json').filter((line) => (/"resolved":/).test(line.text) && !(/"resolved": "https:\/\/registry\.npmjs\.org\//).test(line.text)).forEach((line) => {
     fail('package-lock.json:' + line.num, 'Resolved URL is not on registry.npmjs.org.');
   });
+  const { packages } = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
+  const incomplete = Object.keys(packages).filter((path) => path && !packages[path].link && !packages[path].inBundle && !(packages[path].resolved && packages[path].integrity));
+  if (incomplete.length) {
+    fail('package-lock.json', incomplete.length + ' packages have no resolved URL or integrity hash, for example ' + incomplete[0] + '. Restore the last complete lockfile and regenerate it without node_modules.');
+  }
 }
 
 // Lint the changed files: every error counts, and the stricter rules count on added lines only,
