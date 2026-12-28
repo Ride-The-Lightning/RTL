@@ -56,6 +56,10 @@ this release should add its entry under the appropriate section below.
   `docker pull "$(cat rtl-docker-image-v<version>.txt)"` pulls exactly that image. The
   fingerprints of the signing keys are in
   [SECURITY.md](../SECURITY.md#release-signing-keys), no longer only on the release page.
+- The release signing keys in [SECURITY.md](../SECURITY.md#release-signing-keys) now include
+  Shahana Farooqui's key, which signs releases from 0.16.0 on. Import it as well, or
+  `gpg --verify` reports `No public key` for that signature
+  ([#1894](https://github.com/Ride-The-Lightning/RTL/pull/1894)).
 
 ## Bug Fixes
 
