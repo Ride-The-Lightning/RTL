@@ -151,6 +151,9 @@ this release should add its entry under the appropriate section below.
   page no longer describes the Services tab that Node Config lost in 0.15.12. A configuration
   that still sets `enablePeerswap` or `ENABLE_PEERSWAP` keeps working: RTL ignores both, and they
   can be deleted.
+- The backend tests of the LND channel backup wait for each backup to report its result instead of
+  a fixed time, which was too short on a busy machine and failed distribution builds
+  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)).
 
 ## Dependencies
 

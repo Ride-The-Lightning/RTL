@@ -87,13 +87,22 @@ const invoke = (selectedNode) => new Promise((resolve, reject) => {
 
 const backupFile = (node) => join(node.settings.channelBackupPath, 'channel-all.bak');
 
-// The backups run alongside getinfo and are not awaited by it, so wait until each fake node has
-// answered its backup call, then give the file write time to land.
-const backupsSettled = async (...lnds) => {
-  for (let i = 0; i < 100 && !lnds.every((lnd) => lnd.seen.includes('/v1/channels/backup')); i++) {
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  await new Promise((resolve) => setTimeout(resolve, 100));
+// The backups run alongside getinfo and are not awaited by it. Each one logs its result once, when
+// its file is in place or it has given up, so wait for those results: how long the writes take
+// depends on the machine. The deadline only bounds a backup that never reports.
+const results = [];
+const log = Logger.log;
+Logger.log = (msg) => {
+  if (/^(Successful|Error) in Channel Backup/.test(msg.msg)) { results.push(msg); }
+  return log(msg);
+};
+after(() => { Logger.log = log; });
+afterEach(() => { results.length = 0; });
+
+const backupsSettled = async (count) => {
+  const deadline = Date.now() + 60000;
+  while (results.length < count && Date.now() < deadline) { await new Promise((resolve) => setTimeout(resolve, 10)); }
+  assert.equal(results.length, count, 'channel backups that reported a result');
 };
 
 test('a configured node with an unreadable macaroon does not fail getinfo for the selected node', async () => {
@@ -106,7 +115,7 @@ test('a configured node with an unreadable macaroon does not fail getinfo for th
     const res = await invoke(selected);
     assert.equal(res.statusCode, 200, JSON.stringify(res.body));
     assert.equal(res.body.alias, 'lnd');
-    await backupsSettled(lnd);
+    await backupsSettled(2);
     assert.deepEqual(JSON.parse(readFileSync(backupFile(selected), 'utf-8')), BACKUP);
   } finally { await lnd.close(); }
 });
@@ -123,7 +132,7 @@ for (const [mode, what] of [['fail', 'an error'], ['empty', 'an empty body']]) {
     try {
       const res = await invoke(selected);
       assert.equal(res.statusCode, 200, JSON.stringify(res.body));
-      await backupsSettled(healthy, down);
+      await backupsSettled(2);
       assert.equal(readFileSync(backupFile(other), 'utf-8'), OLD_BACKUP);
       assert.deepEqual(JSON.parse(readFileSync(backupFile(selected), 'utf-8')), BACKUP);
     } finally {
@@ -150,18 +159,12 @@ test('overlapping refreshes of one node each write their own temp file', async (
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const root = mkdtempSync(join(tmpdir(), 'rtl-getinfo-'));
   const node = makeNode(root, 1, `http://127.0.0.1:${server.address().port}`);
-  const errors = [];
-  const log = Logger.log;
-  Logger.log = (msg) => { if (msg.level === 'ERROR') { errors.push(msg.msg + ': ' + (msg.error?.message || '')); } return log(msg); };
   try {
     for (let i = 0; i < REFRESHES; i++) { Common.getAllNodeAllChannelBackup(node); }
-    for (let i = 0; i < 300 && held.length < REFRESHES; i++) { await new Promise((resolve) => setTimeout(resolve, 10)); }
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await backupsSettled(REFRESHES);
+    const errors = results.filter((msg) => msg.level === 'ERROR').map((msg) => msg.msg + ': ' + (msg.error?.message || ''));
     assert.deepEqual(errors, []);
     assert.deepEqual(readdirSync(node.settings.channelBackupPath), ['channel-all.bak']);
     assert.deepEqual(JSON.parse(readFileSync(backupFile(node), 'utf-8')), big);
-  } finally {
-    Logger.log = log;
-    await new Promise((resolve) => server.close(resolve));
-  }
+  } finally { await new Promise((resolve) => server.close(resolve)); }
 });
