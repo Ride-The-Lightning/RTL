@@ -57,6 +57,7 @@ export const postPayment = (req, res, next) => {
     res.status(201).json(body);
   }).catch((errRes) => {
     const err = common.handleError(errRes, 'Payments', 'Send Payment Error', req.session.selectedNode);
+    if (common.mayHaveSentPayment(errRes, req.session.selectedNode)) { return common.unknownPaymentStatus(res, req.session.selectedNode); }
     return res.status(err.statusCode).json({ message: err.message, error: err.error });
   });
 };
@@ -159,8 +160,7 @@ export const sendPaymentToRouteRequestCall = (selectedNode: SelectedNode, shortC
       resolve(body);
     }).catch((errRes) => {
       const err: any = common.handleError(errRes, 'Payments', 'Send Payment To Route Error', selectedNode);
-      // Eclair refused the route (4xx) or was never reached: nothing was sent. Otherwise it may have started the payment.
-      err.flgMaybeSent = !((errRes.statusCode >= 400 && errRes.statusCode < 500) || errRes.error?.code === 'ECONNREFUSED');
+      err.flgMaybeSent = common.mayHaveSentPayment(errRes, selectedNode);
       reject(err);
     });
   });
@@ -175,5 +175,5 @@ export const sendPaymentToRoute = (req, res, next) => {
   if (maxFeeMsat === null) { return res.status(400).json({ message: 'maxFeeMsat must be a non-negative integer', error: 'Invalid max fee' }); }
   sendPaymentToRouteRequestCall(req.session.selectedNode, shortChannelIds, invoice, amountMsat, maxFeeMsat).then((callRes) => {
     res.status(200).json(callRes);
-  }).catch((err) => res.status(err.statusCode).json({ message: err.message, error: err.error }));
+  }).catch((err) => (err.flgMaybeSent ? common.unknownPaymentStatus(res, req.session.selectedNode) : res.status(err.statusCode).json({ message: err.message, error: err.error })));
 };

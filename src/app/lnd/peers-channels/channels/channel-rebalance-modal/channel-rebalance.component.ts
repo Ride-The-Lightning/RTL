@@ -111,7 +111,7 @@ export class ChannelRebalanceComponent implements OnInit, OnDestroy {
           this.logger.info(action.payload);
           this.flgPaymentSent = true;
           this.paymentStatus = action.payload;
-          this.flgEditable = true;
+          this.flgEditable = this.paymentStatus?.type !== 'unknown';
         }
         if (action.type === LNDActions.NEWLY_SAVED_INVOICE_LND) {
           this.logger.info(action.payload);

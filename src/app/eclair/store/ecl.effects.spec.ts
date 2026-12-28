@@ -212,6 +212,25 @@ describe('ECL Effects: sendPayment outcome', () => {
     tick(3000);
   }));
 
+  // The server's answer when the payment was sent and its outcome is not known.
+  it('should say that a payment with an unknown status may still complete, not that it failed', () => {
+    const error = 'Payment status unknown. The payment may still complete. Check Payments before trying again.';
+    const sub = effects.sendPayment.subscribe();
+    [true, false].forEach((fromDialog) => {
+      dispatchSpy.calls.reset();
+      actions.next(sendPayment({ payload: { invoice: invoice, fromDialog, paymentHash: paymentHash } }));
+      httpTestingController.expectOne((req) => req.url.endsWith('/ecl/payments')).
+        flush({ type: 'unknown', message: 'Payment Status Unknown', error: error }, { status: 500, statusText: 'Error' });
+      const dispatched = dispatchSpy.calls.allArgs().map(([action]) => action);
+      expect(dispatchSpy).toHaveBeenCalledWith(fetchPayments({ payload: { count: 1000000, skip: 0 } }));
+      expect(dispatched.find((action) => action.payload?.action === 'SendPayment' && action.payload?.status === 'ERROR').payload.message).toBe(error);
+      const alert = dispatched.find((action) => action.type === RTLActions.OPEN_ALERT);
+      expect(alert?.payload.data.alertTitle).toBe(fromDialog ? undefined : 'Payment Status Unknown');
+      expect(alert?.payload.data.message.message).toBe(fromDialog ? undefined : error);
+    });
+    sub.unsubscribe();
+  });
+
   it('shows the failure of a payment that fails after it was submitted', fakeAsync(() => {
     pay({ invoice: invoice, fromDialog: true, paymentHash: paymentHash });
     tick(3000);

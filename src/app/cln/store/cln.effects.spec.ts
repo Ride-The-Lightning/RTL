@@ -196,6 +196,25 @@ describe('CLN Effects: infoFetch, sendPayment, WebSocket events, and 401 handlin
     sub.unsubscribe();
   });
 
+  // The server's answer when the payment was sent and its outcome is not known.
+  it('should say that a payment with an unknown status may still complete, not that it failed', () => {
+    const error = 'Payment status unknown. The payment may still complete. Check Payments before trying again.';
+    const sub = effects.sendPaymentCL.subscribe();
+    [true, false].forEach((fromDialog) => {
+      dispatchSpy.calls.reset();
+      actions.next(sendPayment({ payload: { uiMessage: UI_MESSAGES.SEND_PAYMENT, invoice: 'lnbcrt10u1', fromDialog } as any }));
+      httpTestingController.expectOne((req) => req.url.endsWith('/cln/payments')).
+        flush({ type: 'unknown', message: 'Payment Status Unknown', error: error }, { status: 500, statusText: 'Error' });
+      const dispatched = dispatchSpy.calls.allArgs().map(([action]) => action);
+      expect(dispatchSpy).toHaveBeenCalledWith(fetchPayments());
+      expect(dispatched.find((action) => action.payload?.action === 'SendPayment' && action.payload?.status === 'ERROR').payload.message).toBe(error);
+      const alert = dispatched.find((action) => action.type === RTLActions.OPEN_ALERT);
+      expect(alert?.payload.data.alertTitle).toBe(fromDialog ? undefined : 'Payment Status Unknown');
+      expect(alert?.payload.data.message.message).toBe(fromDialog ? undefined : error);
+    });
+    sub.unsubscribe();
+  });
+
   it('should dispatch updateInvoice when a CLN WebSocket invoice_payment event arrives', () => {
     const payment = { label: 'inv-1', msat: 5000, preimage: 'abc' };
     wsService.clWSMessages.next({ data: { [CLNWSEventTypeEnum.INVOICE_PAYMENT]: payment } });

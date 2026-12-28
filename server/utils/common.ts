@@ -744,6 +744,32 @@ export class CommonService {
 
   public invalidQueryParam = (res, name, expected) => res.status(400).json({ message: name + ' must be ' + expected, error: 'Invalid query parameter' });
 
+  // Status 200 is a reply that broke off; a 502, 503 or 504 can come from a proxy after the node got the payment.
+  public mayHaveSentPayment = (errRes, selectedNode: SelectedNode): boolean => {
+    const status = errRes?.statusCode;
+    const code = errRes?.error?.code || errRes?.error?.error?.code;
+    if (!status) { return !['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN'].includes(code) && !(/^connect /).test(errRes?.error?.message); }
+    if (status < 300) { return true; }
+    switch (selectedNode?.lnImplementation) {
+      case 'ECL':
+        // Eclair answers 500 to its own internal timeouts too, and 400 to a payment it refuses.
+        return status >= 500;
+      case 'CLN':
+        // Error code 200 is a payment still in progress; clnrest sends a null code when lightningd gave it no answer.
+        return [502, 503, 504].includes(status) || code === 200 || errRes.error?.code === null;
+      default:
+        return [502, 503, 504].includes(status);
+    }
+  };
+
+  public unknownPaymentStatus = (res, selectedNode: SelectedNode) => res.status(500).json({
+    type: 'unknown',
+    message: 'Payment Status Unknown',
+    error: selectedNode?.lnImplementation === 'CLN' ?
+      'Payment status unknown. The payment may still complete. Check Payments before trying again: one still in progress is shown there as Incomplete/Failed.' :
+      'Payment status unknown. The payment may still complete, and is listed in Payments only once it has. Check Payments before trying again.'
+  });
+
   public isVersionCompatible = (currentVersion, checkVersion) => {
     if (currentVersion && currentVersion !== '') {
       // eslint-disable-next-line prefer-named-capture-group

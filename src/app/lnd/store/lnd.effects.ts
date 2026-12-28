@@ -839,20 +839,25 @@ export class LNDEffects implements OnDestroy {
         }),
         catchError((err: any) => {
           this.logger.error('Error: ' + JSON.stringify(err));
+          const unknownStatusMsg = err.error?.type === 'unknown' ? err.error.error : '';
+          if (unknownStatusMsg) {
+            this.store.dispatch(fetchChannels());
+            this.store.dispatch(fetchPayments({ payload: { max_payments: this.paymentsPageSettings?.recordsPerPage, reversed: true } }));
+          }
           if (action.payload.allow_self_payment) {
-            this.handleErrorWithoutAlert('SendPayment', action.payload.uiMessage, 'Send Payment Failed.', err);
+            this.handleErrorWithoutAlert('SendPayment', action.payload.uiMessage, 'Send Payment Failed.', err, unknownStatusMsg);
             this.store.dispatch(fetchInvoices({ payload: { num_max_invoices: this.invoicesPageSettings?.recordsPerPage, reversed: true } }));
             return of({
               type: LNDActions.SEND_PAYMENT_STATUS_LND,
-              payload: { error: this.commonService.extractErrorMessage(err) }
+              payload: unknownStatusMsg ? { type: 'unknown', error: unknownStatusMsg } : { error: this.commonService.extractErrorMessage(err) }
             });
           } else {
-            const errMsg = getNoRouteMessage(this.commonService.extractErrorMessage(err), action.payload.fee_limit_sat, err.error?.cheapest_route_fee_sat, action.payload.fee_limit_type === 'default',
+            const errMsg = unknownStatusMsg || getNoRouteMessage(this.commonService.extractErrorMessage(err), action.payload.fee_limit_sat, err.error?.cheapest_route_fee_sat, action.payload.fee_limit_type === 'default',
               action.payload.fromDialog ? 'raise the limit in Advanced Options and send again.' : 'use Send Payment under Transactions > Payments and set a higher limit in Advanced Options.');
             if (action.payload.fromDialog) {
               this.handleErrorWithoutAlert('SendPayment', action.payload.uiMessage, 'Send Payment Failed.', err, errMsg);
             } else {
-              this.handleErrorWithAlert('SendPayment', action.payload.uiMessage, 'Send Payment Failed', this.CHILD_API_URL + API_END_POINTS.CHANNELS_API + '/transactions', err, errMsg);
+              this.handleErrorWithAlert('SendPayment', action.payload.uiMessage, unknownStatusMsg ? 'Payment Status Unknown' : 'Send Payment Failed', this.CHILD_API_URL + API_END_POINTS.CHANNELS_API + '/transactions', err, errMsg);
             }
             return of({ type: RTLActions.VOID });
           }

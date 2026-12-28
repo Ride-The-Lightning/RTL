@@ -183,7 +183,15 @@ export const postPayment = (req, res, next) => {
   }
   const payOptions = { ...options };
   const verifyPayment = (paymentType === 'OFFER') ? verifyOfferInvoice(req.session.selectedNode, payOptions, options_body.bolt11, bolt12, amount_msat) : Promise.resolve();
-  verifyPayment.then(() => request.post(payOptions)).then((body) => {
+  let paymentRequested = false;
+  verifyPayment.then(() => {
+    paymentRequested = true;
+    return request.post(payOptions);
+  }).then((body) => {
+    if (!body || body.status === 'pending') {
+      logger.log({ selectedNode: req.session.selectedNode, level: 'ERROR', fileName: 'Payments', msg: 'Send Payment Ended Without A Final Status', error: { status: body?.status, payment_hash: body?.payment_hash } });
+      return common.unknownPaymentStatus(res, req.session.selectedNode);
+    }
     logger.log({ selectedNode: req.session.selectedNode, level: 'INFO', fileName: 'Payments', msg: 'Payment Sent', data: body });
     if (paymentType === 'OFFER') {
       if (saveToDB && bolt12) {
@@ -215,6 +223,8 @@ export const postPayment = (req, res, next) => {
     }
   }).catch((errRes) => {
     const err = common.handleError(errRes, 'Payments', 'Send Payment Error', req.session.selectedNode);
+    if (res.headersSent) { return; }
+    if (paymentRequested && common.mayHaveSentPayment(errRes, req.session.selectedNode)) { return common.unknownPaymentStatus(res, req.session.selectedNode); }
     return res.status(err.statusCode).json({ message: err.message, error: err.error });
   });
 };

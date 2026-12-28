@@ -446,10 +446,15 @@ export class CLNEffects implements OnDestroy {
           }),
           catchError((err: any) => {
             this.logger.error('Error: ' + JSON.stringify(err));
+            const unknownStatusMsg = err.error?.type === 'unknown' ? err.error.error : '';
+            if (unknownStatusMsg) {
+              this.store.dispatch(fetchChannels());
+              this.store.dispatch(fetchPayments());
+            }
             if (action.payload.fromDialog) {
-              this.handleErrorWithoutAlert('SendPayment', action.payload.uiMessage, 'Send Payment Failed.', err);
+              this.handleErrorWithoutAlert('SendPayment', action.payload.uiMessage, 'Send Payment Failed.', err, unknownStatusMsg);
             } else {
-              this.handleErrorWithAlert('SendPayment', action.payload.uiMessage, 'Send Payment Failed', this.CHILD_API_URL + API_END_POINTS.PAYMENTS_API, err);
+              this.handleErrorWithAlert('SendPayment', action.payload.uiMessage, unknownStatusMsg ? 'Payment Status Unknown' : 'Send Payment Failed', this.CHILD_API_URL + API_END_POINTS.PAYMENTS_API, err, unknownStatusMsg);
             }
             return of({ type: RTLActions.VOID });
           })
@@ -926,7 +931,7 @@ export class CLNEffects implements OnDestroy {
     this.store.dispatch(fetchPayments());
   }
 
-  handleErrorWithoutAlert(actionName: string, uiMessage: string, genericErrorMessage: string, err: { status: number, error: any }) {
+  handleErrorWithoutAlert(actionName: string, uiMessage: string, genericErrorMessage: string, err: { status: number, error: any }, errMessage?: string) {
     this.logger.error('ERROR IN: ' + actionName + '\n' + JSON.stringify(err));
     if (err.status === 401) {
       this.logger.info('Redirecting to Login');
@@ -934,12 +939,12 @@ export class CLNEffects implements OnDestroy {
       this.store.dispatch(logout({ payload: 'Authentication Failed: ' + JSON.stringify(err.error) }));
     } else {
       this.store.dispatch(closeSpinner({ payload: uiMessage }));
-      const errMsg = this.commonService.extractErrorMessage(err, genericErrorMessage);
+      const errMsg = errMessage || this.commonService.extractErrorMessage(err, genericErrorMessage);
       this.store.dispatch(updateCLNAPICallStatus({ payload: { action: actionName, status: APICallStatusEnum.ERROR, statusCode: err.status.toString(), message: errMsg } }));
     }
   }
 
-  handleErrorWithAlert(actionName: string, uiMessage: string, alertTitle: string, errURL: string, err: { status: number, error: any }) {
+  handleErrorWithAlert(actionName: string, uiMessage: string, alertTitle: string, errURL: string, err: { status: number, error: any }, errMessage?: string) {
     this.logger.error(err);
     if (err.status === 401) {
       this.logger.info('Redirecting to Login');
@@ -948,7 +953,7 @@ export class CLNEffects implements OnDestroy {
       this.store.dispatch(openSnackBar({ payload: 'Authentication Failed: ' + err.error }));
     } else {
       this.store.dispatch(closeSpinner({ payload: uiMessage }));
-      const errMsg = this.commonService.extractErrorMessage(err);
+      const errMsg = errMessage || this.commonService.extractErrorMessage(err);
       this.store.dispatch(openAlert({
         payload: {
           data: {
