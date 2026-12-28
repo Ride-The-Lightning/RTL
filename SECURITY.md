@@ -99,6 +99,7 @@ releases:
 | Key | Fingerprint |
 |---|---|
 | RTL Security `<security@ridethelightning.info>` | `3E9B D443 6C28 8039 CA82 7A92 00C9 E2BC 2E45 666F` |
+| Shahana Farooqui | `CE54 C6D6 6B36 D459 CA4E 8FEE 951B 8D13 3DD4 AF6E` |
 
 Import a key with `gpg --keyserver keys.openpgp.org --recv-keys` followed by its fingerprint
 without the spaces, then check that `gpg --fingerprint` prints the fingerprint above. Take the
