@@ -83,6 +83,17 @@ this release should add its entry under the appropriate section below.
   of all channels. The new backup is now fetched and written in full before it replaces the old
   one, and an empty reply is refused
   ([#1889](https://github.com/Ride-The-Lightning/RTL/pull/1889)).
+- A payment whose outcome is not known is no longer reported as failed, or as sent. After a
+  timeout or a lost connection the node may still complete it, so RTL now says that and asks to
+  check Payments before trying again
+  ([#1893](https://github.com/Ride-The-Lightning/RTL/pull/1893)).
+  - LND: RTL replied only when the last update was a success or a failure, so a stream that ended
+    in flight or empty left the spinner up. A timeout after the first update read "Payment Sent
+    Successfully", and a success sent as a single update was answered as an error. The channel
+    rebalance dialog no longer offers Start Again when the outcome is unknown.
+  - Core Lightning: a payment the node reports as pending read "Payment Sent Successfully".
+  - Eclair: an internal error, which Eclair also answers to its own timeouts, read "Send Payment
+    Failed".
 
 ## Enhancements
 
