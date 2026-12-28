@@ -90,16 +90,16 @@
               <mat-expansion-panel class="flat-expansion-panel" fxFlex="100" [expanded]="(flgInvoiceGenerated || flgReusingInvoice) && flgPaymentSent">
                 <mat-expansion-panel-header>
                   <mat-panel-title>
-                    <span fxLayoutAlign="start center" fxFlex="100">{{!flgInvoiceGenerated && !flgPaymentSent ? 'Payment waiting for Invoice' : (!flgPaymentSent ? 'Processing payment...' : (paymentStatus?.error ? 'Payment failed' : 'Payment successful'))}}<mat-icon *ngIf="flgPaymentSent" inline class="ml-1" [class.green]="!paymentStatus?.error">{{paymentStatus?.error ? 'close' : 'check_circle'}}</mat-icon></span>
+                    <span fxLayoutAlign="start center" fxFlex="100">{{!flgInvoiceGenerated && !flgPaymentSent ? 'Payment waiting for Invoice' : (!flgPaymentSent ? 'Processing payment...' : (paymentStatus?.type === 'unknown' ? 'Payment status unknown' : paymentStatus?.error ? 'Payment failed' : 'Payment successful'))}}<mat-icon *ngIf="flgPaymentSent" inline class="ml-1" [class.green]="!paymentStatus?.error">{{paymentStatus?.type === 'unknown' ? 'help_outline' : paymentStatus?.error ? 'close' : 'check_circle'}}</mat-icon></span>
                   </mat-panel-title>
                 </mat-expansion-panel-header>
                 <div *ngIf="!paymentStatus;  else paymentStatusBlock"fxLayout="column"></div>
               </mat-expansion-panel>
               <mat-progress-bar *ngIf="flgInvoiceGenerated && !flgPaymentSent" fxFlex="100" color="primary" mode="indeterminate" />
             </div>
-            <h4 *ngIf="flgInvoiceGenerated && flgPaymentSent" fxLayoutAlign="start" class="font-bold-500 mt-1">{{paymentStatus && paymentStatus.payment_hash ? 'Rebalance Successful.' : 'Rebalance Failed.'}}</h4>
+            <h4 *ngIf="flgInvoiceGenerated && flgPaymentSent" fxLayoutAlign="start" class="font-bold-500 mt-1">{{paymentStatus?.type === 'unknown' ? 'Rebalance status unknown.' : paymentStatus && paymentStatus.payment_hash ? 'Rebalance Successful.' : 'Rebalance Failed.'}}</h4>
             <div class="mt-1" fxLayout="row" fxLayoutAlign="start center" fxFlex="100">
-              <button *ngIf="paymentStatus && paymentStatus.error" mat-button color="primary" tabindex="11" type="button" (click)="onRestart()">Start Again</button>
+              <button *ngIf="paymentStatus && paymentStatus.error && paymentStatus.type !== 'unknown'" mat-button color="primary" tabindex="11" type="button" (click)="onRestart()">Start Again</button>
             </div>
           </form>
         </mat-step>
@@ -114,7 +114,7 @@
   <ng-container *ngTemplateOutlet="paymentStatus.error ? paymentFailedBlock : paymentSuccessfulBlock" />
 </ng-template>
 <ng-template #paymentFailedBlock>
-  <div fxLayout="column"><span class="foreground-secondary-text">Error: {{paymentStatus.error}}</span></div>
+  <div fxLayout="column"><span class="foreground-secondary-text">{{paymentStatus.type === 'unknown' ? '' : 'Error: '}}{{paymentStatus.error}}</span></div>
 </ng-template>
 <ng-template #paymentSuccessfulBlock>
   <div fxLayout="column">

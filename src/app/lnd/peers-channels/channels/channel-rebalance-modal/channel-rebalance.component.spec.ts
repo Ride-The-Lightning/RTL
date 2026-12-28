@@ -10,6 +10,7 @@ import { LoggerService } from '../../../../shared/services/logger.service';
 import { CommonService } from '../../../../shared/services/common.service';
 import { DataService } from '../../../../shared/services/data.service';
 
+import { sendPaymentStatus } from '../../../store/lnd.actions';
 import { ChannelRebalanceComponent } from './channel-rebalance.component';
 import { mockCLEffects, mockECLEffects, mockLNDEffects, mockLoggerService, mockMatDialogRef, mockRTLEffects, mockDataService } from '../../../../shared/test-helpers/mock-services';
 import { EffectsModule } from '@ngrx/effects';
@@ -120,6 +121,35 @@ describe('ChannelRebalanceComponent', () => {
 
     it('should show the Sats total when LND sent no mSat total', () => {
       expect(showResult({ total_fees: '27', hops: [{}, {}] })).toEqual(['Total Fees (Sats)', '27']);
+    });
+  });
+
+  describe('payment result', () => {
+    const endRebalanceWith = (paymentStatus: any) => {
+      component.flgEditable = false;
+      component.flgInvoiceGenerated = true;
+      TestBed.inject(Store).dispatch(sendPaymentStatus({ payload: paymentStatus }));
+      fixture.detectChanges();
+      return fixture.nativeElement.textContent;
+    };
+
+    it('does not call an unknown status a failure, or offer to start again', () => {
+      const text = endRebalanceWith({ type: 'unknown', error: 'Payment status unknown. Check Payments before trying again.' });
+      expect(text).toContain('Rebalance status unknown.');
+      expect(text).toContain('Check Payments before trying again.');
+      expect(text).not.toContain('Rebalance Failed.');
+      expect(text).not.toContain('Payment failed');
+      expect(text).not.toContain('Error:');
+      expect(text).not.toContain('Start Again');
+      expect(component.flgEditable).toBeFalse();
+    });
+
+    it('still lets a failed rebalance be started again', () => {
+      const text = endRebalanceWith({ error: 'No Route' });
+      expect(text).toContain('Rebalance Failed.');
+      expect(text).toContain('Error: No Route');
+      expect(text).toContain('Start Again');
+      expect(component.flgEditable).toBeTrue();
     });
   });
 

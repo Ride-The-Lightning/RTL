@@ -181,6 +181,16 @@ const getCheapestRouteFeeAboveLimit = (selNode: SelectedNode, payment, failureRe
   }).catch(() => null);
 };
 
+// The stream has one JSON update per line. A single line arrives already parsed by the request wrapper.
+const getLastPaymentUpdate = (body) => {
+  if (typeof body !== 'string') { return body; }
+  try {
+    return JSON.parse(body.trim().split('\n').pop());
+  } catch (err) {
+    return null;
+  }
+};
+
 export const sendPayment = (req, res, next) => {
   logger.log({ selectedNode: req.session.selectedNode, level: 'INFO', fileName: 'Payments', msg: 'Sending Payment..' });
   options = common.getOptions(req);
@@ -199,11 +209,11 @@ export const sendPayment = (req, res, next) => {
   // give the transport a margin over that so LND's mapped failure always wins
   // the race against the wrapper's own timeout.
   request.post({ ...options, timeout: (+req.body.timeout_seconds + 60) * 1000 }).then((body) => {
-    const results = body.split('\n').filter(Boolean).map((jsonString) => JSON.parse(jsonString));
-    body = results.length > 0 ? results[results.length - 1] : { result: { status: 'UNKNOWN' } };
-    if (body.result.status === 'FAILED') {
-      const err = common.handleError(common.titleCase(body.result.failure_reason.replace(/_/g, ' ').replace('FAILURE REASON ', '')), 'Payments', 'Send Payment Error', req.session.selectedNode);
-      getCheapestRouteFeeAboveLimit(req.session.selectedNode, req.body, body.result.failure_reason, lookupOptions).then((cheapestRouteFeeSat) => {
+    const result = getLastPaymentUpdate(body)?.result;
+    if (result?.status === 'FAILED') {
+      const failureReason = result.failure_reason || 'FAILURE_REASON_ERROR';
+      const err = common.handleError(common.titleCase(failureReason.replace(/_/g, ' ').replace('FAILURE REASON ', '')), 'Payments', 'Send Payment Error', req.session.selectedNode);
+      getCheapestRouteFeeAboveLimit(req.session.selectedNode, req.body, failureReason, lookupOptions).then((cheapestRouteFeeSat) => {
         res.status(err.statusCode).json({ message: err.message, error: err.error, ...(cheapestRouteFeeSat !== null ? { cheapest_route_fee_sat: cheapestRouteFeeSat } : {}) });
       }).catch((errRes) => {
         const replyErr = common.handleError(errRes, 'Payments', 'Send Payment Error', req.session.selectedNode);
@@ -211,12 +221,16 @@ export const sendPayment = (req, res, next) => {
       });
       return;
     }
-    if (body.result.status === 'SUCCEEDED') {
-      logger.log({ selectedNode: req.session.selectedNode, level: 'INFO', fileName: 'Payments', msg: 'Payment Sent', data: body.result });
-      res.status(201).json(body.result);
+    if (result?.status === 'SUCCEEDED') {
+      logger.log({ selectedNode: req.session.selectedNode, level: 'INFO', fileName: 'Payments', msg: 'Payment Sent', data: result });
+      return res.status(201).json(result);
     }
+    logger.log({ selectedNode: req.session.selectedNode, level: 'ERROR', fileName: 'Payments', msg: 'Send Payment Ended Without A Final Status', error: { status: result?.status, payment_hash: result?.payment_hash } });
+    return common.unknownPaymentStatus(res, req.session.selectedNode);
   }).catch((errRes) => {
     const err = common.handleError(errRes, 'Payments', 'Send Payment Error', req.session.selectedNode);
+    if (res.headersSent) { return; }
+    if (common.mayHaveSentPayment(errRes, req.session.selectedNode)) { return common.unknownPaymentStatus(res, req.session.selectedNode); }
     return res.status(err.statusCode).json({ message: err.message, error: err.error });
   });
 };

@@ -81,6 +81,44 @@ describe('LND Effects: sendPayment', () => {
     });
   });
 
+  // The server's answer when the payment was sent and its outcome is not known.
+  const unknownStatus = { type: 'unknown', message: 'Payment Status Unknown', error: 'Payment status unknown. The payment may still complete. Check Payments before trying again.' };
+
+  const endWithUnknownStatus = (payload: any, done: DoneFn, check: (dispatched: any[], result: any) => void) => {
+    actions.next(sendPayment({ payload: { uiMessage: UI_MESSAGES.SEND_PAYMENT, payment_request: 'lnbcrt100u1test', amp: false, fee_limit_sat: 500, ...payload } }));
+    const sub = effects.sendPayment.subscribe((result) => {
+      const dispatched = dispatchSpy.calls.allArgs().map(([action]) => action);
+      expect(dispatched.some((action) => action.type === LNDActions.FETCH_PAYMENTS_LND)).toBeTrue();
+      expect(dispatched.some((action) => action.type === RTLActions.CLOSE_SPINNER)).toBeTrue();
+      check(dispatched, result);
+      done();
+      setTimeout(() => sub.unsubscribe());
+    });
+    httpTestingController.expectOne((request) => request.url.endsWith('/payments/send')).
+      flush(unknownStatus, { status: 500, statusText: 'Internal Server Error' });
+  };
+
+  it('should tell the Send Payment dialog that the payment may still complete', (done) => {
+    endWithUnknownStatus({ fromDialog: true }, done, (dispatched) => {
+      const status = dispatched.find((action) => action.payload?.action === 'SendPayment' && action.payload?.status === 'ERROR');
+      expect(status.payload.message).toBe(unknownStatus.error);
+    });
+  });
+
+  it('should not title an unknown payment status as a failed payment', (done) => {
+    endWithUnknownStatus({ fromDialog: false }, done, (dispatched) => {
+      const alert = dispatched.find((action) => action.payload?.data?.alertTitle);
+      expect(alert.payload.data.alertTitle).toBe('Payment Status Unknown');
+      expect(alert.payload.data.message.message).toBe(unknownStatus.error);
+    });
+  });
+
+  it('should hand an unknown payment status to the rebalance dialog as unknown', (done) => {
+    endWithUnknownStatus({ fromDialog: true, allow_self_payment: true }, done, (dispatched, result) => {
+      expect(result).toEqual({ type: LNDActions.SEND_PAYMENT_STATUS_LND, payload: { type: 'unknown', error: unknownStatus.error } });
+    });
+  });
+
   afterEach(() => {
     httpTestingController.verify();
     TestBed.resetTestingModule();
