@@ -153,7 +153,7 @@ this release should add its entry under the appropriate section below.
   can be deleted.
 - The backend tests of the LND channel backup wait for each backup to report its result instead of
   a fixed time, which was too short on a busy machine and failed distribution builds
-  ([#TBD](https://github.com/Ride-The-Lightning/RTL/pull/TBD)).
+  ([#1892](https://github.com/Ride-The-Lightning/RTL/pull/1892)).
 
 ## Dependencies
 
