@@ -89,15 +89,18 @@ const backupFile = (node) => join(node.settings.channelBackupPath, 'channel-all.
 
 // The backups run alongside getinfo and are not awaited by it. Each one logs its result once, when
 // its file is in place or it has given up, so wait for those results: how long the writes take
-// depends on the machine. The deadline only bounds a backup that never reports.
+// depends on the machine. The deadline only bounds a backup that never reports. Every ERROR is
+// kept as well, whatever its text.
 const results = [];
+const errors = [];
 const log = Logger.log;
 Logger.log = (msg) => {
+  if (msg.level === 'ERROR') { errors.push(msg.msg + ': ' + (msg.error?.message || '')); }
   if (/^(Successful|Error) in Channel Backup/.test(msg.msg)) { results.push(msg); }
   return log(msg);
 };
 after(() => { Logger.log = log; });
-afterEach(() => { results.length = 0; });
+afterEach(() => { results.length = 0; errors.length = 0; });
 
 const backupsSettled = async (count) => {
   const deadline = Date.now() + 60000;
@@ -162,7 +165,6 @@ test('overlapping refreshes of one node each write their own temp file', async (
   try {
     for (let i = 0; i < REFRESHES; i++) { Common.getAllNodeAllChannelBackup(node); }
     await backupsSettled(REFRESHES);
-    const errors = results.filter((msg) => msg.level === 'ERROR').map((msg) => msg.msg + ': ' + (msg.error?.message || ''));
     assert.deepEqual(errors, []);
     assert.deepEqual(readdirSync(node.settings.channelBackupPath), ['channel-all.bak']);
     assert.deepEqual(JSON.parse(readFileSync(backupFile(node), 'utf-8')), big);
